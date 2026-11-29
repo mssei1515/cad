@@ -2550,3 +2550,7 @@ CanvasFeature.createSceneWorkspace → createScene → createLayersが、既存�
 ### Canvas右クリック・通常入力の共有依存をscene入口へ集約（2026-11-30）
 
 CanvasFeatureのscene段階startContextInteraction／bindInputが、同じscene・Viewport・固定拘束・operand・InstanceとBrowser Canvas／navigation／scheduler／flush／PNG query／寸法入力の対応付けを担当する。rootは機能固有のcommand・遅延callbackを選び、元の位置でstart／bindする。23個の共有portと四つの余分な別名をrootから除いた。既存leaf ownerとUI・保存v26、raw APIを維持する。app.jsは1,017行／非空白648行。
+
+### app.jsの組立て段階と抽出跡の空行を整理（2026-11-30）
+
+rootの生成・bind・startの既存順を八つのコメントで区切り、抽出跡の空行319行を整理した。app.jsは706行／非空白656行。実行コードの全semantic AST、171文・325束縛、moduleの配置・状態ownerとAPIは不変。行数削減を新しい責務分離として数えず、200〜500行の全体目標は未完了。

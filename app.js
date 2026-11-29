@@ -7,11 +7,7 @@
     drawingOrderOwner,
   } = window.DrawingOrder;
 
-
-
-
-
-
+  // Shared owners and deferred entry points.
   const { references: constraintReferences, create: createDocumentWorkspace } = window.DocumentWorkspace.prepareReferences();
   const { refreshConstraintAnalysis, readDuplicateCount, prepareWithReferencesForWorkspace: prepareSketchSolving } = window.SketchSolvingFeature.prepare();
   const annotationPreparation = window.AnnotationFeature.prepare();
@@ -23,7 +19,7 @@
     paste: pasteGeometryClipboard } = window.SelectionEditingFeature.prepare();
   const { createForWorkspace: createHistoryFeature, createBlockHistory: createBlockEditHistory, record: recordHistory } = window.HistoryController.prepare();
 
-
+  // Browser and Document workspace.
   const canvasHost = canvasFeature.createForBrowser({ document, window });
   const { canvas, ctx } = canvasHost;
   const pngExportLifecycle = window.PngExport.prepare();
@@ -70,6 +66,7 @@
 
   const { session: fileSession, createForWorkspaceFromPersistence: createDocumentFileFeature } = window.DocumentFileFeature.prepare();
 
+  // Canvas interaction and editing services.
   const canvasWorkspace = canvasHost.createForWorkspace({
     documentWorkspace, readServices: geometryReadServices, references: constraintReferences, drawing, presentation,
     clearSnap: () => clearSnap(), clearPointerPreview: () => drawingPreview.setPointer(null),
@@ -157,11 +154,11 @@
     updateDocumentStatus: () => updateDocumentNameUI(), isGeometryMode,
   });
 
-
   const { scheduler: pointerMoveScheduler, flush: flushScheduledCanvasPointerMove, controls: canvasViewControls,
     canvasThemeColor, createViewport: createCanvasViewport } = prepareCanvasView();
   const { state: viewState, constraintStatus: constraintStatusView } = canvasViewControls;
 
+  // Drawing, solving and scene construction.
   const { acceptError: CONSTRAINT_ACCEPT_ERROR, resultIsAccepted } = window.SketchSolving.createEditingPolicy();
   const constraintOperandFeature = selectionFeature.createConstraintOperands({
     targets: constraintTargetSession, pointer: pointerInteractionController, solver, acceptError: CONSTRAINT_ACCEPT_ERROR,
@@ -289,75 +286,22 @@
 
   presentation.settings.prepareButtonTooltips();
 
-
-
   const documentFileFeature = createDocumentFileFeature({
     window, document, documentWorkspace, history: historyFeature, blockEditor, presentation, fit: canvasScene.fit,
     persistence: documentPersistence, solveAndRefresh,
   });
   const { refreshStatus: updateDocumentNameUI } = documentFileFeature;
 
-
-
-
-
-
+  // Editing tools, Selection and workspace views.
   const { controller: annotationInputController, commitParameterEdit: commitAnnotationParameterEdit } = annotationPreparation.createEditorForCheckpoint({
     document, host: canvas.parentElement, checkpoint: editingCheckpoint, guardDimensionSymbolDeletion,
     stabilize: stabilizeDocumentParameters,
   });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   const sceneHitInteraction = createSceneHitInteraction({
     annotationBounds: annotationPreparation.annotationBounds, operandValues: constraintOperandValues,
   });
   const { policy: { ordinarySelectionMode }, hitAnnotationElement } = sceneHitInteraction;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   const circleCenterCrossCommand = createCircleCenterCross({
     resultIsAccepted,
@@ -379,25 +323,7 @@
   });
   const { enter: enterBlockDefinitionEdit } = blockDefinitionCommand;
 
-
   const { createForWorkspace: createDocumentEditingReset, reset: resetModelState } = window.DocumentEditingReset.prepare();
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   createDocumentApplication({
     resetEditingState: resetModelState,
@@ -413,93 +339,14 @@
   referenceImageInput.bindClipboard();
   const { clipboard: imageClipboard } = referenceImageInput;
 
-
-
-
   authoringTools.createLifecycle({ interaction: canvasInteraction,
     instances: geometryInstanceCommand, instanceSources: instanceSourceCommand, centerline: centerlineCommand,
     fillet: filletCommand, offset: offsetSelection, hatch: { reset: () => hatchCommand.reset() },
   });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   const sceneHitQueries = sceneHitInteraction.createQueries();
   const { hitDimension, hitBlockInstance, hitConstraintOperand } = sceneHitQueries;
   const { hitSketchIdentityElement } = sceneHitQueries.geometry;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   const { deletion: deletionFeature, clipboard: clipboardFeature } = createSelectionEditing({
     documentWorkspace, editingScope: editingScopeBinding, readServices: geometryReadServices, interaction: canvasInteraction,
@@ -512,7 +359,6 @@
   });
   const { remove: deleteElements, removeSelection: deleteCurrentSelection } = deletionFeature;
 
-
   const { dimensionLayer, query: rectangleSelectionQuery, rectangle: selectionRectangle,
     frame: canvasFrame } = createCanvasFrame({
     selectionScene: sceneHitInteraction, createTraversal: createDimensionTraversal, readDraggedDimension: geometryDragPreparation.readDraggedDimension,
@@ -523,65 +369,11 @@
     authoringPreview: authoringPreviewLayer, offsetPreview: offsetPreviewLayer,
   });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   const annotationDrag = annotationPreparation.createDragForEditing({
     constrained: constrainedAnnotationDrag, pointer: dragPointer,
   });
 
   createDimensionPreview({ drawFilletPreviewArc });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   const { selection: propertiesSelection,
     createEditingWithViewForBrowser: createPropertiesForEditing } = propertiesPreparation.createForWorkspace({
@@ -600,17 +392,7 @@
     hitConstraintOperand,
   });
 
-
-
   const { operandClick: handleConstraintOperandClick } = constraintTargetCommand;
-
-
-
-
-
-
-
-
 
   const { editing: sketchEditing } = sketchNavigation.createForBrowser({
     window, documentWorkspace, readServices: geometryReadServices, interaction: canvasInteraction, sessions: operationSessions,
@@ -630,10 +412,6 @@
   const hatchCommand = authoringTools.createHatchForEditing({ updateStatusUI, hatchRegionErrorText: authoringFeedback.hatchRegionErrorText });
   const { startHatchBoundaryRepair } = hatchCommand;
 
-
-
-
-
   const { remove: deleteSketch, icons: toolbarIcons, createFixedSelection, tree: { view: sketchTreeView } } = sketchEditing.createTreeForWorkspace({
     deletion: deletionFeature, guardDimensionSymbolDeletion, solveState: sketchSolveResultState,
     solving: sketchSolving, analysis: constraintAnalysis,
@@ -649,43 +427,11 @@
   const { applyWidth: applySketchTreeWidth } = sketchTreeView;
   sketchNavigation.startContext();
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   const blockView = createBlockView({ document, escapeHtml, startBlockPlacement });
-
 
   const expressionInputController = parameterEditor.createReferenceInputForCanvas({
     canvas, viewport, dimensionValueInput, pendingCommandSession, hitDimension, hitAnnotationElement,
   });
-
-
-
-
-
-
-
-
-
-
 
   const { appearanceUI } = createPropertiesForEditing({
     editingScope: editingScopeBinding, viewport, checkpoint: editingCheckpoint, parameters: parameterStabilization,
@@ -698,51 +444,6 @@
     dimensionValues: dimensionValueCommand, dimensions: dimensionPlacementCommand, referenceImages: referenceImageInteraction, hatch: hatchCommand, splineEditing,
   }));
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   const { command: constraintCommitCommand, intentResolver: { resolve: resolveConstraintIntent } } = createConstraintCommit({
     checkpoint: editingCheckpoint, insertion: constraintInsertion, redundancy: constraintRedundancy,
     solving: sketchSolving, stabilization: parameterStabilization, referenceState: referenceConstraintState,
@@ -751,13 +452,7 @@
   });
   const { markReference: markReferenceConstraint } = constraintCommitCommand;
 
-
-
-
-
-
-
-
+  // Context actions and browser input.
   const { geometry: geometryDragFeature, command: geometryDrag,
     dragging: dimensionDragFeature, dimensionCommand: dimensionDrag, createBoundInputForWorkspace: createCanvasEditingInput } = operationSessions.createPointerWorkspaceForEditing(geometryDragPreparation, {
     documentWorkspace, presentation, sourceQueries: derivedDragQueries, projection: sketchProjectionFeature,
@@ -820,13 +515,6 @@
   });
   canvasViewControls.bindWindow();
 
-
-
-
-
-
-
-
   const workspaceControls = toolbarPresentation.prepareWorkspace({
     window, canvasViewControls, layout: canvasWorkspaceLayout,
     parameters: parameterEditor, appearance: appearanceUI, blocks: blockView,
@@ -837,7 +525,6 @@
   });
   const { close: closeAppMenus } = workspaceControls;
 
-
   const pngExportCommand = workspaceControls.startBrowserControls({
     files: documentFileFeature, readExports: () => ({
       createPngExport, referenceImage: referenceImageFeature, drawingSnap, pngExport: pngExportLifecycle,
@@ -847,6 +534,7 @@
     createFixedSelection,
     bindConstraints: bindConstraintControls,
   });
+  // Conditional browser-test composition.
   function createTestApi() {
     const documentTestSupport = window.DocumentTestDriver.createBrowserSupportForWorkspace({
       documentWorkspace, geometry: geometryCreation, presentation, document, history: historyFeature, blocks: blockEditingFeature,
@@ -997,6 +685,7 @@
     });
   }
 
+  // Final bindings and startup.
   presentation.createCommandPanelsForEditing({
     host: canvas.parentElement, documentWorkspace, readServices: geometryReadServices, lifecycle: drawOperationLifecycle,
     projectionCommand: sketchProjectionCommand, geometryCommand: geometryInstanceCommand, sourceCommand: instanceSourceCommand,
