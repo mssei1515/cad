@@ -57,10 +57,13 @@ function fixture({ composed = false, configure = null, overrides = {}, activatio
   }
   const input = { ...deps, ...overrides, ...owners };
   if (activationMode === 'owned' && !Object.hasOwn(overrides, 'activateEditingScope')) delete input.activateEditingScope;
-  const preparation = composed === 'prepared' ? w.DocumentEditingReset.prepare() : null;
+  let loading;
+  const preparation = composed === 'application' ? w.DocumentEditingReset.prepareApplication({ createApplication(options) { 'use strict'; assert.equal(this, undefined); loading = options; } }, {
+    readSketchTree: () => assert.fail('Tree must remain cold during construction'),
+  }) : composed === 'prepared' ? w.DocumentEditingReset.prepare() : null;
   const controller = preparation ? preparation.createForWorkspace(input) : composed ? w.DocumentEditingReset.createForWorkspace(input) : w.DocumentEditingReset.create({ ...deps, ...overrides });
   assert.deepEqual(calls, []); state.ready = true;
-  return { document, workspace, blockScope, selection, geometryIds, documentIds, state, calls, controller, reset: preparation ? preparation.reset : () => controller.reset(), preparation, input, point, owners, deps, binding };
+  return { document, workspace, blockScope, selection, geometryIds, documentIds, state, calls, controller, reset: loading ? loading.resetEditingState : preparation ? preparation.reset : () => controller.reset(), preparation, input, point, owners, deps, binding };
 }
 
 test('owned reset activation synchronizes real binding and Solver before clearing Document and preserves failure and explicit null', () => {
@@ -144,7 +147,7 @@ function resetResult(f) {
 
 test('Workspace reset assembly retains Document and ID ownership, exact operation order, repeated reset and Block scope separation',()=>{
  const results=[];
- for(const composed of [false,true,'prepared']){
+ for(const composed of [false,true,'prepared','application']){
   const f=fixture({composed}),points=f.document.points,sketches=f.document.sketches;
   assert.equal(Object.isFrozen(f.controller),true);assert.equal(f.workspace.current(),f.blockScope);assert.deepEqual(f.calls,[]);
   assert.equal(f.reset(),undefined);assert.equal(f.workspace.current(),f.document);assert.equal(f.document.points,points);assert.equal(f.document.sketches,sketches);assert.equal(f.blockScope.points[0],f.point);
@@ -153,27 +156,27 @@ test('Workspace reset assembly retains Document and ID ownership, exact operatio
   f.reset();assert.equal(f.document.points.length,0);assert.equal(f.geometryIds.peek('point'),1);assert.equal(f.documentIds.peek('annotation'),1);assert.equal(f.state.mode,'select');
   results.push(resetResult(f));
  }
- assert.equal(results[1],results[0]);assert.equal(results[2],results[0]);
+ for (const result of results.slice(1)) assert.equal(result,results[0]);
 });
 
 test('Workspace reset assembly preserves every original effect failure boundary and the last image reset failure after defaults',()=>{
  const baseline=fixture();baseline.reset();
  for(const failAt of new Set(baseline.calls)){
   const results=[];
-  for(const composed of [false,true,'prepared']){const f=fixture({composed});f.state.failAt=failAt;assert.throws(()=>f.reset(),error=>error===f.state.failure);assert.equal(f.calls.at(-1),failAt);results.push(resetResult(f));}
-  assert.equal(results[1],results[0],failAt);assert.equal(results[2],results[0],failAt);
+  for(const composed of [false,true,'prepared','application']){const f=fixture({composed});f.state.failAt=failAt;assert.throws(()=>f.reset(),error=>error===f.state.failure);assert.equal(f.calls.at(-1),failAt);results.push(resetResult(f));}
+  for (const result of results.slice(1)) assert.equal(result,results[0],failAt);
  }
  const results=[];
- for(const composed of [false,true,'prepared']){
+ for(const composed of [false,true,'prepared','application']){
   const f=fixture({composed,configure(deps,state){const original=deps.referenceImageInteraction.reset;let count=0;deps.referenceImageInteraction.reset=function(){assert.equal(this,deps.referenceImageInteraction);if(++count===2)throw state.failure;return original();};}});
   assert.throws(()=>f.reset(),error=>error===f.state.failure);assert.equal(f.document.activeSketchId,w.SketchHierarchy.DEFAULT_SKETCH_ID);assert.equal(f.state.imageStages.length,1);results.push(resetResult(f));
  }
- assert.equal(results[1],results[0]);assert.equal(results[2],results[0]);
+ for (const result of results.slice(1)) assert.equal(result,results[0]);
 });
 
 test('Workspace reset captures bare capabilities once, retains member receivers and ignores inconsistent lower-level overrides',()=>{
  const results=[];
- for(const composed of [false,true,'prepared']){
+ for(const composed of [false,true,'prepared','application']){
   const f=fixture({composed,configure(deps){
    for(const name of ['selectMode','clearAuthoringPerformance','invalidateBlockProjectionCache']){const original=deps[name];deps[name]=function(){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,0);return original();};}
    for(const [owner,name]of [[deps.referenceImageRenderer,'clear'],[deps.hatchGeometryQuery,'clear'],[deps.blockEditor,'reset'],[deps.pendingCommandSession,'clear'],[deps.constraintTargetSession,'reset']]){const original=owner[name];owner[name]=function(){assert.equal(this,owner);assert.equal(arguments.length,0);return original();};}
@@ -182,7 +185,7 @@ test('Workspace reset captures bare capabilities once, retains member receivers 
   f.owners.constraints.clearPerformance=()=>assert.fail('captured performance method must not be replaced');
   f.reset();results.push(resetResult(f));
  }
- assert.equal(results[1],results[0]);assert.equal(results[2],results[0]);
+ for (const result of results.slice(1)) assert.equal(result,results[0]);
  const unexpected=()=>assert.fail('lower-level override must not replace its owner');
  const f=fixture({composed:true,overrides:{documentModel:{points:[{id:'wrong'}]},geometryIds:{reset:unexpected},documentIds:{reset:unexpected},
   drawOperationLifecycle:{resetForDocument:unexpected},selectMode:unexpected,clearAuthoringPerformance:unexpected,invalidateBlockProjectionCache:unexpected,
@@ -190,6 +193,33 @@ test('Workspace reset captures bare capabilities once, retains member receivers 
  f.reset();assert.equal(f.workspace.current(),f.document);assert.equal(f.document.points.length,0);assert.equal(f.geometryIds.peek('point'),1);assert.equal(f.documentIds.peek('annotation'),1);
 });
 
+
+test('Document load preparation keeps reset guarded and reads the current Tree with native receivers only on use', () => {
+  const events = [], marker = new Error('load boundary'), value = {}, snapshot = {};
+  let ports, tree;
+  const persistence = { createApplication(options) { 'use strict'; assert.equal(this, undefined); events.push('application'); ports = options; } };
+  const readSketchTree = () => { events.push('tree'); if (!tree) throw marker; return tree; };
+  const refreshReferenceConstraintValidity = () => {}, log = () => {};
+  const prepared = w.DocumentEditingReset.prepareApplication(persistence, { readSketchTree, refreshReferenceConstraintValidity, log });
+  assert.ok(Object.isFrozen(prepared)); assert.deepEqual(events, ['application']);
+  assert.equal(ports.resetEditingState, prepared.reset); assert.equal(ports.refreshReferenceConstraintValidity, refreshReferenceConstraintValidity); assert.equal(ports.log, log);
+  assert.throws(ports.resetEditingState, { name: 'ReferenceError', message: "Cannot access 'documentEditingReset' before initialization" });
+  assert.throws(ports.sketchTreeView.capture, error => error === marker);
+  for (const name of ['first', 'replacement']) {
+    tree = { capture() { assert.equal(this, tree); assert.equal(arguments.length, 0); events.push(name); return snapshot; },
+      restore(state) { assert.equal(this, tree); assert.equal(arguments.length, 1); assert.equal(state, snapshot); events.push(name); return value; } };
+    assert.equal(ports.sketchTreeView.capture(), snapshot); assert.equal(ports.sketchTreeView.restore(snapshot), value);
+  }
+  tree = { capture() { throw marker; }, restore() { throw marker; } };
+  assert.throws(ports.sketchTreeView.capture, error => error === marker); assert.throws(() => ports.sketchTreeView.restore(snapshot), error => error === marker);
+  const f = fixture({ composed: true });
+  prepared.createForWorkspace(f.input); prepared.reset(); assert.equal(f.document.points.length, 0); assert.equal(f.workspace.current(), f.document);
+  const failedPersistence = { createApplication(options) { assert.throws(options.resetEditingState, { name: 'ReferenceError' }); throw marker; } };
+  assert.throws(() => w.DocumentEditingReset.prepareApplication(failedPersistence, { readSketchTree }), error => error === marker);
+  // An independent preparation must neither enable nor replace the earlier reset entry point.
+  w.DocumentEditingReset.prepareApplication(persistence, { readSketchTree });
+  assert.throws(ports.resetEditingState, { name: 'ReferenceError' }); prepared.reset();
+});
 
 test('prepared reset publishes only complete native actors and preserves method lookup, receiver, ignored arguments and failure identity', () => {
   const original = w.DocumentEditingReset, events = [], marker = new Error('reset boundary'), result = {}, input = {}, extra = {};

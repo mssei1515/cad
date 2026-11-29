@@ -229,7 +229,6 @@
     placement: dimensionPlacement, pointUsage, readBlockEditor: () => blockEditor.current,
     constraintReferencesPoint: constraintReferences.constraintReferencesPoint, separateSharedSketchProjectionTargetPoints, normalizeArcSweeps: geometryCreation.normalizeArcSweeps,
   });
-  const { createApplication: createDocumentApplication } = persistenceComponents;
   const { solving: sketchSolving, parameters: parameterStabilization, storedDefinitions: storedDefinitionStabilization, editing: solvingWorkspace } = createSolving({
     projectionEditing: sketchProjectionEditing, geometry: geometryCreation, checkpoint: editingCheckpoint, editingScope: editingScopeBinding,
     historyController, recordHistory, resultIsAccepted,
@@ -297,11 +296,8 @@
   });
   const { enter: enterBlockDefinitionEdit } = blockDefinitionCommand;
 
-  const { createForWorkspace: createDocumentEditingReset, reset: resetModelState } = window.DocumentEditingReset.prepare();
-
-  createDocumentApplication({
-    resetEditingState: resetModelState,
-    sketchTreeView: { capture: () => sketchTreeView.capture(), restore: state => sketchTreeView.restore(state) },
+  const { createForWorkspace: createDocumentEditingReset, reset: resetModelState } = window.DocumentEditingReset.prepareApplication(persistenceComponents, {
+    readSketchTree: () => sketchTreeView,
     refreshReferenceConstraintValidity, enforceMinimumLineLengths: geometryCreation.enforceMinimumLineLengths, log,
   });
 

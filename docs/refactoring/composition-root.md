@@ -1,5 +1,22 @@
 # app.jsを起動・接続専用にする継続作業
 
+### Document読込と編集resetの初期化手順を統合（2026-11-30）
+
+開始基準developは72d46d33c7c7b87702a28075a57e10552e122617、作業branchはcodex/document-load-lifecycle。週枠残量60%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+DocumentEditingReset.prepareApplicationは、読込用DocumentApplicationと、後から完成する編集resetの接続をまとめる。既存prepareのguard付きresetを先に生成し、persistence.createApplicationへ渡した後、同じpreparationを返す。reset actor自体は従来どおり全編集ownerの生成後にcreateForWorkspaceで公開する。Sketch TreeはreadSketchTreeをcapture／restoreの実行時に読み、native Treeのreceiver・引数・返値・例外を保つ。createApplicationは元のbare callを保つ。constructorの失敗時にはpreparationを返さず、新しいmutable slot・model snapshot・Document状態や履歴の別所有者を作らない。DocumentWorkspace／DocumentFileFeature／HistoryControllerの生成・状態・保存v26・UIと既存raw APIは不変。
+
+既存application/document_editing_reset.jsの責務内へ置き、新しいfileやloaderは追加しない。DocumentWorkspaceへUIやreset actor群を持ち込まない。追加APIの分だけ入口は増えるが、呼出側で二つの初期化段階を誤って組み合わせる余地を減らす。最終bindのactor選択と順序はcomposition rootに残す。
+
+app.jsは649→645行（4行減）、非空白600→597行（3行減）。差分のうち空白1行は旧prepareとapplication生成の間の区切りであり、責務分離による減少とは区別する。root170→168文、束縛316→315、root可変参照・代入ゼロ。条件付きtest hooks130非空白行は不変。全体の200〜500行目標は未完了。
+
+既存resetの全effect失敗境界と二段階のDocument clear、Workspace／Solver切替、実読込とID復元・不正data拒否の比較へ新経路を加える。初期化前resetのguard、Treeの遅延参照と差替え、receiver・引数・返値・元例外、独立preparationとconstructor失敗を検証する。旧root／native reset本体の逆変換一致と既存persistence・file・history・test publication・script一覧不変も照合する。
+
+構文641ファイル・全単体2,762件・関連単体52件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。保存安全性・Document bookmarkを含む関連E2E360件（24file、5.1m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。native factory31回の引数・公開test API204項目が旧／新一致。既存処理本体とscript一覧も不変。この単位では全E2E未実施。起動確認の一時補助scriptが旧commitの表示を待つ設定だったため一度timeoutとなったが、待つcommitを実際の開始HEADへ訂正し、同じproductコードの5条件が成功した。
+
+最新の全E2E589件成功は4f65f27（25.4m）まで。この単位の関連検証とは区別する。次も既存featureのscope・状態・起動順の境界を優先し、全driver registryや巨大なapp contextは作らない。
+
+
 ### Canvas viewを五つのobserver支援へ適用（2026-11-30）
 
 開始基準developは9c9d72c99b9deeec0cb0711edbccc2230ded3a88、作業branchはcodex/canvas-observer-bindings。開始週枠残量61%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
