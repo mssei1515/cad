@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のCanvasフレーム準備単位ではapp.jsは1,164行、非空白731行。AST監査ではroot197文・359束縛、構築420非空白行とbind35行、別名・設定74行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のSketchツリー削除単位ではapp.jsは1,162行、非空白729行。AST監査ではroot195文・358束縛、構築419非空白行とbind35行、別名・設定73行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,27 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：描画スタックと配置プレビューのフレーム準備を集約（2026-11-29）
+### 最新：Sketch削除とブラウザツリーの結線を同じownerへ集約（2026-11-29）
+
+開始基準developは78dcb5a3cf60d401a459f51fd488faedcb4d2a64、作業branchはcodex/sketch-tree-deletion-assembly。開始週枠残量87%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+SketchEditingFeature.prepareNavigationのbrowser編集APIにcreateTreeWithDeletionを加え、実SketchDeletionCommandの生成と、その削除操作を使う固定controls／Treeの結線をまとめた。app.jsはremove・icons・fixed selection factory・実Treeを受け取り、削除commandの中間変数を保持しない。command自身の編集状態・現在scope・取消や確認は既存commandが所有する。新module・global・可変slot・registry・全体contextは追加しない。
+
+既存browser createDeletionForEditingを先に呼び、実removeを取得してから、既存createTreeWithFixedControlsを呼ぶ。削除生成→remove取得→icons→fixed options→固定command→Tree options→native Treeの順を保つ。Tree用readerはbare・三引数でicons／operand／同じ削除commandを受け取る。removeは同じ実関数を返し、Treeにもそのcommandを渡す。browser confirmは従来どおり削除操作時にliveで一引数member呼出しし、生成中にUI操作やscope読取りを行わない。
+
+rootのdeleteSketch別名の公開はcohort完成後になるが、ASTでその参照二つは後段createTestApi内のみと確認した。Treeの削除portはrootの後段別名を読まず、直接同じcommandへ接続する。Treeのboundな表示scopeとcommandのWorkspace.currentを混同しない。移動commandと入力の公開→bind、Hatch生成、Tree menuの明示start、後段fixed selectionの生成位置は不変。
+
+削除・getter・icons・固定／Tree生成の失敗は元例外を伝え、後続生成を行わない。新しいTreeが完成するまでは以前のnative menuを保持し、既に完了した固定command等の部分公開を巻き戻さない。旧の個別createDeletionForEditing／createTreeWithFixedControls等は維持する。ソース逆変換で旧owner本体と他のroot結線は不変。UI・操作・履歴・保存形式v26を変更しない。既存Sketch application ownerへ組立てを集約するため、フォルダ移動は不要。
+
+app.jsは1,164→1,162行（2行減）、非空白731→729行。root197→195文・359→358束縛、構築109→108文・420→419行、別名74→73行・bind35行・test hooks151行。新たな未束縛参照なし。200〜500行の全体目標は未完了。
+
+関連単体35件が成功。native削除command／Treeを使い、表示scopeの分離、coldな生成、同一remove、確認キャンセルの無変更、確定時の実Geometry削除と履歴一回を確認した。削除生成／remove getter／icons／固定options／固定command／Tree options／native Treeの失敗順と、前のmenu保持・部分公開も検証した。
+
+構文639ファイル・全単体2,668件・関連単体35件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E193件（7file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+次は残る構築419行・108文とtest hooks151行について、実ownerのまとまりを複数箇所でrootが管理している接続を再評価する。UIの生成・公開とbind／start、編集scopeの取得時機を分けて確認する。単一field省略や他の巨大bootstrapへの移動だけで数百行を達成したと扱わず、関連する実actorの組立てを同じownerへまとめる。既存のreset・履歴・保存の操作境界を壊さない。
+
+### 描画スタックと配置プレビューのフレーム準備を集約（2026-11-29）
 
 開始基準developは443c7b43b5c89222f2f5ad91d6535700455bea55、作業branchはcodex/canvas-frame-placement-assembly。開始週枠残量90%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

@@ -177,7 +177,13 @@
       function createDeletionForEditing(options) {
         return editing.createDeletionForEditing({ confirmDeletion: message => browserWindow.confirm(message), ...options });
       }
-      return Object.freeze({ ...feature, editing: Object.freeze({ ...editing, createDeletionForEditing }) });
+      function createTreeWithDeletion(deletionOptions, controls, readFixed, readTree) {
+        const deletion = createDeletionForEditing(deletionOptions);
+        const { remove } = deletion;
+        const tree = editing.createTreeWithFixedControls(controls, readFixed, (icons, operand) => readTree(icons, operand, deletion));
+        return Object.freeze({ ...tree, remove });
+      }
+      return Object.freeze({ ...feature, editing: Object.freeze({ ...editing, createDeletionForEditing, createTreeWithDeletion }) });
     }
     return Object.freeze({ resetMove, closeContext, readMoving, clearInteractionForSketchChange, toggleSketchVisibility,
       isSidebarHighlightedElement, startContext, createForInteraction: createEditing, createForBrowser });

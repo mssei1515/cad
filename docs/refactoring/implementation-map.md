@@ -2412,3 +2412,8 @@ CanvasDisplay.prepareの二つの操作portが、prepared browser WorkspaceとPr
 ### Canvasフレームのスタック・配置準備
 
 CanvasDisplay.prepareRenderingのHatch準備がprepareFrameWithPlacementsを公開する。実スタックを従来位置で生成し、続いて遅延options readerから注記renderer・配置commandを取得して既存preview factoryを呼ぶ。同じscene.geometryとHatch layerを結線し、実stack／createFrame／placementsを固定cohortで返す。実frameの公開は後段createFrame成功時のまま。旧prepareFrame APIは維持する。
+
+
+### Sketch Treeと削除操作の組立て
+
+SketchEditingFeature.prepareNavigationのbrowser編集APIのcreateTreeWithDeletionが、同じ実削除commandとTree／固定controlsを結線する。削除→remove取得→既存TreeWithFixedControlsの順で生成し、readerへicons／operand／削除commandを渡す。同じremoveを外部の操作portとTreeへ渡し、menuの開始とfixed selection生成はrootの元の段階に残す。既存の単独生成APIは維持する。
