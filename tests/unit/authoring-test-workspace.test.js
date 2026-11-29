@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const sources = vm.runInNewContext(fs.readFileSync('index.html', 'utf8').match(/const sources = (\[[\s\S]*?\]);/)[1]);
 const plain = value => JSON.parse(JSON.stringify(value));
 
-function fixture(composed = true) {
+function fixture(composed = true, documentOverrides = {}) {
   const context = { window: {}, structuredClone }; vm.createContext(context);
   for (const file of sources.filter(file => file.startsWith('src/'))) vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
   const w = context.window, model = w.DocumentState.create(), ids = w.GeometryIds.create(), selection = w.CanvasSelection.create();
@@ -66,15 +66,22 @@ function fixture(composed = true) {
     appendDefinition: definition => model.blockDefinitions.push(definition), normalizeGeometryInstance: options.normalizeGeometryInstance,
     geometryRefForItem: w.GeometryObjects.geometryRefForItem, isRootSketch: sketches.isRootSketch,
     readHistory: options.readHistory, reorderSelectedDrawingObjects: options.reorderSelectedDrawingObjects };
-  const hatch = composed ? w.HatchTestDriver.createForWorkspace(options) : w.HatchTestDriver.createBrowserApi(legacy);
-  const order = composed ? w.DrawingOrderTestDriver.createForWorkspace(options) : w.DrawingOrderTestDriver.createBrowserApi(legacy);
+  const { resetModelState: reset, resetHistory, serializeModel, readHistory, ...remaining } = options;
+  const documentOperations = Object.freeze({ resetModelState: reset, resetHistory, serializeModel, readHistory,
+    get loadModelData() { assert.fail('Hatch and drawing order must not read unused load capability'); } });
+  const scene = Object.freeze({ view: { viewport, canvas, document, interaction: { clearSelection: options.clearSelection } }, scene: { fit: options.fit } });
+  const scoped = { ...remaining, documentOperations, ...documentOverrides };
+  const hatch = composed === 'document' ? w.HatchTestDriver.createForCanvas(scene, scoped)
+    : composed ? w.HatchTestDriver.createForWorkspace({ ...options, ...documentOverrides }) : w.HatchTestDriver.createBrowserApi({ ...legacy, ...documentOverrides });
+  const order = composed === 'document' ? w.DrawingOrderTestDriver.createForCanvas(scene, scoped)
+    : composed ? w.DrawingOrderTestDriver.createForWorkspace({ ...options, ...documentOverrides }) : w.DrawingOrderTestDriver.createBrowserApi({ ...legacy, ...documentOverrides });
   assert.deepEqual(events, []); state.ready = true;
   return { hatch, order, state, events, options, model, selection, w };
 }
 
 test('authoring test composition stays cold and preserves real Hatch geometry, scale, visibility observations and ordered APIs', () => {
   const results = [];
-  for (const composed of [false, true]) {
+  for (const composed of [false, true, 'document']) {
     const f = fixture(composed); assert.equal(Object.isFrozen(f.hatch), true); assert.equal(Object.isFrozen(f.order), true);
     const reset = f.hatch.resetForSolidHatchHoleTest();
     assert.equal(f.state.scope.points[0] instanceof f.w.GeometrySolver.Point, true);
@@ -87,12 +94,12 @@ test('authoring test composition stays cold and preserves real Hatch geometry, s
     assert.equal(f.hatch.hatchStateForTest().direct[0].valid, false, 'replacing the line still requires explicit Hatch repair');
     results.push(plain({ keys: Object.keys(f.hatch), orderKeys: Object.keys(f.order), reset, initial, replacement, events: f.events }));
   }
-  assert.deepEqual(results[1], results[0]);
+  for (const result of results.slice(1)) assert.deepEqual(result, results[0]);
 });
 
 test('projected Hatch setup appends live definitions to fixed Document while using the current Workspace for instances', () => {
   const results = [];
-  for (const composed of [false, true]) {
+  for (const composed of [false, true, 'document']) {
     const f = fixture(composed); f.state.scope = f.w.DocumentState.create(); f.model.blockDefinitions = [];
     const result = f.hatch.resetForProjectedHatchTest(); assert.equal(result.projected.valid, true);
     assert.equal(f.model.blockDefinitions.length, 2); assert.equal(f.state.scope.blockDefinitions.length, 0);
@@ -101,12 +108,12 @@ test('projected Hatch setup appends live definitions to fixed Document while usi
     f.state.scope = f.w.DocumentState.create(); assert.equal(f.hatch.projectedHatchStateForTest(), null);
     results.push(plain({ result, projected, events: f.events }));
   }
-  assert.deepEqual(results[1], results[0]);
+  for (const result of results.slice(1)) assert.deepEqual(result, results[0]);
 });
 
 test('drawing-order setup, selection and reorder keep model identities, current Sketch order and history observation', () => {
   const results = [];
-  for (const composed of [false, true]) {
+  for (const composed of [false, true, 'document']) {
     const f = fixture(composed), reset = f.order.resetForDrawingOrderTest();
     assert.equal(f.model.blockDefinitions.length, 1); const line = f.state.scope.lines.find(l => l.id === reset.crossLineId);
     const selected = f.order.selectDrawingOrderObjectForTest('line', line.id); assert.equal(f.selection.lines[0], line);
@@ -114,13 +121,13 @@ test('drawing-order setup, selection and reorder keep model identities, current 
     assert.equal(f.selection.lines[0], line); assert.deepEqual(plain(reordered.history), { count: 1 });
     results.push(plain({ reset, selected, reordered, events: f.events }));
   }
-  assert.deepEqual(results[1], results[0]);
+  for (const result of results.slice(1)) assert.deepEqual(result, results[0]);
 });
 
 test('Hatch transfer preserves Clipboard method receivers and query failures retain their original identity and stop later work', () => {
   for (const failure of [null, 'paste', 'from-selection']) {
     const results = [];
-    for (const composed of [false, true]) {
+    for (const composed of [false, true, 'document']) {
       const f = fixture(composed); f.hatch.resetForSolidHatchHoleTest(); f.events.length = 0;
       f.state.fail = failure; f.state.error = new Error(failure || 'unused');
       let result;
@@ -129,7 +136,29 @@ test('Hatch transfer preserves Clipboard method receivers and query failures ret
       if (failure === 'paste') assert.equal(f.events.includes('block-selection'), false);
       results.push(plain({ result, events: f.events, hatchIds: f.state.scope.hatches.map(h => h.id) }));
     }
-    assert.deepEqual(results[1], results[0]);
+    for (const result of results.slice(1)) assert.deepEqual(result, results[0]);
+  }
+});
+
+test('Document operation defaults preserve explicit History overrides and the original partial-effect failure boundary', () => {
+  for (const operation of ['hatch', 'order']) {
+    const snapshots = [];
+    for (const composed of [true, 'document']) {
+      const calls = [], resetHistory = function() { 'use strict'; assert.equal(this, undefined); calls.push([...arguments]); };
+      const f = fixture(composed, { resetHistory });
+      const run = () => operation === 'hatch' ? f.hatch.resetForHatchTest() : f.order.resetForDrawingOrderTest();
+      run(); assert.equal(calls.length, 1); snapshots.push(plain({ calls, events: f.events }));
+    }
+    assert.deepEqual(snapshots[1], snapshots[0]);
+    for (const resetHistory of [undefined, null]) {
+      const failed = [];
+      for (const composed of [true, 'document']) {
+        const f = fixture(composed, { resetHistory });
+        assert.throws(() => operation === 'hatch' ? f.hatch.resetForHatchTest() : f.order.resetForDrawingOrderTest(), error => error.name === 'TypeError');
+        failed.push(plain({ events: f.events, points: f.state.scope.points.length, hatches: f.state.scope.hatches.length }));
+      }
+      assert.deepEqual(failed[1], failed[0]);
+    }
   }
 });
 

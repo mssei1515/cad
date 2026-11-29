@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のprofiling read binding単位ではapp.jsは634行、非空白586行（八つの段階コメントを含む）。AST監査ではroot164文・304束縛、構築339非空白行とbind8行、別名・設定66行、条件付きtest hooks127行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
+2026-11-30のDocument操作接続単位ではapp.jsは634行、非空白586行（八つの段階コメントを含む）。AST監査ではroot164文・304束縛、構築339非空白行とbind8行、別名・設定66行、条件付きtest hooks127行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,17 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### Documentテスト支援の操作接続（2026-11-30）
+
+基準developは08d4b2562b8d05c37410e78498c2a4d562f25e94、作業branchはcodex/document-fixture-operations。
+
+DocumentTestDriver.createBrowserSupportForWorkspaceは、受け取ったresetModelState・resetHistory・serializeModel・loadModelDataと、既存履歴観測のreadHistoryを凍結したoperations recordで返す。モデルや履歴を別途所有せず、操作ごとのscopeと既存callbackの参照・引数・返値・例外を維持する。HatchTestDriver.createForCanvasはreset・履歴reset・serializeの三操作、DrawingOrderTestDriver.createForCanvasはそれらと履歴観測の四操作だけを取り出す。各driverの明示optionはundefined／nullを含めて優先し、raw createForWorkspaceと従来の個別注入を維持する。callbackは元のbare callで実行する。Documentの公開documents groupとBrowserTestApiの公開契約は変えず、operationsを公開hookへ展開しない。通常機能、保存v26、Canvas viewとediting recordは拡張しない。
+
+app.jsは634→634行、非空白586→586行、root164文・304束縛で行数は不変。保存・履歴操作の重複した個別接続を既存Document支援の所有境界へまとめた単位であり、依存graphそのものの削減や200〜500行の達成とは扱わない。新規file・mutable context・全driver registryは追加しない。
+
+構文641ファイル・全単体2,767件・関連単体20件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。Hatch・描画順・保存安全性・Document bookmarkを含む関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。旧／新のraw Hatch・DrawingOrder入力を含む39回のfactory引数と公開test API204項目が一致した。Document支援にはresetHistoryを追加注入し、operationsを追加公開しているため、その新入口そのものの全引数一致とは区別する。旧root・fixture本体の逆変換一致と通常owner・script一覧不変も確認。この単位では全E2E未実施。直前の全E2E589件成功checkpointは5e639212／develop6679a0dであり、今回の変更後の全体成功とは扱わない。全体目標はactive・未完了、mainは最後に反映する。
+
 
 ### 作図コマンド参照の追加分離案を一時試作（2026-11-30）
 
