@@ -1,5 +1,22 @@
 # app.jsを起動・接続専用にする継続作業
 
+### Selection編集・Parameter適用へ求解編集依存を接続（2026-11-30）
+
+開始基準developは81b366929c382cb4389b117b0f57929aee037982、作業branchはcodex/selection-parameter-solving-roles。開始週枠残量62%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+SelectionEditingFeature.prepareのcreateForDrawingWithSolvingは、求解機能のeditingからeditingScope・Geometry・solving・analysisの四参照を既存の作図向け生成へ渡す。DeletionとClipboardの実actor・default・順序・公開guardを維持する。CutはDocumentWorkspace.workspace.current、Paste／copy payloadは渡されたeditingScope.currentを操作時に使う既存の区別を統一しない。ParameterEditingFeature.prepareForWorkspaceのcreateApplicationWithSolvingは、editingScope・checkpoint・Parameter安定化・acceptErrorの四参照を既存適用生成へ渡す。namespaceはDocumentWorkspace.parameters、現在namespaceはWorkspace、安定化対象とlocal recoveryは編集中scope、全体復元はDocument履歴として区別する。各namespaceへの既存member callと実返値・原例外を保持し、実actor完成後だけClipboard／applicationを公開する。失敗時は前の公開先を保持する。共有editingの十参照を増やさず、モデル値のコピー・新しいslot／global・UI／保存v26変更を加えない。
+
+Selection固有のannotation・Spline・権限・drag reset・画像・Clipboard codecと、Parameter固有のBlock伝播・Document履歴・stored definition安定化・読込・選択解除はrootに残す。共有する八箇所の対応付けを各ownerへ移し、rootは二箇所で同じ編集依存を渡す。追加二入口のAPI面は増えるが、全体contextやfactory registryへ広げない。既存application各機能に配置し、新しいfileは追加しない。
+
+app.jsは661→659行（2行減）、非空白612→610行（2行減）、空行削減はない。root171文・319束縛は不変、構築342→340非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変、root可変参照・代入はゼロ。旧root／二feature本体への逆変換一致、求解ownerとDeletion・Clipboard・Parameter application／script一覧不変を照合する。旧／新rootを実browserで比較し、native product factory九つとtest driver十九回の実引数の型・別名関係、公開test API204項目の順序・descriptor・関数名／引数数が一致。行数より、操作時scopeと復元先を各ownerに残すことを優先する。200〜500行の全体目標は未完了。
+
+既存の実ClipboardCommand／SessionによるCut拒否・保持とPasteの限定rollbackへ新経路を追加し、scope切替・payload・通知がraw／prepared経路と一致することを確認する。実Parameter適用の成功・拒否後の復元にも新経路を追加し、modelを先読みせず、あとで変わったeditingScopeで安定化することとfactory失敗後の旧application保持を確認する。既存期待値・性能上限・timeoutは変えない。
+
+構文641ファイル・全単体2,760件・関連単体63件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E313件（20file、4.4m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変、native factory28回の引数・公開test API204項目の旧／新一致を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）までで、この変更後の関連検証と区別する。次も共有する依存を各機能の開始・確定・取消／復元の意味でまとめ、巨大な別rootやmodel snapshotへ置き換えない。
+
+
 ### 寸法値編集と拘束確定へ同じ求解編集依存を接続（2026-11-30）
 
 開始基準developは4f65f27e2d84ed7376d53eb6c0f03a9a37950784、作業branchはcodex/constraint-solving-roles。開始週枠残量62%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。

@@ -44,11 +44,13 @@ function fixture(configureOptions) {
 }
 
 test('parameter assembly keeps the actual editor draft and applies through the later native application with recovery', () => {
+  for (const composed of [false,true]) {
   const f = fixture(); assert.deepEqual(f.events, []); assert.equal(f.feature.editor.draft, f.draft);
   f.draft.current = { key: 'document', namespace: f.scope, parameters: [{ name: ' width ', expression: '12' }], dimensions: [] };
   assert.throws(() => f.feature.editor.apply(), /Cannot access 'parameterApplication' before initialization/);
   assert.deepEqual(f.events, []);
-  const result = f.feature.createApplication(f.applicationOptions);
+  const {editingScope,checkpoint,parameters,acceptError,...specific}=f.applicationOptions;
+  const result = composed ? f.feature.createApplicationWithSolving(Object.freeze({editingScope,checkpoint,parameters,acceptError}),specific) : f.feature.createApplication(f.applicationOptions);
   assert.ok(result.application); assert.deepEqual(f.events, []);
   assert.equal(f.feature.editor.apply(), true);
   assert.equal(f.scope.parameters[0].name, 'width');
@@ -57,6 +59,7 @@ test('parameter assembly keeps the actual editor draft and applies through the l
   assert.equal(f.feature.editor.apply(), false);
   assert.deepEqual(f.events.map(item => item[0]), ['normalize', 'restore', 'load', 'error', 'hint', 'ui', 'draw']);
   assert.equal(f.events.find(item => item[0] === 'error')[1], 'solver rejected');
+  }
 });
 
 test('parameter guard and namespace preparation retain live Workspace, explicit namespaces and language independently of editing scope', () => {
@@ -145,4 +148,23 @@ test('Parameter default readers preserve explicit own and inherited overrides in
     if (typeof value === 'function') { f.feature.prepareNamespace(); assert.deepEqual(f.events, [['normalize', 17]]); }
     else assert.throws(f.feature.prepareNamespace, error => error.name === 'TypeError');
   }
+});
+
+test('solving-backed Parameter application preserves live editing scope, native actors and the prior publication after a factory failure',()=>{
+ const f=fixture(),raw=f.w.ParameterApplication;let ready=false,reads=0,received,native;const calls=[],result={success:true,result:{errorNorm:0}};
+ const editingScope={get current(){assert.ok(ready);reads++;return f.state.editing;}};
+ const parameters={stabilize:function(id,options){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,2);calls.push([id,options]);return result;}};
+ const roles=Object.freeze({editingScope,checkpoint:f.applicationOptions.checkpoint,parameters,acceptError:f.applicationOptions.acceptError});
+ const {editingScope:unusedScope,checkpoint:unusedCheckpoint,parameters:unusedParameters,acceptError:unusedError,...specific}=f.applicationOptions;
+ const wrapper={...raw,createForWorkspace(options){assert.equal(this,wrapper);assert.equal(arguments.length,1);received=options;return native=raw.createForWorkspace(options);}};
+ f.w.ParameterApplication=wrapper;
+ try{
+  const first=f.feature.createApplicationWithSolving(roles,specific);assert.equal(first,native);assert.equal(reads,0);assert.deepEqual(f.events,[]);assert.deepEqual(calls,[]);
+  for(const key of ['editingScope','checkpoint','parameters','acceptError'])assert.equal(received[key],roles[key]);assert.equal(received.documentWorkspace,f.options.documentWorkspace);assert.notEqual(received.parameters,f.options.documentWorkspace.parameters);
+  ready=true;f.state.editing={sketches:[{id:'S2'}]};assert.equal(first.stabilizeDocument(),result);assert.ok(reads>0);assert.equal(calls.at(-1)[0],'S1');assert.deepEqual([...calls.at(-1)[1].allSketches],['S2']);
+  const marker=new Error('Parameter factory');f.w.ParameterApplication={...raw,createForWorkspace(){throw marker;}};
+  assert.throws(()=>f.feature.createApplicationWithSolving(roles,specific),e=>e===marker);
+  f.state.editing=f.scope;f.draft.current={key:'document',namespace:f.scope,parameters:[{name:' width ',expression:'12'}],dimensions:[]};
+  assert.equal(f.feature.editor.apply(),true);assert.equal(f.scope.parameters[0].name,'width');assert.deepEqual(f.events.map(e=>e[0]),['normalize','history','hint','load','ui','draw']);
+ }finally{f.w.ParameterApplication=raw;}
 });
