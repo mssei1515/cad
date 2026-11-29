@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のCanvas view準備単位ではapp.jsは682行、非空白633行（八つの段階コメントを含む）。AST監査ではroot171文・319束縛、構築363非空白行とbind8行、別名・設定72行、条件付きtest hooks139行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
+2026-11-30のCanvas hit・Selection描画準備単位ではapp.jsは675行、非空白626行（八つの段階コメントを含む）。AST監査ではroot171文・318束縛、構築356非空白行とbind8行、別名・設定72行、条件付きtest hooks139行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### Canvas sceneのhit・Selection描画接続を集約（2026-11-30）
+
+開始基準developは6196ab0dda25095e80f2ffd77395e834218f3389、作業branchはcodex/canvas-selection-view。開始週枠残量64%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階にcreateHitScene／createSelectionFrameを追加した。同じ注記bounds、寸法traversal、Instance source／command、投影feature、Canvas、Selection clear、presentation、pointer schedulerとPNG command queryを既存hit／frame factoryへ接続する。rootはfactoryと、その位置で完成したhit scene・drag query・作図／Offset previewを選ぶ。拘束編集・Propertiesは複数機能の接続を担うため親のapplication層に残し、Canvasの依存を広げない。配置は既存application/canvas内を維持する。
+
+生成factoryは元と同じbare receiverで一引数／二引数、実返値・原例外と各生成位置を保持する。recordDrawはframe生成では実行せず、描画時に同じ実schedulerの現在のmemberをゼロ引数で呼び、その返値・例外を維持する。実Workspaceのfrozenなtraversal関数をscene準備で保持する。hit・Selection・寸法とframeの状態や計算は既存ownerに残し、raw APIと先行公開、UI・保存v26を維持する。追加二入口のAPI面は増えるが、rootがview内部の部品を組み合わせる依存を減らす。新しいfile／global／mutable contextやモデルコピーは加えない。
+
+app.jsは682→675行（7行減）、非空白633→626行（7行減）、空行削減はない。root171文は不変、束縛319→318、構築363→356非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変。旧rootへの逆変換一致、既存CanvasFeature本体は二つの入口とtraversal接続以外が一致、CanvasDisplay／hit／Selection／矩形とscript一覧不変を照合する。全体の200〜500行目標は未完了。
+
+構文641ファイル・全単体2,754件・関連単体152件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E232件（12file、3.1m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は22684c3までで、この変更後の関連検証と区別する。次も既存ownerの責務と段階を優先し、一行のfactory呼出しをまとめるだけの巨大な別rootや全体contextへ置換しない。
+
 
 ### Canvas viewのOffset・preview・startup・注記editor準備を集約（2026-11-30）
 

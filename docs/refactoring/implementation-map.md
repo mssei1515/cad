@@ -2572,3 +2572,7 @@ CanvasFeature.startContextScene／bindSceneInputは同じ実context sceneを受�
 ### Canvas viewのOffset・preview・startup・注記editor準備を集約（2026-11-30）
 
 CanvasFeatureのscene入口が、Offset表示・Centerline preview・presentation startup・注記editorへ同じctx／surface／寸法表示と入力／geometry／hostを接続する。生成・stateは既存各ownerに残し、rootが元の位置で開始する。private browserViewは同じCanvasの表示・入力用readonly参照で、全体contextを加えない。hostは生成時、versionは既存startupが必要な時点で読む。app.jsは682行／非空白633行。
+
+### Canvas sceneのhit・Selection描画接続を集約（2026-11-30）
+
+CanvasFeatureのscene段階createHitScene／createSelectionFrameは、同じ注記bounds・寸法traversal・Instance・投影・Canvas・Selection clear・presentation・scheduler・PNG queryを既存hit／Selection frame factoryへ接続する。rootが元の生成位置でfactoryとhit scene・drag query・作図／Offset previewを渡す。factoryのbare receiver・引数数・実返値・原例外を保持し、recordDrawは描画時に同じ実schedulerの現在のmemberをゼロ引数で呼ぶ。実Workspaceのreadonlyなtraversalを保持し、各state・先行公開・raw APIとUI・保存v26を維持する。Canvasのprivate view参照は増やさず、拘束編集・Properties等の他機能組立ては親のapplication層に残す。 app.jsは675行／非空白626行。
