@@ -1729,7 +1729,7 @@ test('Workspace rendering binding preserves native drawing failures, partial sel
     assert.equal(f.draw(false), value);
   }
 });
-function sceneMediaFixture(composed, failAt = null) {
+function sceneMediaFixture(composed, failAt = null, withLayers = false) {
   const f = preparedWorkspaceFixture(true), w = sceneWindow, order = [], ports = {}, owners = {}, marker = new Error('media construction');
   const ready = () => assert.equal(f.state.ready, true, 'media construction must not read the model, draw, bind or allocate');
   const action = name => (...args) => { ready(); f.calls.push([name, ...args]); };
@@ -1755,7 +1755,9 @@ function sceneMediaFixture(composed, failAt = null) {
   const originals = new Map();
   for (const [namespace, method, name] of [['AnnotationDisplay','create','annotation-display'],['AnnotationCommand','create','annotation-command'],
     ['ReferenceImageFeature','createForBrowserWorkspace','images'],['ReferenceImageRenderer','create','image-renderer'],['ReferenceImageRenderer','createLayer','image-layer'],
-    ['ReferenceImageInteraction','create','image-interaction'],['ReferenceImageInput','create','image-input']]) {
+    ['ReferenceImageInteraction','create','image-interaction'],['ReferenceImageInput','create','image-input'],
+    ...(withLayers ? [['HatchRenderer','create','hatch-content'],['HatchRenderer','createLayer','hatch-layer'],['DrawingStack','create','stack'],
+      ['PlacementPreviewRenderer','create','placement-renderer'],['PlacementPreviewRenderer','createLayer','placement-layer']] : [])]) {
     if (!originals.has(namespace)) { originals.set(namespace, w[namespace]); w[namespace] = { ...w[namespace] }; }
     const original = originals.get(namespace)[method];
     w[namespace][method] = function (options) { order.push(name); if (failAt === name) throw marker; ports[name] = options; return owners[name] = original(options); };
@@ -1765,6 +1767,14 @@ function sceneMediaFixture(composed, failAt = null) {
   if (failAt === 'annotation-options') Object.defineProperty(annotationOptions, 'readAppearance', { enumerable: true, get() { order.push('annotation-options'); throw marker; } });
   if (failAt === 'image-options') Object.defineProperty(imageOptions, 'clearSnap', { enumerable: true, get() { order.push('image-options'); throw marker; } });
   const recordHistory = action('history');
+  const rendering = w.CanvasDisplay.prepareRendering(), previousDraw = {};
+  rendering.createFrame(() => ({frame:{draw:()=>previousDraw}}));
+  f.readServices.projections = { createBlockProjectionBundle: action('projection-bundle') };
+  const layerState = { command: {regions:[]}, preview: null };
+  const layerOptions = { scene:f.scene, prepareHatchFrame:rendering.prepareHatchFrame,
+    readHatchCommand:()=>{ready();return layerState.command;},
+    blockPlacementCommand:{definitionId:null,preview:point=>{ready();f.calls.push(['block-preview',point]);return layerState.preview;}},
+    geometryInstanceCommand:{preview:point=>{ready();f.calls.push(['instance-preview',point]);return layerState.preview;}} };
   function createAnnotations(options) {
     'use strict';
     assert.equal(this, undefined); assert.equal(arguments.length, 1); order.push('annotations'); if (failAt === 'annotations') throw marker;
@@ -1773,7 +1783,9 @@ function sceneMediaFixture(composed, failAt = null) {
   f.calls.length = 0; f.reads.length = 0; f.state.ready = false;
   function create() {
     try {
-      if (composed) return f.workspace.createSceneMediaForEditing({ createAnnotations, editingScope, annotationOptions, imageOptions, recordHistory });
+      if (composed) return withLayers ? f.workspace.createSceneLayersForEditing({ ...layerOptions, createAnnotations, editingScope, annotationOptions, imageOptions, recordHistory })
+        : f.workspace.createSceneMediaForEditing({ createAnnotations, editingScope, annotationOptions, imageOptions, recordHistory });
+      const prepared = withLayers ? rendering.prepareHatchFrame(f.scene,{readCommand:layerOptions.readHatchCommand}) : null;
       const a = createAnnotations({ ...annotationOptions, ctx: f.ctx, viewport: f.display.viewport, surface: f.workspace.surface, editingScope, sessions: f.sessions,
         placement: f.workspace.dimensions.display.placement, readExportFrame: () => f.workspace.exportRenderer.frame, canvasThemeColor: f.color, recordHistory,
         cancelPendingCommand: f.interaction.cancelPendingCommand, clearSelection: f.interaction.clearSelection, updateToolbar: f.presentation.updateToolbar });
@@ -1782,10 +1794,12 @@ function sceneMediaFixture(composed, failAt = null) {
         document: f.document, window: f.browser, withCanvasState: f.workspace.surface.withCanvasState, documentWorkspace: f.documentWorkspace, editingScope,
         interaction: f.interaction, presentation: f.presentation, appearance: f.readServices.geometryAppearance, clearSelection: f.interaction.clearSelection,
         hitReferenceImageAt: sceneHits.hitReferenceImageAt, recordHistory });
-      return { annotations: a, sceneHits, referenceImages: images };
+      const frame = withLayers ? prepared.prepareFrameWithPlacements(f.workspace.createPlacementPreview,()=>({annotations:a.renderer,
+        blockPlacementCommand:layerOptions.blockPlacementCommand,geometryInstanceCommand:layerOptions.geometryInstanceCommand})) : {};
+      return { annotations: a, sceneHits, referenceImages: images, ...frame };
     } finally { for (const [namespace, original] of originals) w[namespace] = original; f.sessions.prepareSceneWithAnnotations = originalHit; }
   }
-  return { f, w, order, ports, owners, marker, create, editingScope, preparation, recordHistory };
+  return { f, w, order, ports, owners, marker, create, editingScope, preparation, recordHistory, rendering, previousDraw, layerState, layerOptions };
 }
 
 test('Canvas scene media shares native annotation and image owners without reading, drawing, binding or allocating before completion', () => {
@@ -1849,4 +1863,52 @@ test('Canvas scene media propagates native construction failures in order and re
     }
     assert.deepEqual(traces[1], traces[0], stage);
   }
+});
+
+
+test('Canvas scene layers prepare Hatch, native media, drawing stack and placement in order without early frame publication',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const q=sceneMediaFixture(composed,null,true),{f,w,owners,ports}=q,result=q.create();
+  assert.deepEqual(q.order,['hatch-content','hatch-layer','annotations','annotation-display','annotation-command','hits','images','image-renderer','image-layer','image-interaction','image-input','stack','placement-renderer','placement-layer']);
+  if(composed)assert.ok(Object.isFrozen(result));
+  assert.equal(result.stack,owners.stack);assert.equal(result.placements,owners['placement-layer']);
+  assert.equal(ports['placement-renderer'].drawAnnotationLeader,result.annotations.renderer.drawAnnotationLeader);
+  assert.equal(ports['placement-renderer'].viewport,f.display.viewport);
+  assert.equal(ports['placement-layer'].blockPlacementCommand,q.layerOptions.blockPlacementCommand);
+  assert.equal(ports['placement-layer'].geometryInstanceCommand,q.layerOptions.geometryInstanceCommand);
+  assert.equal(q.rendering.drawCanvas(),q.previousDraw);assert.deepEqual(f.calls,[]);assert.deepEqual(f.reads,[]);
+  f.state.ready=true;
+  const command={regions:[]};q.layerState.command=command;assert.equal(ports['hatch-layer'].readCommand(),command);
+  const pointer={x:7,y:9};f.sessions.preview.pointer=pointer;result.placements.drawFreeInstancePreview();
+  assert.equal(f.calls.at(-1)[0],'instance-preview');assert.equal(f.calls.at(-1)[1],pointer);
+  f.sessions.preview.pointer={x:1,y:2};result.placements.drawFreeInstancePreview();assert.equal(f.calls.at(-1)[1],f.sessions.preview.pointer);
+  f.calls.length=0;f.reads.length=0;f.state.ready=false;
+  const frame=result.createFrame({rectangle:{preview:()=>null},snap:{active:null},pointer:{lastWorld:null},readPngCommand:()=>null,
+   referenceImageLayer:result.referenceImages.layer,dimensions:{draw(){}},annotations:result.annotations.layer,drawDimensionPreview(){},
+   authoringPreview:{draw(){},drawTrimPreview(){}},placements:result.placements,offsetPreview:{draw(){}},recordDraw(){}});
+  assert.equal(typeof frame.frame.draw,'function');assert.deepEqual(f.calls,[]);assert.deepEqual(f.reads,[]);
+  f.state.ready=true;const originalTransform=f.ctx.setTransform,drawError=new Error('native frame draw');
+  f.ctx.setTransform=()=>{throw drawError;};assert.throws(q.rendering.drawCanvas,e=>e===drawError);
+  const surface=w.CanvasSurface;w.CanvasSurface={...surface,createFrameRenderer(){throw q.marker;}};
+  try{assert.throws(()=>result.createFrame({rectangle:{},snap:{},pointer:{},referenceImageLayer:result.referenceImages.layer}),e=>e===q.marker);
+   assert.throws(q.rendering.drawCanvas,e=>e===drawError);
+  }finally{w.CanvasSurface=surface;f.ctx.setTransform=originalTransform;}
+  results.push({order:q.order,keys:Object.keys(result),pointer:f.sessions.preview.pointer});
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('Canvas scene layers preserve each partial construction boundary, original error and the previous published frame',()=>{
+ for(const stage of ['hatch-content','hatch-layer','annotation-options','annotations','annotation-display','annotation-command','hits',
+  'image-options','images','image-renderer','image-layer','image-interaction','image-input','stack','placement-renderer','placement-layer']){
+  const traces=[];
+  for(const composed of [false,true]){
+   const q=sceneMediaFixture(composed,stage,true);assert.throws(q.create,e=>e===q.marker,stage);
+   assert.deepEqual(q.f.calls,[]);assert.deepEqual(q.f.reads,[]);assert.equal(q.rendering.drawCanvas(),q.previousDraw);
+   if(q.owners.annotations){q.f.state.ready=true;assert.ok(q.preparation.annotationBounds({id:'retained',sketchId:'S1',text:'note',position:{x:0,y:0},style:{}}));}
+   traces.push(q.order);
+  }
+  assert.deepEqual(traces[1],traces[0],stage);
+ }
 });

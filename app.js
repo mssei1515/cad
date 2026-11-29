@@ -212,7 +212,7 @@
     documentWorkspace, readServices: geometryReadServices, interaction: canvasInteraction,
     history: historyFeature, analysis: constraintAnalysis, updateHistoryButtons,
   });
-  const { surface: canvasSurface, exportRenderer: pngRendering, layout: canvasWorkspaceLayout, createSceneWithAppearance: createCanvasScene, createSceneMediaForEditing: createSceneMedia, createPlacementPreview,
+  const { surface: canvasSurface, exportRenderer: pngRendering, layout: canvasWorkspaceLayout, createSceneWithAppearance: createCanvasScene, createSceneLayersForEditing: createSceneLayers,
     createInputBinding: createCanvasInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview, dragPointer,
     dimensions: { display: dimensionDisplay, labels: { label: dimensionLabelForConstraint }, input: dimensionInput, element: dimensionValueInput } } = createCanvasWorkspace(propertiesPanel, {
     dimensionScene: { onExpressionMark: canvasRenderProbe.captureExpressionMark },
@@ -237,10 +237,9 @@
     placement: dimensionPlacement, valueInput: dimensionInputController, bounds: canvasScene.bounds, minimumLineLength: MIN_LINE_LENGTH,
   });
 
-  const { prepareFrameWithPlacements: prepareCanvasFrame } = prepareHatchFrame(canvasScene, {
-    readCommand: () => hatchCommand,
-  });
-  const { annotations: annotationFeature, sceneHits: sceneHitPreparation, referenceImages: referenceImageFeature } = createSceneMedia({
+  const { annotations: annotationFeature, sceneHits: sceneHitPreparation, referenceImages: referenceImageFeature,
+    createFrame: createCanvasFrame, placements: placementPreviewLayer } = createSceneLayers({
+    scene: canvasScene, prepareHatchFrame, readHatchCommand: () => hatchCommand, blockPlacementCommand, geometryInstanceCommand,
     createAnnotations: createAnnotationFeature, editingScope: editingScopeBinding, recordHistory,
     annotationOptions: { readAppearance: propertiesPreparation.readAppearance, constraintOperandsFromSelection,
       cancelConstraintTargetCommand, startDistanceResolution },
@@ -250,9 +249,6 @@
     dimensionScope: dimensionPresentationScope } = annotationFeature;
   const { canvasContextAnnotationHit } = annotationFeature.spatial;
   const { renderer: referenceImageRenderer, interaction: referenceImageInteraction, input: referenceImageInput } = referenceImageFeature;
-  const { createFrame: createCanvasFrame, placements: placementPreviewLayer } = prepareCanvasFrame(createPlacementPreview, () => ({
-    annotations: annotationFeature.renderer, blockPlacementCommand, geometryInstanceCommand,
-  }));
   const { geometry: geometryCreation, authoring: authoringTools, projectionEditing: sketchProjectionEditing } = createDrawingAuthoring({
     documentWorkspace, interaction: canvasInteraction, construction: constructionCommand,
     hitEndpointPoint: (x, y) => hitEndpointPoint(x, y), hitExplicitPoint: (x, y) => hitExplicitPoint(x, y),
