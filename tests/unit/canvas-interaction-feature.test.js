@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),test=require('node:test');
 function fixture(probe = {}){
+ if(probe.canvasFeature)probe={...probe,geometryWorkspace:true};
  const sandbox={window:{},structuredClone};vm.createContext(sandbox);
  const sources=vm.runInNewContext(fs.readFileSync('index.html','utf8').match(/const sources = (\[[\s\S]*?\]);/)[1]);
  for(const file of sources.filter(p=>p.startsWith('src/')))vm.runInContext(fs.readFileSync(file,'utf8'),sandbox,{filename:file});
@@ -15,19 +16,30 @@ function fixture(probe = {}){
  if(probe.geometryWorkspace)delete options.isGeometryMode;
  if(Object.hasOwn(probe,'mode'))options.isGeometryMode=probe.mode;
  probe.beforeFoundation?.(options,w);
- const foundation=w.CanvasInteractionFeature[probe.geometryWorkspace?'createGeometryWorkspace':probe.ownsClearing?'createWithOwnedClearing':'create'](options);
+ let canvasPrepared,canvasBrowser,canvasModel,canvasSessions;
+ function createCanvasFoundation(){
+  canvasPrepared=w.CanvasFeature.prepare();const canvas={getContext(kind){assert.equal(this,canvas);assert.equal(kind,'2d');return {};}};
+  const document={getElementById(id){assert.equal(this,document);assert.equal(id,'canvas');return canvas;}};
+  canvasBrowser=canvasPrepared.createForBrowser({document,window:{}});
+  canvasModel=canvasBrowser.createForWorkspace({documentWorkspace:{sketches},readServices,references:{constraintReferencesPoint:options.constraintReferencesPoint},
+   drawing:{editingQueries:{editedFitPoints:options.editedFitPoints}},presentation:{settings:{applicationText:options.applicationText},setHint:options.setHint,updateGeometrySelectionUI:options.updateGeometrySelectionUI,draw:options.draw},
+   clearSnap:options.clearSnap,clearPointerPreview:options.clearPointerPreview});return canvasModel.interaction;
+ }
+ const foundation=probe.canvasFeature?createCanvasFoundation():w.CanvasInteractionFeature[probe.geometryWorkspace?'createGeometryWorkspace':probe.ownsClearing?'createWithOwnedClearing':'create'](options);
  assert.deepEqual(events,['pointUsage:create']);assert.equal(foundation.selection,foundation.selectionFeature.selection);assert.equal(foundation.scope,foundation.selectionFeature.scope);assert.equal(foundation.access,foundation.selectionFeature.access);
  const sessionOptions = {snapForDrawing:p=>latePreview(p),linePreviewPoint:p=>latePreview(p),readCenterline:()=>latePreview(),projectPointToCenterlineSupport:p=>latePreview(p),
   readOffsetSelection:()=>latePreview(),computeTrimPreview:p=>latePreview(p),hits:{hitPoint:()=>latePreview(),hitLine:()=>latePreview(),hitCircle:()=>latePreview(),hitArc:()=>latePreview()},
   clearPlacement:()=>events.push('placement'),cancelAnnotation:()=>events.push('annotation'),cancelPngExport:()=>events.push('png'),resetOffset:()=>events.push('offset'),
   hideInput:()=>events.push('hide'),updateToolbar:()=>events.push('toolbar'),updateConstraintButtons:()=>events.push('buttons'),acceptTarget:(...args)=>lateOperand(...args)};
  probe.beforeSessions?.(foundation, w, sessionOptions);
- sessions=foundation.createOperationSessions(sessionOptions);
+ if(probe.canvasFeature){const authoringPreview=Object.fromEntries(['snapForDrawing','linePreviewPoint','readCenterline','projectPointToCenterlineSupport','computeTrimPreview'].map(name=>[name,sessionOptions[name]]));
+  canvasSessions=canvasModel.createOperationSessions({...sessionOptions,authoringPreview});sessions=canvasSessions.sessions;
+ }else sessions=foundation.createOperationSessions(sessionOptions);
  presentation=sessions.createSelectionPresentation({projections:{blockProjectionBundle:()=>{read();return {};}},constraintReferences:{constraintGraphNodes:()=>new Set()}});
  assert.deepEqual(events,['pointUsage:create']);assert.equal(Object.isFrozen(foundation),true);assert.equal(Object.isFrozen(sessions),true);
  lateSnap=()=>{events.push('snap');if(state.snapFailure)throw state.snapFailure;};latePreview=p=>p;lateOperand=(_type,operands,candidate)=>({ok:true,operands:[...operands,candidate]});state.ready=true;events.length=0;
  const point=new w.GeometrySolver.Point('P1',0,0,false,'endpoint');point.sketchId='S1';state.scope.points.push(point);
- return {w,foundation,sessions,presentation,state,events,point,readServices,sessionOptions};
+ return {w,foundation,sessions,presentation,state,events,point,readServices,sessionOptions,canvasPrepared,canvasBrowser,canvasModel,canvasSessions};
 }
 
 test('Canvas interaction stages retain live owners, deferred ports and independent pending, constraint and pointer state',()=>{
@@ -1034,4 +1046,19 @@ test('Canvas pointer workspace construction and late binding failures preserve t
  assert.throws(()=>workspace.createBoundInputForWorkspace({...f.source,commands:f.commands},()=>assert.fail('gesture must not be read'),f.bindingOptions),error=>error===marker);
  assert.equal(reads,1);assert.equal(f.cohort.binding,first);assert.deepEqual(f.trace,[]);f.move();assert.equal(f.trace.at(-1)[1],1);
  const independent=inputLifecycleFixture('pointer-workspace');assert.throws(independent.move,error=>error.name==='ReferenceError');assert.equal(f.modelScope.points[0],f.point);
+});
+
+test('Canvas package stages retain native interaction, Selection, pending session and input publication guards',()=>{
+ const observations=[];
+ for(const composed of [false,true]){
+  const f=fixture({geometryWorkspace:true,canvasFeature:composed}),b=f.foundation,s=f.sessions;
+  if(composed){assert.equal(f.canvasModel.interaction,b);assert.equal(f.canvasSessions.sessions,s);assert.ok(Object.isFrozen(f.canvasPrepared));
+   for(const name of ['syncDimensionValueInput','hideDimensionValueInput'])assert.throws(f.canvasPrepared[name],{name:'ReferenceError',message:`Cannot access '${name}' before initialization`});
+  }
+  b.selection.set('points',[f.point]);b.lifecycle.setMode('line');s.preview.setPointer(f.point);s.pending.replace({type:'offset-value'});f.events.length=0;
+  b.cancelPendingCommand('');assert.equal(s.pending.current,null);assert.equal(s.preview.pointer,null);assert.equal(b.selection.points[0],f.point);assert.equal(f.state.scope.points[0],f.point);
+  observations.push(JSON.stringify({events:f.events,mode:b.lifecycle.readMode(),selected:b.selection.points.map(p=>p.id)}));
+ }
+ assert.equal(observations[1],observations[0]);
+ const a=fixture({canvasFeature:true}),b=fixture({canvasFeature:true});a.sessions.pending.replace({type:'a'});assert.equal(b.sessions.pending.current,null);assert.notEqual(a.foundation,b.foundation);
 });

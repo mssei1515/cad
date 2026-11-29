@@ -2,6 +2,7 @@
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 const files = [
+  "tests/unit/canvas-feature.test.js",
   "tests/unit/authoring-test-workspace.test.js",
   "src/application/geometry_mutation_feature.js",
   "tests/unit/geometry-mutation-feature.test.js",
@@ -90,7 +91,7 @@ const files = [
   "tests/e2e/sketch-edit.spec.js",
   "tests/e2e/fixed-command.spec.js",
   "tests/e2e/block-geometry-fixed.spec.js",
-  "app.js",
+  "src/application/canvas/canvas_feature.js", "app.js",
   "src/solver/constraint_solver.js",
   "tools/run-unit-tests.js",
   "tools/runtime-version.js",

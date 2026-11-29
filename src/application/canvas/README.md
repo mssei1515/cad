@@ -1,9 +1,10 @@
 # Canvasのapplication組立て
 
-このフォルダはCanvasの表示・照会・入力・選択を既存ownerへ接続する。namespaceは従来のものを維持する。
+このフォルダはCanvasの表示・照会・入力・選択を既存ownerへ接続する。既存namespaceを維持し、CanvasFeatureを段階生成の入口にする。
 
 | モジュール | 責務 |
 | --- | --- |
+| `canvas_feature.js` | 同じBrowser／モデル／interaction／sessionをmenu・描画・表示の各生成段階で共有 |
 | `canvas_display.js` | Viewport、surface、描画、寸法表示、scene各層の段階的な生成・接続 |
 | `canvas_hit_interaction.js` | 共通sceneのhit照会、作図向け照会の準備・公開、press／hoverの接続 |
 | `canvas_interaction_feature.js` | Selectionと操作session、Pointer／Keyboard入力の生成・公開・bind |
@@ -17,3 +18,5 @@ Geometry・Document・Selection・command・drag等の状態と計算は各層�
 Sketch／Block／Document等の機能組立ては親のapplication層に残す。アプリ共通shortcutを含むKeyboardInputも親に残し、Canvasだけの機能として扱わない。
 
 classic scriptのnamespace方式を使い、読込順はrepository直下の`index.html`が明示する。ファイル配置を変える際は構文検証の一覧と、ソースを直接読む既存テストも同時に更新する。相対パスに依存する実行時importや新しいloaderは導入しない。
+
+CanvasFeature.prepare → createForBrowser → createForWorkspace → createOperationSessionsの順に必要な役割をそろえる。menuはWorkspace段階、描画準備と表示はsession段階が返す入口で生成する。各段階の開始はapp.jsに残し、途中で他ownerを準備する既存の順を変えない。各入口は実actorとreadonlyな接続だけを持ち、状態の所有は既存ownerへ委譲する。
