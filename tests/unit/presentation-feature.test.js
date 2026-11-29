@@ -1081,3 +1081,63 @@ test('Presentation preserves explicit own and inherited version refresh override
     else assert.throws(() => f.created.settings.refreshVersion(), error => error.name === 'TypeError');
   }
 });
+
+function workspaceRefreshRun(composed, profiled, failure) {
+  const f = fixture(), marker = new Error('workspace refresh'), result = {}, reads = [];
+  f.state.marker = marker;
+  f.w.ToolbarView = { createHistory: () => ({ update() {} }), create: () => ({ update: f.ui.updateToolbar }),
+    createCommandStatus: () => ({ update: f.ui.updateStatusUI }) };
+  f.feature.createToolbar({ lifecycle: { readMode: () => 'select' } }).createControls({});
+  const bare = callback => function() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); return callback(); };
+  const annotations = { syncResizeSelection: bare(f.ui.syncAnnotationResize) };
+  const properties = { render: bare(() => { f.ui.renderProperties(); return result; }) };
+  const navigation = { readMoving: bare(() => { f.events.push('moving'); if (f.state.fail === 'moving') throw marker; return f.ui.readSketchMoving(); }) };
+  let tree;
+  function readSketchTree() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); reads.push('tree'); if (f.state.fail === 'tree-reader') throw marker; return tree; }
+  const options = { prepareParameterNamespace: f.ui.prepareParameterNamespace, refreshConstraintAnalysis: f.ui.refreshConstraintAnalysis,
+    updateDocumentName: f.ui.updateDocumentName, updateBlockUI: f.ui.updateBlockUI, updateConstraintButtons: f.ui.updateConstraintButtons,
+    syncDimensionInput: f.ui.syncDimensionInput };
+  const localize = f.settings.localizeApplicationUI;
+  f.settings.localizeApplicationUI = () => { localize(); if (f.state.fail === 'localize') throw marker; };
+  const raw = f.w.ApplicationRefresh; let captured, actual;
+  f.w.ApplicationRefresh = { create(input) { captured = input; return actual = raw.create(input); } };
+  f.events.length = 0;
+  const refresh = composed ? f.feature.bindWorkspaceUI({ annotations, properties, navigation, readSketchTree, ...options }) : f.feature.bindUI({ ...options,
+    syncAnnotationResize: annotations.syncResizeSelection, renderProperties: properties.render, readSketchMoving: navigation.readMoving,
+    updateToolbar: f.feature.updateToolbar, updateStatusUI: f.feature.updateStatusUI,
+    renderSketch: () => readSketchTree().render(), refreshSketchSelection: () => readSketchTree().refreshSelection() });
+  assert.equal(refresh, actual); assert.equal(captured.updateToolbar, f.feature.updateToolbar); assert.equal(captured.updateStatusUI, f.feature.updateStatusUI);
+  assert.equal(captured.renderProperties, properties.render); assert.equal(captured.syncAnnotationResize, annotations.syncResizeSelection);
+  assert.deepEqual(reads, []); assert.deepEqual(f.events, []); assert.equal(f.state.domReads, 0);
+  const createTree = generation => ({ render() { assert.equal(this, tree); assert.equal(arguments.length, 0); f.ui.renderSketch(); f.events.push(['tree', generation]); return result; },
+    refreshSelection() { assert.equal(this, tree); assert.equal(arguments.length, 0); f.ui.refreshSketchSelection(); f.events.push(['selection', generation]); return result; } });
+  tree = createTree(1); f.profiler.active = profiled; f.state.moving = f.state.dialog = true;
+  if (failure) {
+    f.state.fail = failure;
+    assert.throws(() => failure === 'selection' ? f.feature.updateGeometrySelectionUI() : f.feature.updateUI(), error => error === marker);
+  } else {
+    f.feature.updateUI({ refreshAnalysis: false }); tree = createTree(2); f.feature.updateGeometrySelectionUI();
+    assert.equal(f.feature.updateSketchUI('ignored'), result); assert.equal(f.feature.updatePropertiesUI('ignored'), result);
+    assert.equal(reads.length, 3); assert.equal(f.state.properties.inert, true);
+  }
+  return { events: f.events, inert: f.state.properties.inert, reads };
+}
+
+test('Workspace UI binding shares actual refresh and toolbar owners with live Tree methods, profiling and original callback contracts', () => {
+  for (const profiled of [false, true]) assert.deepEqual(workspaceRefreshRun(true, profiled), workspaceRefreshRun(false, profiled));
+});
+
+test('Workspace UI binding keeps full and selection refresh failure boundaries and prior refresh after binding failures', () => {
+  for (const failure of ['annotation', 'prepare', 'analysis', 'name', 'toolbar', 'tree-reader', 'sketch', 'blocks', 'properties', 'moving', 'status', 'buttons', 'localize', 'dimension', 'selection']) {
+    for (const profiled of [false, true]) assert.deepEqual(workspaceRefreshRun(true, profiled, failure), workspaceRefreshRun(false, profiled, failure), failure);
+  }
+  for (const failure of ['annotations', 'properties', 'navigation', 'constructor']) {
+    const f = fixture(), marker = new Error(failure); f.feature.bindUI(f.ui); f.events.length = 0;
+    const options = { annotations: { syncResizeSelection: f.ui.syncAnnotationResize }, properties: { render: f.ui.renderProperties },
+      navigation: { readMoving: f.ui.readSketchMoving }, readSketchTree: () => assert.fail('no eager Tree read') };
+    if (failure === 'constructor') f.w.ApplicationRefresh = { create() { throw marker; } };
+    else Object.defineProperty(options[failure], { annotations: 'syncResizeSelection', properties: 'render', navigation: 'readMoving' }[failure], { get() { throw marker; } });
+    assert.throws(() => f.feature.bindWorkspaceUI(options), error => error === marker); assert.deepEqual(f.events, []);
+    f.feature.updateGeometrySelectionUI(); assert.deepEqual(f.events, ['annotation', 'toolbar', 'buttons', 'selection', 'properties']);
+  }
+});

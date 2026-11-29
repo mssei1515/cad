@@ -79,14 +79,10 @@
   });
   const { lifecycle: drawOperationLifecycle, selectionFeature, selection: canvasSelection, clearSelection, isGeometryMode, resetBlankCandidate,
     pointUsage, cancelPendingCommand, createOperationSessionsForAuthoring: createOperationSessions } = canvasInteraction;
-  presentation.bindUI({
-    syncAnnotationResize: annotationPreparation.syncResizeSelection,
-    prepareParameterNamespace,
-    refreshConstraintAnalysis, updateDocumentName: () => updateDocumentNameUI(), updateToolbar,
-    renderSketch: () => sketchTreeView.render(), updateBlockUI,
-    renderProperties: propertiesPreparation.render, readSketchMoving: sketchNavigation.readMoving,
-    updateStatusUI, updateConstraintButtons, syncDimensionInput: syncDimensionValueInput,
-    refreshSketchSelection: () => sketchTreeView.refreshSelection(),
+  presentation.bindWorkspaceUI({
+    annotations: annotationPreparation, properties: propertiesPreparation, navigation: sketchNavigation, readSketchTree: () => sketchTreeView,
+    prepareParameterNamespace, refreshConstraintAnalysis, updateDocumentName: () => updateDocumentNameUI(), updateBlockUI,
+    updateConstraintButtons, syncDimensionInput: syncDimensionValueInput,
   });
   const { controller: canvasContextController, element: canvasContextMenu, prepareSceneForSelection: prepareCanvasContextScene } = window.CanvasContextInteraction.createMenuForWorkspace({
     document, window, canvas, escapeHtml, documentWorkspace, readServices: geometryReadServices,

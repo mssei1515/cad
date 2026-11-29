@@ -176,6 +176,12 @@
         localizeApplicationUI: settings.localizeApplicationUI, syncDimensionInput, refreshSketchSelection });
       return ui;
     }
+    function bindWorkspaceUI({ annotations, properties, navigation, readSketchTree, ...options }) {
+      return bindUI({ syncAnnotationResize: annotations.syncResizeSelection,
+        renderProperties: properties.render, readSketchMoving: navigation.readMoving,
+        renderSketch: () => readSketchTree().render(), refreshSketchSelection: () => readSketchTree().refreshSelection(),
+        updateToolbar, updateStatusUI, ...options });
+    }
     function readCommandPanel() { return commandPanels ? commandPanels.commandPanel : null; }
     function readDerivedPanel() { return commandPanels ? commandPanels.derivedPanel : null; }
     function createCommandPanels({ host, readMode, sketchContext, projectionCommand, geometryCommand, sourceCommand,
@@ -204,7 +210,7 @@
         interactionProfiler: profiler, profileInteractionWork: profiler.work, withGeometryReadCache, drawCanvas });
       return canvas;
     }
-    return Object.freeze({ settings, profiler, constraintFeedback: feedback.constraints, createAuthoringFeedback, createStartup, createToolbar, createToolNavigation, prepareWorkspaceControls, createCommandPanels, createCommandPanelsForEditing, readCommandPanel, bindUI, bindCanvas, createChoiceDialog, requestChoice,
+    return Object.freeze({ settings, profiler, constraintFeedback: feedback.constraints, createAuthoringFeedback, createStartup, createToolbar, createToolNavigation, prepareWorkspaceControls, createCommandPanels, createCommandPanelsForEditing, readCommandPanel, bindUI, bindWorkspaceUI, bindCanvas, createChoiceDialog, requestChoice,
       log, setHint, setSolveResultHint, updateUI, updateGeometrySelectionUI, updatePropertiesUI, updateSketchUI, draw, updateToolbar, updateStatusUI, updateHistoryButtons,
       get selectedItem() { return canvas.selectedItem; } });
   }

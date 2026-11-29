@@ -9,6 +9,20 @@
 
 
 
+## Workspace UI更新の接続をPresentationへ集約（2026-11-29）
+
+PresentationFeatureにbindWorkspaceUIを加え、Annotation／Properties／Sketch navigationの更新portの取出しと、Sketch Treeの遅延参照をPresentationで接続する。Toolbar／Statusは同じPresentationの既存portを既定利用する。rootは実featureとreadSketchTree、Parameter／解析／Document名／Block／拘束buttons／寸法inputの明示callbackを渡す。新たなview状態・app context・globalは追加しない。
+
+bind時にAnnotation.syncResizeSelection／Properties.render／navigation.readMovingを同じ裸functionとして取得し、Treeは取得しない。readSketchTreeは実際の全体／Tree更新または選択更新時だけbare・ゼロ引数で呼ぶ。返された実Treeのrender／refreshSelectionは元のmember receiver・ゼロ引数と戻り値・原例外を保つ。root readerは従来と同じsketchTreeViewのconstを読み、未初期化時のguard対象も変えない。Document名の既存late callbackはそのまま。
+
+既存ApplicationRefreshを同じ段階で生成して返し、全面更新と選択更新、profiling、Properties.inert更新順を変えない。明示的なown callback optionsで既定接続を上書きできる。getter／ApplicationRefresh生成失敗は以前のUI更新先を保持し、実行途中失敗は従来の部分更新のまま伝える。生のbindUIと各view APIは不変。
+
+app.jsは1,118→1,114行（4行減）、非空白722→718行（4行減）。空行整理はない。root182文・353束縛は不変、bind30→26非空白行。構築104文・424行、別名72行・test hooks151行も不変。旧Presentation本体との逆変換一致、rootのUI接続以外は不変、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native ApplicationRefreshとPresentationの実Toolbar portを使い、profiling有無、全面／選択更新、Tree差替え、receiver／引数／返却値、15箇所の実行時失敗、三featureのgetterとconstructor失敗を旧接続と比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,682件・関連単体50件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E184件（6file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Geometry・寸法・Blockのドラッグ入口生成を集約（2026-11-29）
 
 GeometryDragFeatureのprepared APIにcreatePointerEntriesForWorkspaceを加え、Geometryと拘束入力／寸法drag生成、寸法command取得、Block drag入口の生成を同じ機能でまとめた。rootは返された実Geometry feature／command・拘束input・Dimension feature／command・Block入口を接続する。新しいdrag状態やcontextを持たず、元のcreateWithConstraintInputForWorkspaceと単独createBlockEntryも維持する。
