@@ -1042,7 +1042,7 @@ function workspaceFixedFixture(assembled, queryMode = 'legacy') {
   function prepare() {
     if (assembled) {
       const { fixedState, ...shared } = owners;
-      return f.feature.createFixedForWorkspace(queryMode === 'shared' ? shared : owners);
+      return queryMode === 'commit' ? f.feature.createFixedFromCommitForWorkspace(owners) : f.feature.createFixedForWorkspace(queryMode === 'shared' ? shared : owners);
     }
     return f.feature.createFixedEditing({ operandElement: owners.input.operands.operands.operandElement,
       guardSketchProjectionShapeEdit: owners.projection.guardSketchProjectionShapeEdit,
@@ -1058,7 +1058,12 @@ function workspaceFixedFixture(assembled, queryMode = 'legacy') {
       pushModelConstraint: owners.insertion.push, solveSketchAndDependents: owners.solving.solveSketchAndDependents,
       acceptError: .001, refreshConstraintAnalysis: owners.refreshConstraintAnalysis });
   }
-  return { ...f, owners, trace, fixedState: state, ports, prepare, select, restore: () => { f.w.FixedToggleCommand = original; } };
+  const commitOptions={checkpoint:owners.checkpoint,insertion:{assignSketch:(c,id)=>Object.assign(c,{sketchId:id}),...owners.insertion},
+    redundancy:{probeCandidate:()=>({redundant:false}),forgetConstraint(){},redundantConstraintInfo:()=>null},
+    solving:{...owners.solving,solveConstraintComponentAndDependents:()=>({success:true})},stabilization:{stabilize:()=>({success:true})},
+    referenceState:{wouldCreateReferenceCycle:()=>false},solvePreparation:{stepNorm:()=>1,precondition(){},withStepNorm:(_step,work)=>work()},
+    lineCollapseQuery:{find:()=>null},acceptError:.001,refreshConstraintAnalysis:owners.refreshConstraintAnalysis,recordHistory:owners.recordHistory,now:()=>0};
+  return { ...f, owners, trace, fixedState: state, ports, prepare, select, commitOptions, restore: () => { f.w.FixedToggleCommand = original; } };
 }
 
 test('shared fixed queries preserve real constraint identity, enabled flags and live scope in operand and selection commands', () => {
@@ -1600,4 +1605,50 @@ test('constraint Workspace UI defaults skip explicit own values, ignore inherite
    }finally{Object.defineProperty(owner,name,descriptor);}
   }
  }finally{for(const[n,original]of Object.entries(originals))w[n]=original;}
+});
+
+
+test('fixed selection reuses the completed native commit inputs while retaining guards, live model identity and one block-fix history step',()=>{
+ const outcomes=[];
+ for(const mode of ['explicit','commit']){
+  const f=workspaceFixedFixture(true,mode);
+  try{
+   const stage=f.prepare();
+   if(mode==='commit'){
+    assert.throws(stage.createSelectionForWorkspace,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'constraintCommitCommand' before initialization");
+    const result=f.feature.createCommitWithIntentForWorkspace(f.commitOptions);assert.equal(f.feature.commitCommand,result.command);
+   }
+   const selected=f.select(stage);assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+   assert.equal(f.ports.selection.restoreModelState,f.owners.checkpoint.restoreValues);assert.equal(f.ports.selection.pushModelConstraint,f.owners.insertion.push);
+   assert.equal(f.ports.selection.solveSketchAndDependents,f.owners.solving.solveSketchAndDependents);
+   assert.equal(f.ports.selection.recordHistory,f.owners.recordHistory);assert.equal(f.ports.selection.acceptError,.001);
+   f.fixedState.ready=true;const block={id:'BI1',definitionId:'B1',fixed:false};f.fixedState.scope.blockInstances=[block];f.selection.set('blockInstances',[block]);f.fixedState.definition={};
+   f.trace.length=0;assert.equal(selected.toggle(),true);assert.equal(block.fixed,true);assert.equal(f.fixedState.scope.blockInstances[0],block);assert.equal(f.selection.blockInstances.length,0);
+   assert.equal(f.trace.filter(e=>e[0]==='history').length,1);outcomes.push(f.trace.map(e=>e[0]));
+  }finally{f.restore();}
+ }
+ assert.deepEqual(outcomes[1],outcomes[0]);
+});
+
+test('fixed selection follows only successfully published commit generations and retains the prior selection and input snapshot on failures',()=>{
+ const f=workspaceFixedFixture(true,'commit'),stage=f.prepare(),marker=new Error('commit generation'),originalCommit=f.w.ConstraintCommitCommand,originalIntent=f.w.ConstraintIntentResolver;
+ try{
+  let reads=0;const source={...f.commitOptions};Object.defineProperty(source,'checkpoint',{enumerable:true,configurable:true,get(){reads++;return f.owners.checkpoint;}});
+  const first=f.feature.createCommitWithIntentForWorkspace(source);assert.equal(reads,1);const selected=stage.createSelectionForWorkspace();assert.equal(reads,1);
+  const nextCheckpoint={captureValues:()=>{},restoreValues:()=>{}};Object.defineProperty(source,'checkpoint',{value:nextCheckpoint});
+  stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+  for(const name of ['commit','intent']){
+   if(name==='commit')f.w.ConstraintCommitCommand={...originalCommit,createWithDimensions(){throw marker;}};
+   else f.w.ConstraintIntentResolver={...originalIntent,create(){throw marker;}};
+   try{assert.throws(()=>f.feature.createCommitWithIntentForWorkspace(source),e=>e===marker);assert.equal(f.feature.commitCommand,first.command);
+    stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+   }finally{f.w.ConstraintCommitCommand=originalCommit;f.w.ConstraintIntentResolver=originalIntent;}
+  }
+  const next=f.feature.createCommitWithIntentForWorkspace(source);assert.notEqual(next.command,first.command);
+  stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,nextCheckpoint.captureValues);
+  f.fixedState.fail='selection';f.fixedState.error=marker;assert.throws(stage.createSelectionForWorkspace,e=>e===marker);f.fixedState.fail=null;
+  f.fixedState.ready=true;const block={id:'BI2',definitionId:'B1',fixed:false};f.selection.set('blockInstances',[block]);f.fixedState.definition={};
+  assert.equal(f.probe.ports.targets.toggleSelectedFixed(),true);assert.equal(block.fixed,true);
+  assert.equal(typeof selected.toggle,'function');assert.equal(f.feature.commitCommand,next.command);
+ }finally{f.w.ConstraintCommitCommand=originalCommit;f.w.ConstraintIntentResolver=originalIntent;f.restore();}
 });

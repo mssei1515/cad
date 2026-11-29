@@ -229,26 +229,28 @@
   function createForWorkspace({ documentWorkspace, sessions, readServices, fixedState: sharedFixedState, ...options }) {
     const { operands, presentation } = options;
     let commit, fixedOperand, fixedSelection;
+    function readCommit() { return commit?.result; }
     function readOnlyDimensionConstraintForPlacement(target, value, dimension, options = {}) {
-      return commit.readOnly.forPlacement(target, value, dimension, options);
+      return readCommit().readOnly.forPlacement(target, value, dimension, options);
     }
-    function addReadOnlyDimensionConstraint(...args) { return commit.command.readOnly(...args); }
+    function addReadOnlyDimensionConstraint(...args) { return readCommit().command.readOnly(...args); }
     const readOnlyDimensions = Object.freeze({ forPlacement: readOnlyDimensionConstraintForPlacement, add: addReadOnlyDimensionConstraint });
     const editing = createForEditing({ ...options, sessions, sketches: documentWorkspace.sketches,
       geometryInstanceBundle: options.geometryInstanceBundle === undefined ? readServices?.reads?.geometryInstanceBundle : options.geometryInstanceBundle,
       findLineFixedConstraint: options.findLineFixedConstraint === undefined ? sharedFixedState?.findLineFixedConstraint : options.findLineFixedConstraint,
       readOnlyDimensionConstraintForPlacement, addReadOnlyDimensionConstraint,
-      resolveConstraintIntent: (type, operands) => commit.intentResolver.resolve(type, operands),
-      commitConstraintResolution: (...args) => commit.command.resolution(...args),
-      addConstraint: type => commit.command.fromSelection(type),
+      resolveConstraintIntent: (type, operands) => readCommit().intentResolver.resolve(type, operands),
+      commitConstraintResolution: (...args) => readCommit().command.resolution(...args),
+      addConstraint: type => readCommit().command.fromSelection(type),
       toggleGeometryFixedOperand: operand => fixedOperand.toggle(operand),
       toggleSelectedFixed: () => fixedSelection.toggle(),
       cancelPendingCommand: message => sessions.pending.cancel(message),
     });
     const { createCommitWithIntentForWorkspace: createCommit, createFixedEditing: createFixed } = editing;
     function createCommitWithIntentForWorkspace(input) {
-      const result = createCommit({ ...input, workspace: documentWorkspace.workspace });
-      commit = result;
+      const inputs = { ...input, workspace: documentWorkspace.workspace };
+      const result = createCommit(inputs);
+      commit = Object.freeze({ result, inputs });
       return result;
     }
     function createFixedEditing(input) {
@@ -275,6 +277,14 @@
       }
       return Object.freeze({ ...result, createSelectionForWorkspace });
     }
+    function createFixedFromCommitForWorkspace(options) {
+      const result = createFixedForWorkspace(options);
+      function createSelectionForWorkspace() {
+        if (commit === undefined) throw new ReferenceError("Cannot access 'constraintCommitCommand' before initialization");
+        return result.createSelectionForWorkspace(commit.inputs);
+      }
+      return Object.freeze({ ...result, createSelectionForWorkspace });
+    }
     function createWithDraggingForWorkspace({ pointer, clearSnap, recordHistory }) {
       return editing.input.createWithDragging({ viewport: options.viewport, currentScope: documentWorkspace.workspace.current,
         sketches: documentWorkspace.sketches, readServices, pointer, clearSnap, updateUI: presentation.updateUI, recordHistory });
@@ -282,10 +292,10 @@
     return Object.freeze({ selectionQuery: editing.selectionQuery, targets: editing.targets, dimensions: editing.dimensions,
       createControls: editing.createControls, createCommandInput: editing.createCommandInput,
       constraintTargetHint: editing.constraintTargetHint, input: Object.freeze({ ...editing.input, createWithDraggingForWorkspace }), controls: editing.controls,
-      createCommitWithIntentForWorkspace, createFixedEditing, createFixedForWorkspace, readOnlyDimensions,
+      createCommitWithIntentForWorkspace, createFixedEditing, createFixedForWorkspace, createFixedFromCommitForWorkspace, readOnlyDimensions,
       get commitCommand() {
         if (commit === undefined) throw new ReferenceError("Cannot access 'constraintCommitCommand' before initialization");
-        return commit.command;
+        return readCommit().command;
       } });
   }
   function prepareDimensionValues({ workspace, sketches, bounds, minimumLineLength }) {

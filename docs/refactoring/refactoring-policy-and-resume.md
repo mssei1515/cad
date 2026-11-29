@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のBlock Workspace組立て単位ではapp.jsは1,068行、非空白689行。AST監査ではroot175文・347束縛、構築401非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の固定選択commit入力共有単位ではapp.jsは1,065行、非空白686行。AST監査ではroot175文・347束縛、構築398非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Block Workspaceが選択・ダイアログ・commandの共有依存を所有（2026-11-29）
+### 最新：固定選択の生成入力を完成済み拘束commitから共有（2026-11-29）
+
+開始基準developはa10a85fbd15fcf916a703b4d7e9b7d3ad40b1327、作業branchはcodex/fixed-selection-commit-context。開始週枠残量75%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+ConstraintEditing.createForWorkspaceは、既存commit公開先に実生成結果と生成に用いた入力recordを保持する。入力は従来もfactoryへ渡すため一度spreadしていた同じrecordであり、追加のgetter評価やモデル複製を作らない。commitとintentの生成が両方完了した後だけ公開し、失敗時は以前の結果と入力を保持する。外部へ返す実commit recordとcommitCommandの参照は変えず、既存の各callbackは実command／resolver／readOnlyを従来のreceiver・引数・返却値・例外で呼ぶ。初期化前の既存TypeErrorと明示guardも維持する。
+
+createFixedFromCommitForWorkspaceは既存の固定operand・selection factoryを利用し、返すcreateSelectionForWorkspaceが完成済みcommit入力からcheckpoint／insertion／solving／acceptError／refreshConstraintAnalysis／recordHistoryを取得する。未公開時はconstraintCommitCommandのReferenceErrorで停止する。旧createFixedForWorkspaceの明示入力APIも維持する。PresentationのstartBrowserControlsはreadFixedSelection省略時にfactoryを引数ゼロで呼び、readerがある既存経路は従来どおり引数一つで呼ぶ。生成は同じSidebar bind後・拘束controls bind前に残し、rootの六項目の遅延callbackを除いた。
+
+app.jsは1,068→1,065行（3行減）、非空白689→686行（3行減）。空行削減はない。root175文・347束縛は不変、構築401→398非空白行。別名71行・bind21行・test hooks151行は不変。旧callbackの六項目とcommit生成入力の同一性、およびcommitがstartupより先であることをASTで照合した。既存のmutable宣言はprepareのfeatureとWorkspaceのcommit／fixedOperand／fixedSelectionのままで、新しいslotはない。rootと既存生成本体の逆変換一致、新しい未束縛参照なしも確認した。200〜500行の全体目標は未完了。
+
+native拘束commit／intent／固定selectionで、未公開guard、入力の一度だけのgetter評価、呼出し元record差替え後も保持する入力、次世代commitの公開、commit／intent／selection生成失敗時の以前の公開先を検証した。Block固定の実Object同一性、選択解除、履歴一回を旧経路と比較した。起動の省略reader経路はlistener登録・返却PNG同一性・固定生成／拘束bind／window bind失敗時の部分登録を旧接続と比較した。既存Constraint／Presentation ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,714件・関連単体110件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E174件（6file、2.6m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### Block Workspaceが選択・ダイアログ・commandの共有依存を所有（2026-11-29）
 
 開始基準developはbba62468942afeaf6af94ef0202c39099ca29b68、作業branchはcodex/block-workspace-assembly。開始週枠残量75%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 
