@@ -974,3 +974,33 @@ test('browser pointer frame setup retains explicit undefined or null callbacks w
   for(const value of [undefined,null]){const scheduler=f.sessions.createMoveSchedulerForBrowser({window:browser,requestFrame:value,cancelFrame:value});
     assert.equal(ports.requestFrame,value);assert.equal(ports.cancelFrame,value);assert.throws(()=>scheduler.schedule({offsetX:1}),error=>error.name==='TypeError');scheduler.flush({discard:true});}
 });
+
+test('scene-backed authoring sessions share hit preparation cold, preserve explicit preview hits and pass their own real session owners',()=>{
+ for(const explicit of [false,true]){
+  const f=fixture(),w=f.w,native=w.CanvasHitInteraction,preview=w.DrawingPreview,calls=[],seen=[];let prepared;
+  w.CanvasHitInteraction={...native,prepareAuthoringSceneForWorkspace(options){assert.equal(this,w.CanvasHitInteraction);assert.equal(options.readServices,f.readServices);assert.equal(options.interaction,f.foundation);
+    prepared=native.prepareAuthoringSceneForWorkspace(options);return Object.freeze({...prepared,forSessions(sessions){calls.push(sessions);return prepared.forSessions(sessions);}});}};
+  w.DrawingPreview={...preview,create(options){seen.push(options);return preview.create(options);}};
+  const noop=()=>{},authoringPreview=Object.freeze(Object.fromEntries(['snapForDrawing','linePreviewPoint','readCenterline','projectPointToCenterlineSupport','computeTrimPreview'].map(name=>[name,noop])));
+  f.state.ready=false;f.events.length=0;let sessions;const supplied={};
+  try{const options={...f.sessionOptions,authoringPreview};if(explicit)options.hits=supplied;else delete options.hits;
+   sessions=f.foundation.createOperationSessionsWithSceneForAuthoring(options);
+  }finally{w.DrawingPreview=preview;w.CanvasHitInteraction=native;f.state.ready=true;}
+  assert.equal(seen[0].hits,explicit?supplied:prepared.previewHits);assert.equal(sessions.authoringHits,prepared.endpointHits);assert.ok(Object.isFrozen(sessions.authoringHits));
+  assert.deepEqual(calls,[]);assert.deepEqual(f.events,[]);
+  const first=sessions.prepareSceneWithAnnotations(),second=sessions.prepareSceneWithAnnotations();assert.deepEqual(calls,[sessions,sessions]);assert.notEqual(first,second);
+  for(const [name,hit]of Object.entries(sessions.authoringHits))assert.throws(()=>hit(1,2),{name:'ReferenceError',message:`Cannot access '${name}' before initialization`});
+  assert.equal(f.state.scope.points[0],f.point);
+ }
+});
+
+test('scene-backed authoring preparation and preview failures keep prior pending publication and never construct later sessions',()=>{
+ const f=fixture(),w=f.w,hit=w.CanvasHitInteraction,preview=w.DrawingPreview,pending=w.PendingCommandSession,marker=new Error('stage');let builds=0;
+ const noop=()=>{},authoringPreview=Object.freeze(Object.fromEntries(['snapForDrawing','linePreviewPoint','readCenterline','projectPointToCenterlineSupport','computeTrimPreview'].map(name=>[name,noop])));
+ w.PendingCommandSession={create(){builds++;return pending.create(...arguments);}};
+ try{
+  w.CanvasHitInteraction={...hit,prepareAuthoringSceneForWorkspace(){throw marker;}};assert.throws(()=>f.foundation.createOperationSessionsWithSceneForAuthoring({...f.sessionOptions,authoringPreview}),error=>error===marker);
+  w.CanvasHitInteraction=hit;w.DrawingPreview={create(){throw marker;}};assert.throws(()=>f.foundation.createOperationSessionsWithSceneForAuthoring({...f.sessionOptions,authoringPreview}),error=>error===marker);
+ }finally{w.CanvasHitInteraction=hit;w.DrawingPreview=preview;w.PendingCommandSession=pending;}
+ assert.equal(builds,0);const command={type:'distance-value'};f.sessions.pending.replace(command);f.foundation.cancelPendingCommand('');assert.equal(f.sessions.pending.current,null);assert.equal(f.state.scope.points[0],f.point);
+});
