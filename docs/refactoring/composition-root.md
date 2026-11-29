@@ -9,6 +9,20 @@
 
 
 
+## Documentファイル機能とPersistenceの接続を集約（2026-11-29）
+
+DocumentFileFeatureのprepared APIにcreateForWorkspaceFromPersistenceを加え、serializeModel／loadModelData／readRepairMessageを既存Persistenceから、requestChoiceを既存Presentationから接続する。rootはPersistence ownerとsolveAndRefreshを明示し、個別callbackの配線と不要になった修復message別名を除いた。codec、Document適用、File Session、ダイアログの状態は既存ownerのまま。
+
+callbackは同じ関数参照を渡し、生成時には実行しない。明示的なown callback optionsはundefined／nullも保持して優先し、その項目の既定getterを読まない。既存createForWorkspaceへ委譲するため、Sessionの早期生成、Status→Bookmarks→Command→Controlsの順と既存読込・保存・checkpoint・fit・通知の順は不変。生のcreateForWorkspaceとcreateも維持する。
+
+修復message callbackの値取得はファイル機能の生成時になるが、実Persistenceはfrozenなfunction値のrecordであり、同じguard付き関数をそのまま渡す。修復照会の実行時機・bareゼロ引数・二回の読取りを維持する。loadのbare二引数、serializeのbareゼロ引数、Choice adapterのreceiver・一引数とpromiseも変えない。getter失敗では後続constructorを開始せず、native constructorや保存・読込時の失敗処理はそのまま。
+
+app.jsは1,114→1,113行（1行減）、非空白718→717行（1行減）。空行整理はない。root182文は不変、353→352束縛。構築104文・424→423行、別名72行・bind26行・test hooks151行は不変。除去した修復message別名の読取りは旧File生成の一か所だけとAST確認した。旧DocumentFileFeature本体との逆変換一致、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native File Command／Sessionでv26 fixtureの保存内容と再読込、非同期確認の取消、修復通知、読込失敗、unloadとdisposeを旧接続と比較した。明示overrideで不要な既定getterを読まないこと、四getterと四constructorの失敗段階も確認した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,684件・関連単体22件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E140件（6file、1.9m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Workspace UI更新の接続をPresentationへ集約（2026-11-29）
 
 PresentationFeatureにbindWorkspaceUIを加え、Annotation／Properties／Sketch navigationの更新portの取出しと、Sketch Treeの遅延参照をPresentationで接続する。Toolbar／Statusは同じPresentationの既存portを既定利用する。rootは実featureとreadSketchTree、Parameter／解析／Document名／Block／拘束buttons／寸法inputの明示callbackを渡す。新たなview状態・app context・globalは追加しない。

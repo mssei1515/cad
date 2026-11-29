@@ -59,7 +59,7 @@
     profileRead: read => interactionProfiler.active ? profileInteractionWork("geometryReads", read) : read(),
   });
   const { serializeConstraint, decorateSerializedConstraint, serializeModel, ensureBlockState,
-    loadModelData, normalizeGeometryInstance, readRepairMessage: readDocumentRepairMessage } = documentPersistence;
+    loadModelData, normalizeGeometryInstance } = documentPersistence;
   const { projections: blockProjections, reads: geometryReads,
     geometryAppearance, hatches: hatchGeometryQuery } = geometryReadServices;
   const { resolveGeometryRef } = geometryReads;
@@ -70,7 +70,7 @@
     closeSketchContext: sketchNavigation.closeContext, resetSketchMove: sketchNavigation.resetMove,
   });
 
-  const { session: fileSession, createForWorkspace: createDocumentFileFeature } = window.DocumentFileFeature.prepare();
+  const { session: fileSession, createForWorkspaceFromPersistence: createDocumentFileFeature } = window.DocumentFileFeature.prepare();
 
   const canvasInteraction = window.CanvasInteractionFeature.createGeometryWorkspace({
     sketches: sketchContext, readServices: geometryReadServices, constraintReferencesPoint: constraintReferences.constraintReferencesPoint, editedFitPoints: () => splineEditing.current?.spline?.fitPoints,
@@ -345,8 +345,7 @@
 
   const documentFileFeature = createDocumentFileFeature({
     window, document, documentWorkspace, history: historyFeature, blockEditor, presentation, fit: canvasScene.fit,
-    serializeModel, requestChoice: presentation.requestChoice, loadModelData, solveAndRefresh,
-    repairMessage: readDocumentRepairMessage,
+    persistence: documentPersistence, solveAndRefresh,
   });
   const { refreshStatus: updateDocumentNameUI } = documentFileFeature;
 
