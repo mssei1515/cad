@@ -9,6 +9,18 @@
 
 
 
+## 中心線commandと作図previewの生成をDrawing ownerへ集約（2026-11-29）
+
+BasicDrawingTools.prepareのcreateCenterlineWithPreviewが、既存createCenterlineと同じprepareのauthoring.createPreviewForEditingをこの順に呼び、実centerline／renderer／layerを一つのfrozen recordで返す。previewには実生成した中心線commandを渡すため、rootはcommandを受け取って別factoryへ渡し直さない。centerlineOptionsは既存factoryへそのまま渡し、previewOptionsは中心線生成後に読む。従来のcreateCenterlineとcreatePreviewForEditingも維持する。
+
+中心線constructorが失敗した場合は以前の公開先を保持する。中心線が成功した後は既存slotへ先に公開し、preview options／renderer／layer生成が失敗しても、その中心線公開を取り消さない。既に返したpreviewは元のcommandを参照し続ける。新しいmutable slotや全体contextは作らず、同じgeometry／session／viewportで実actorを結ぶ。公開・constructor・後続startupの順序は維持する。
+
+app.jsは1,065→1,063行（2行減）、非空白686→684行（2行減）。空行削減はない。root175→174文、構築98→97文／398→396非空白行、束縛347は不変。別名71行・bind21行・test hooks151行も不変。rootの二つの構築statementを一つにし、逆変換でrootの他部分と既存生成本体の不変、新たな未束縛参照なしを照合した。authoringが同じprepareから一度生成された実ownerであること、中心線生成がpreviewより先であること、mutable宣言が不変であることも確認した。200〜500行の全体目標は未完了。
+
+native Centerline／AuthoringPreviewRenderer／Layerを旧二段階接続と比較した。構築時にモデル・Canvasサイズ・描画状態を読まないこと、実command／renderer／layerの参照同一性、Canvasサイズ・scale変更後の描画trace、PointPairCenterlineConstraintの実生成、元Point参照と履歴一回を確認した。中心線・options getter・renderer・layerでの原例外と部分公開、失敗後も使用できる以前のpreview、次世代の実component、未準備の独立prepareのguardも検証した。既存Drawing生成ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,716件・関連単体71件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E139件（5file、2.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## 現行の責務分離に対する全体検証と残る構築境界（2026-11-29）
 
 develop bf4e921f8b0a5d538b2c4aa8e89157d7df86900cのコードを基準に、構文639ファイル・全単体2,714件・起動5条件を再実行し、全E2E589件／50ファイルが成功した（23.6m、exit 0）。通常の全件一覧と指定した50ファイルの一致、710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。ソースとHEADを固定し、単体終了後に全E2Eを開始した。電源接続はユーザーからの申告で、性能改善の比較実験とは扱わない。この検証後の変更は本checkpoint文書だけで、UI・保存形式v26・内部APIの変更はない。main反映は停止条件または全体完了時に、引き続き最後に行う。

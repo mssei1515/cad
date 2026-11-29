@@ -1177,6 +1177,70 @@ test('prepared circle center cross defaults to Kernel without changing actual co
   assert.equal(reads, 1);
 });
 
+function centerlinePreviewAssemblyFixture(composed) {
+ const f=laterAuthoringEditorsFixture('prepared'),w=f.w,order=[],ports={},actual={},paint=[],reads=[],state={width:800,height:600,failure:null},marker=new Error('centerline preview');
+ const ready=()=>{assert.equal(f.state.ready,true);assert.equal(f.state.parent.ready,true);};
+ const ctx=new Proxy({}, {set(target,key,value){paint.push(['set',key,value]);target[key]=value;return true;}});
+ for(const name of ['save','restore','beginPath','moveTo','lineTo','arc','stroke','fill','strokeRect','setLineDash'])ctx[name]=(...args)=>{ready();paint.push([name,...args]);};
+ const surface={withCanvasState(work){'use strict';assert.equal(this,undefined);ready();paint.push('enter');try{return work();}finally{paint.push('exit');}}};
+ const canvas={get clientWidth(){ready();reads.push('width');return state.width;},get clientHeight(){ready();reads.push('height');return state.height;}};
+ const display={traceSplinePath:spline=>{ready();paint.push(['spline',spline]);}};
+ const step=name=>{order.push(name);if(state.failure===name)throw marker;};
+ const previewOptions={surface,geometry:display,canvas,centerlineCommand:{foreign:true}};
+ Object.defineProperty(previewOptions,'ctx',{enumerable:true,get(){assert.equal(this,previewOptions);step('preview-options');return ctx;}});
+ const setReady=value=>{f.state.ready=value;f.state.parent.ready=value;};
+ function run(){
+  const originalCenter=w.CenterlineCommand,originalPreview=w.AuthoringPreviewRenderer;
+  w.CenterlineCommand={...originalCenter,create(input){step('centerline');ports.centerline=input;return actual.centerline=originalCenter.create(input);}};
+  w.AuthoringPreviewRenderer={...originalPreview,create(input){step('renderer');ports.renderer=input;return actual.renderer=originalPreview.create(input);},
+   createLayer(input){step('layer');ports.layer=input;return actual.layer=originalPreview.createLayer(input);}};
+  try{
+   if(composed)return f.preparation.createCenterlineWithPreview(f.centerInput,previewOptions);
+   const centerline=f.preparation.createCenterline(f.centerInput),preview=f.tools.createPreviewForEditing({...previewOptions,centerlineCommand:centerline});
+   return{...preview,centerline};
+  }finally{w.CenterlineCommand=originalCenter;w.AuthoringPreviewRenderer=originalPreview;}
+ }
+ f.calls.length=0;paint.length=0;setReady(false);
+ return{f,w,order,ports,actual,paint,reads,state,marker,run,setReady};
+}
+
+test('centerline preview assembly shares actual command, renderer and layer with live Canvas scale and one native history commit',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const q=centerlinePreviewAssemblyFixture(composed),{f}=q,result=q.run();
+  assert.deepEqual(q.order,['centerline','preview-options','renderer','layer']);assert.deepEqual(f.calls,[]);assert.deepEqual(q.paint,[]);assert.deepEqual(q.reads,[]);
+  if(composed)assert.ok(Object.isFrozen(result));assert.equal(result.centerline,q.actual.centerline);assert.equal(result.renderer,q.actual.renderer);assert.equal(result.layer,q.actual.layer);
+  assert.equal(f.preparation.preview.readCenterline(),result.centerline);assert.equal(q.ports.layer.centerlineCommand,result.centerline);
+  assert.equal(q.ports.layer.renderer,result.renderer);assert.equal(q.ports.layer.projectPointToCenterlineSupport,result.centerline.projectPointToCenterlineSupport);
+  q.setReady(true);const g=f.foundation.geometry,a=g.addPoint(0,0,false,'endpoint'),b=g.addPoint(100,0,false,'endpoint');
+  assert.equal(result.centerline.prepare([a,b]),true);f.owners.interaction.lifecycle.setMode('centerline');f.owners.sessions.preview.pointer={x:50,y:10};result.layer.drawCenterlinePreview();
+  assert.deepEqual(q.reads,['width','height']);q.state.width=300;q.state.height=400;f.state.parent.scale=4;result.layer.drawCenterlinePreview();
+  assert.deepEqual(q.reads,['width','height','width','height']);assert.ok(q.paint.some(p=>Array.isArray(p)&&p[0]==='moveTo'));
+  result.centerline.click({x:50,y:-20});result.centerline.click({x:50,y:20});
+  assert.equal(f.state.parent.scope.points[0],a);assert.equal(f.state.parent.scope.points[1],b);assert.equal(f.state.parent.scope.lines.length,1);
+  assert.equal(f.calls.filter(c=>c[0]==='history').length,1);assert.ok(f.state.parent.scope.constraints[0] instanceof f.w.GeometrySolver.PointPairCenterlineConstraint);
+  results.push(JSON.parse(JSON.stringify({order:q.order,paint:q.paint,reads:q.reads,snapshot:f.snapshot()})));
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('centerline preview assembly preserves partial command publication, lazy options and original constructor failures without replacing old preview components',()=>{
+ for(const composed of [false,true]){
+  const q=centerlinePreviewAssemblyFixture(composed),{f}=q,first=q.run();
+  q.setReady(true);const g=f.foundation.geometry,a=g.addPoint(0,0,false,'endpoint'),b=g.addPoint(100,0,false,'endpoint');first.centerline.prepare([a,b]);f.owners.interaction.lifecycle.setMode('centerline');
+  for(const failure of ['centerline','preview-options','renderer','layer']){
+   q.setReady(false);f.calls.length=0;q.paint.length=0;q.reads.length=0;q.order.length=0;q.state.failure=failure;
+   assert.throws(q.run,e=>e===q.marker);assert.deepEqual(q.order,['centerline','preview-options','renderer','layer'].slice(0,['centerline','preview-options','renderer','layer'].indexOf(failure)+1));
+   assert.equal(f.preparation.preview.readCenterline(),failure==='centerline'?first.centerline:q.actual.centerline);
+   assert.deepEqual(f.calls,[]);assert.deepEqual(q.paint,[]);assert.deepEqual(q.reads,[]);assert.equal(f.state.parent.scope.points[0],a);
+   q.setReady(true);first.layer.drawCenterlinePreview();assert.ok(q.paint.some(p=>Array.isArray(p)&&p[0]==='moveTo'));
+  }
+  q.state.failure=null;q.setReady(false);const next=q.run();assert.notEqual(next.centerline,first.centerline);assert.equal(f.preparation.preview.readCenterline(),next.centerline);
+  assert.equal(q.ports.layer.centerlineCommand,next.centerline);assert.notEqual(next.layer,first.layer);
+  const independent=q.w.BasicDrawingTools.prepare();assert.throws(()=>independent.createCenterlineWithPreview({},Object.defineProperty({},'ctx',{enumerable:true,get(){assert.fail('no early preview options');}})),e=>e.name==='ReferenceError'&&e.message==="Cannot access 'createCenterline' before initialization");
+ }
+});
+
 })();
 
 function hatchOwnersFixture(composed, probe = {}) {
