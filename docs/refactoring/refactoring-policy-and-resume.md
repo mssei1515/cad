@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のCanvas入力生成・bind単位ではapp.jsは1,065行、非空白687行。AST監査ではroot172文・345束縛、構築413非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のCanvasテスト支援組立て単位ではapp.jsは1,063行、非空白685行。AST監査ではroot172文・345束縛、構築413非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Canvas入力の生成・公開・bindをWorkspace ownerへ集約（2026-11-29）
+### 最新：Canvasの段階的なブラウザテスト支援を既存ownerへ集約（2026-11-29）
+
+開始基準developはebce0424d61b42cf2a7d62fb4cb5c9351a952b5f、作業branchはcodex/canvas-test-workspace。開始週枠残量72%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasTestDriver.prepareBrowserSupportForWorkspaceがGeometryDragTestDriverの実executionを最初に生成し、createSceneで既存のCanvas描画・観測支援を生成する。返すdisplayは同じ実displayで、createSupportRecordは後段でresponsive fixtureを生成してCanvas専用のsupport／responsiveDragFixture／dragExecutionSupport／canvasRenderProbe recordを返す。生成時点を三段階に残し、その間のAnnotation、Trim、Properties、SketchTree、Block、Dimension支援の生成順を変えない。
+
+DocumentWorkspace、Geometry、presentation、modelTypesを最初の段階から共有し、responsive側は実Canvas sceneと同じfit／resetModelStateを使う。fitの取得は従来と同じ後段まで遅延する。実GeometryDragTestDriverが現在scopeとsession・求解を扱い、Canvas側でモデルや操作状態を複製しない。既存のraw生成API、関数receiver、引数、返却値、原例外を維持する。追加のmutable slotと全体app contextは作らない。Canvas以外のテスト登録はrootに残る。
+
+app.jsは1,065→1,063行（2行減）、非空白687→685行（2行減）。空行削減はなく、条件付きtest hooks151→149非空白行。root172文・345束縛、構築413行・bind8行・別名設定70行は不変。通常の構築責務の削減とは区別し、200〜500行の全体目標は未完了。今回の利点はCanvas公開recordと共有依存の所有をそろえることであり、段階APIによる間接参照が増える不利もある。既存Canvas支援内の限定した接続に留め、新しいフォルダや全体test registryは増やさない。
+
+旧rootへの逆変換一致、追加入口と公開名を除いた既存Canvas支援本体の不変、新しい未束縛参照なしを確認した。既存Canvas観測・実PointerMoveSchedulerの成功／失敗比較に新経路を追加し、実GeometryDrag支援で同じmodel参照、scope差替え後のlive読取り、後段responsiveのreset→作図→拘束→defaults→solve→log→fit→draw→history→serialize順、共有ownerの優先、fit取得・solve失敗後の以前の支援の継続を検証した。通常機能と保存形式v26は不変。
+
+構文639ファイル・全単体2,720件・関連単体43件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E137件（5file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+次は通常構築413非空白行の機能境界を再検討する。今回のような小さな共有既定値やテストrecordの集約だけを反復して数百行への到達を見積もらない。初期化順とownerの状態更新APIを保った、複数段階の実機能を選ぶ。
+
+### Canvas入力の生成・公開・bindをWorkspace ownerへ集約（2026-11-29）
 
 開始基準developは5cda05a853efaf54651ff2fc10eb0e28da6992d3、作業branchはcodex/canvas-bound-input-workspace。開始週枠残量73%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

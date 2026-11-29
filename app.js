@@ -914,8 +914,8 @@
       pushModelConstraint: constraintInsertion.push, fitAllGeometryToViewport: canvasScene.fit.fitAllGeometryToViewport, acceptError: CONSTRAINT_ACCEPT_ERROR,
     });
     const { readStatuses: readTestConstraintStatuses } = constraintBrowserSupport;
-    const { execution: dragExecutionSupport, createResponsiveFromPersistence: createResponsiveDragFixture } = window.GeometryDragTestDriver.createForWorkspace({
-      documentWorkspace, geometry: geometryCreation, scopeQuery: solveScopeQuery, feature: geometryDragFeature, solver,
+    const canvasTestWorkspace = window.CanvasTestDriver.prepareBrowserSupportForWorkspace({
+      documentWorkspace, geometry: geometryCreation, presentation, scopeQuery: solveScopeQuery, feature: geometryDragFeature, solver,
       modelTypes: window.GeometrySolver, arcEndpointPoint, now: () => performance.now(), readConstraintStatuses: readTestConstraintStatuses,
     });
     const annotationTestSupport = window.AnnotationTestDriver.createForFeature({
@@ -926,9 +926,9 @@
     const trimTestSupport = window.TrimTestDriver.createFeature({
       feature: trimFeature, resetModelState, geometry: geometryCreation, pushModelConstraint: constraintInsertion.push, currentScope: workspace.current,
     });
-    const canvasTestSupport = window.CanvasTestDriver.createBrowserSupportForWorkspace({
-      document, canvas, viewport, documentWorkspace, readServices: geometryReadServices, geometry: geometryCreation,
-      interaction: canvasInteraction, sessions: operationSessions, presentation,
+    const { display: canvasTestDriver, createSupportRecord: createCanvasTestRecord } = canvasTestWorkspace.createScene({
+      document, canvas, viewport, readServices: geometryReadServices,
+      interaction: canvasInteraction, sessions: operationSessions,
       authoring: { tools: basicDrawingTools, snap: drawingSnap, offsetSelection },
       display: canvasScene, ctx, selectionRectangle,
       layers: { authoringPreviewLayer, offsetPreviewLayer, placementPreviewLayer },
@@ -937,7 +937,6 @@
       observations: { viewControls: canvasViewControls, centerlineCommand, commit: constraintCommitCommand,
         persistence: documentPersistence, readSelectedGeometry: readTestSelectedGeometry, scheduler: pointerMoveScheduler },
     });
-    const { display: canvasTestDriver } = canvasTestSupport;
     const propertiesTestSupport = window.PropertiesTestDriver.createBrowserSupportForDisplay({
       documentWorkspace, geometry: geometryCreation, readServices: geometryReadServices, interaction: canvasInteraction, blockQueries: blockEditingQueries,
       selectionHighlight, presentation, display: geometryDisplay, placement: dimensionPlacement, viewport, document, canvas, fixPointBtn,
@@ -969,10 +968,9 @@
       canvasDriver: canvasTestDriver, dimensionValues: dimensionValueCommand, clearSelection, presentation, fit: canvasScene.fit, references: constraintReferences, canvas,
       solving: sketchSolving, checkpoint: editingCheckpoint, analysis: constraintAnalysis, dimensionDrag,
     });
-    const responsiveDragFixture = createResponsiveDragFixture({
-      insertion: constraintInsertion, presentation, fit: canvasScene.fit, modelTypes: window.GeometrySolver,
-      resetModelState, persistence: persistenceComponents, solveAndRefresh, resetHistory, serializeModel,
-    });
+    const canvasTestApi = createCanvasTestRecord({
+      insertion: constraintInsertion, persistence: persistenceComponents, solveAndRefresh, resetHistory, serializeModel,
+    }, canvasRenderProbe);
     const offsetTestSupport = window.OffsetTestDriver.createForWorkspace({
       documentWorkspace, geometry: geometryCreation, insertion: constraintInsertion, offset: offsetFeature, sourceSelection: offsetSelection,
       solvePreparation: constraintSolvePreparation, solving: sketchSolving, checkpoint: editingCheckpoint, sessions: operationSessions, presentation, viewport,
@@ -1028,7 +1026,7 @@
       clearSelection, clipboard: clipboardFeature, pasteGeometryClipboard,
     });
     return window.BrowserTestApi.createFromSupportRecords({
-      canvas: { support: canvasTestSupport, responsiveDragFixture, dragExecutionSupport, canvasRenderProbe },
+      canvas: canvasTestApi,
       splines: splineTestSupport,
       authoring: { hatchTestApi, drawingOrderTestApi, offsetTestSupport, trim: trimTestSupport },
       constraints: constraintBrowserSupport,

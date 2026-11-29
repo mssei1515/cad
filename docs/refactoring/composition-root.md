@@ -9,6 +9,18 @@
 
 
 
+## Canvasの段階的なブラウザテスト支援を既存ownerへ集約（2026-11-29）
+
+CanvasTestDriver.prepareBrowserSupportForWorkspaceがGeometryDragTestDriverの実executionを最初に生成し、createSceneで既存のCanvas描画・観測支援を生成する。返すdisplayは同じ実displayで、createSupportRecordは後段でresponsive fixtureを生成してCanvas専用のsupport／responsiveDragFixture／dragExecutionSupport／canvasRenderProbe recordを返す。生成時点を三段階に残し、その間のAnnotation、Trim、Properties、SketchTree、Block、Dimension支援の生成順を変えない。
+
+DocumentWorkspace、Geometry、presentation、modelTypesを最初の段階から共有し、responsive側は実Canvas sceneと同じfit／resetModelStateを使う。fitの取得は従来と同じ後段まで遅延する。実GeometryDragTestDriverが現在scopeとsession・求解を扱い、Canvas側でモデルや操作状態を複製しない。既存のraw生成API、関数receiver、引数、返却値、原例外を維持する。追加のmutable slotと全体app contextは作らない。Canvas以外のテスト登録はrootに残る。
+
+app.jsは1,065→1,063行（2行減）、非空白687→685行（2行減）。空行削減はなく、条件付きtest hooks151→149非空白行。root172文・345束縛、構築413行・bind8行・別名設定70行は不変。通常の構築責務の削減とは区別し、200〜500行の全体目標は未完了。今回の利点はCanvas公開recordと共有依存の所有をそろえることであり、段階APIによる間接参照が増える不利もある。既存Canvas支援内の限定した接続に留め、新しいフォルダや全体test registryは増やさない。
+
+旧rootへの逆変換一致、追加入口と公開名を除いた既存Canvas支援本体の不変、新しい未束縛参照なしを確認した。既存Canvas観測・実PointerMoveSchedulerの成功／失敗比較に新経路を追加し、実GeometryDrag支援で同じmodel参照、scope差替え後のlive読取り、後段responsiveのreset→作図→拘束→defaults→solve→log→fit→draw→history→serialize順、共有ownerの優先、fit取得・solve失敗後の以前の支援の継続を検証した。通常機能と保存形式v26は不変。
+
+構文639ファイル・全単体2,720件・関連単体43件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E137件（5file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Canvas入力の生成・公開・bindをWorkspace ownerへ集約（2026-11-29）
 
 CanvasInteractionFeatureのoperation sessionsにcreateBoundInputForWorkspace(inputOptions, readGestureOptions, bindingOptions)を追加した。入力controller群→gesture options→blank gesture公開→pointer binding生成と公開→listener bind→寸法入力bind→keyboard owners取得→keyboard生成／startを、既存の各APIを使い同じ順序で接続する。実blankGesture／bindingだけをfrozen recordで返し、既存の分離した生成・bind APIも維持する。
