@@ -1,5 +1,12 @@
 # Composition rootの残存責務と依存監査
 
+### 現在の責務境界を再監査（2026-11-30）
+
+基準developは6679a0d6915c05d18405413ae70308f453602346、作業branchはcodex/composition-boundary-review。app.jsは634→634行、非空白586→586行でコード変更はない。通常側の42 arrowと条件付きtest factory一つ、直接の代入／分岐ゼロ、root164文・304束縛を現物で確認した。test factory127行を除く部分は507行だが、全体が500行以下になったとは扱わない。
+
+[責務境界の再監査](current-boundary-assessment.md)に、所有者、残る遅延接続、フォルダ配置、採用しない単純な移動／共有context案、全E2E589件成功とのコード一致を整理した。200〜500行の目安は未達であり、全体目標はactive・未完了、main最後の方針は継続する。
+
+
 ### Geometry読取の計測判断をProfilerへ統合（2026-11-30）
 
 開始基準developは034aa88ba8ddf5c0c6c93fd15768b5db81891230、作業branchはcodex/profiling-read-binding。開始週枠残量58%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
