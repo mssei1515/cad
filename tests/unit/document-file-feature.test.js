@@ -195,6 +195,14 @@ function fileOwnersFixture(composed, probe = {}) {
         fit: { fitAllGeometryToViewport: input.fitAllGeometryToViewport }, serializeModel: input.serializeModel, requestChoice: input.requestChoice,
         loadModelData: input.loadModelData, solveAndRefresh: input.solveAndRefresh, repairMessage: input.repairMessage };
       probe.input = input; probe.options = options;
+      if (composed === 'persistence') {
+        const persistence = Object.freeze({ serializeModel: input.serializeModel, loadModelData: input.loadModelData, readRepairMessage: input.repairMessage });
+        const owners = { ...options, persistence, presentation: { ...options.presentation, requestChoice: input.requestChoice } };
+        for (const key of ['serializeModel', 'loadModelData', 'repairMessage', 'requestChoice']) delete owners[key];
+        probe.persistence = persistence; probe.persistenceOptions = owners;
+        if (probe.configurePersistence) probe.configurePersistence(owners, w);
+        return prepared.createForWorkspaceFromPersistence(owners);
+      }
       return composed ? prepared.createForWorkspace(options) : w.DocumentFileFeature.create(input);
     }, w => {
       for (const [name, method, label] of [["DocumentFiles", "create", "session"], ["DocumentStatusView", "create", "status"],
@@ -489,5 +497,69 @@ test('file export control preparation and start retain partial binding and PNG p
       results.push(f.snapshot());
     }
     assert.equal(results[1], results[0], stage);
+  }
+});
+
+async function persistenceFileRun(mode) {
+  const callbacks = [];
+  const f = fileOwnersFixture(mode, { configureInput(input) {
+    for (const [name, count] of [['serializeModel', 0], ['loadModelData', 2], ['repairMessage', 0]]) {
+      const original = input[name]; input[name] = function() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, count); callbacks.push(name); return original(...arguments); };
+    }
+    const choice = input.requestChoice; input.requestChoice = function(options) { 'use strict'; assert.equal(this.show, input.requestChoice); assert.equal(arguments.length, 1); callbacks.push('choice'); return choice(options); };
+  } });
+  assert.equal(f.probe.ports.command.serializeModel, f.probe.input.serializeModel);
+  assert.equal(f.probe.ports.command.choiceDialog.show, f.probe.input.requestChoice);
+  assert.deepEqual(callbacks, []); assert.deepEqual(f.probe.reads, []);
+  Object.assign(f.state.data, { version: 26, constraints: [] }); f.feature.markCheckpoint('new'); f.events.length = 0;
+  let written, choose;
+  const writable = { async write(content) { assert.equal(this, writable); written = content; }, async close() { assert.equal(this, writable); } };
+  const handle = { name: 'roundtrip.jot2d', async createWritable() { assert.equal(this, handle); return writable; }, async getFile() { assert.equal(this, handle); return { name: handle.name, content: written }; } };
+  f.browser.showSaveFilePicker = async () => handle; f.browser.showOpenFilePicker = async () => [handle];
+  assert.equal(await f.feature.saveAs(), true); assert.equal(JSON.parse(written).version, 26); assert.equal(f.session.matchesCheckpoint(f.state.data), true);
+  f.state.data.points.push({ id: 'unsaved' }); const dirty = f.state.data;
+  f.state.choice = () => new Promise(resolve => { choose = resolve; }); const canceled = f.feature.open();
+  await new Promise(resolve => setImmediate(resolve)); assert.equal(f.session.busy, true); assert.equal(typeof choose, 'function');
+  choose(null); assert.equal(await canceled, false); assert.equal(f.state.data, dirty); assert.equal(f.session.busy, false);
+  f.state.choice = () => Promise.resolve('discard'); f.state.repair = 'repaired';
+  const repairBefore = callbacks.filter(name => name === 'repairMessage').length;
+  assert.equal(await f.feature.open(), true); assert.equal(f.state.data.documentName, 'roundtrip'); assert.equal(f.state.data.version, 26);
+  assert.equal(f.state.data.points.length, 0); assert.equal(f.session.checkpointKind, 'saved'); assert.equal(f.session.matchesCheckpoint(f.state.data), true);
+  assert.equal(callbacks.filter(name => name === 'repairMessage').length - repairBefore, 2);
+  const before = f.state.data; f.state.failLoad = new Error('invalid');
+  assert.equal(await f.feature.importFileData({ name: 'bad.jot2d', content: '{}' }), false); assert.equal(f.state.data, before);
+  f.feature.start(); f.state.data.points.push({ id: 'dirty-after-load' });
+  const unload = new Event('beforeunload', { cancelable: true }); f.browser.dispatchEvent(unload); assert.equal(unload.defaultPrevented, true);
+  f.feature.dispose(); const disposed = new Event('beforeunload', { cancelable: true }); f.browser.dispatchEvent(disposed); assert.equal(disposed.defaultPrevented, false);
+  return JSON.stringify({ written, callbacks, events: f.events, reads: f.probe.reads, status: f.status, title: f.document.title });
+}
+
+test('persistence-owned file assembly shares native Session, callbacks and v26 save/read, confirmation cancellation, repair and unload behavior', async () => {
+  assert.equal(await persistenceFileRun('persistence'), await persistenceFileRun(true));
+});
+
+test('persistence-owned file assembly skips overridden defaults, preserves explicit nullish callbacks and stops at original constructor failures', () => {
+  for (const value of [undefined, null, () => {}]) {
+    const marker = new Error('unused default');
+    const f = fileOwnersFixture('persistence', { configurePersistence(options) {
+      options.persistence = Object.fromEntries(['serializeModel', 'loadModelData', 'readRepairMessage'].map(key => [key, null]));
+      for (const key of Object.keys(options.persistence)) Object.defineProperty(options.persistence, key, { get() { throw marker; } });
+      Object.defineProperty(options.presentation, 'requestChoice', { get() { throw marker; } });
+      for (const key of ['serializeModel', 'loadModelData', 'repairMessage', 'requestChoice']) options[key] = value;
+    } });
+    assert.equal(f.probe.ports.command.serializeModel, value); assert.equal(f.probe.ports.command.choiceDialog.show, value); assert.equal(f.session.busy, false);
+  }
+  for (const field of ['serializeModel', 'loadModelData', 'readRepairMessage', 'requestChoice']) {
+    const marker = new Error(field), probe = { configurePersistence(options) {
+      if (field === 'requestChoice') Object.defineProperty(options.presentation, field, { get() { throw marker; } });
+      else { options.persistence = { ...options.persistence }; Object.defineProperty(options.persistence, field, { get() { throw marker; } }); }
+    } };
+    assert.throws(() => fileOwnersFixture('persistence', probe), error => error === marker);
+    assert.deepEqual(probe.order, ['session', 'between']); assert.deepEqual(probe.reads, []); assert.equal(probe.results.session.busy, false);
+  }
+  for (const failAt of ['status', 'bookmarks', 'command', 'controls']) {
+    const error = new Error(failAt), prior = { failAt, error }, actual = { failAt, error };
+    assert.throws(() => fileOwnersFixture('persistence', actual), caught => caught === error);
+    assert.throws(() => fileOwnersFixture(true, prior), caught => caught === error); assert.deepEqual(actual.order, prior.order); assert.deepEqual(actual.reads, []);
   }
 });
