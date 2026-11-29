@@ -505,3 +505,25 @@ test('duplicate count publication preserves cold native contexts, live getter re
     assert.throws(read, error => error.name === 'TypeError');
   }
 });
+
+test('solving editing roles remain cold and retain the initial Solver separately from the late editing-scope backend',()=>{
+ const f=contextFixture('prepared');f.state.ready=false;const before=f.events.length;
+ const api=f.probe.context.createSolvingWithEditing(f.owners),editing=api.editing;
+ assert.ok(Object.isFrozen(api));assert.ok(Object.isFrozen(editing));assert.equal(f.events.length,before);
+ for(const key of ['checkpoint','geometry','editingScope'])assert.equal(editing[key],f.owners[key],key);
+ assert.equal(editing.solver,f.probe.earlySolver);assert.equal(editing.scopeQuery,f.probe.context.scopeQuery);assert.equal(editing.analysis,f.probe.context.analysis);
+ assert.equal(editing.solveState,f.probe.preparation.solveState);assert.equal(editing.acceptError,f.owners.acceptError);
+ assert.equal(editing.solving,api.solving);assert.equal(editing.parameters,api.parameters);
+ assert.deepEqual(Object.keys(editing),['solver','scopeQuery','solveState','analysis','acceptError','checkpoint','geometry','editingScope','solving','parameters']);
+ f.state.ready=true;api.solving.solveSketchAndDependents('A');assert.ok(f.events.some(e=>e[0]==='late-solve'));assert.ok(!f.events.some(e=>e[0]==='solve'));
+ const checkpoint={...f.owners.checkpoint};f.state.ready=false;const next=f.probe.context.createSolvingWithEditing({...f.owners,checkpoint});
+ assert.equal(editing.checkpoint,f.owners.checkpoint);assert.equal(next.editing.checkpoint,checkpoint);assert.equal(next.editing.solving,next.solving);assert.notEqual(next.solving,api.solving);
+});
+
+test('solving editing assembly propagates native errors and retains the prior refresh publication',()=>{
+ const f=contextFixture('prepared'),w=f.probe.window,raw=w.SolveRefreshCommand,marker=new Error('editing assembly failed');
+ w.SolveRefreshCommand={...raw,create(){throw marker;}};f.state.ready=false;
+ try{assert.throws(()=>f.probe.context.createSolvingWithEditing(f.owners),error=>error===marker);}finally{w.SolveRefreshCommand=raw;}
+ assert.deepEqual(f.events,[]);f.state.ready=true;const result=f.probe.preparation.solveAndRefresh('prior');assert.equal(result,f.state.result);
+ assert.ok(f.events.some(e=>e[0]==='late-solve'));assert.equal(f.events.at(-1)[1],'prior');
+});

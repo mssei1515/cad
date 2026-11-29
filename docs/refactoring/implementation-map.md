@@ -2576,3 +2576,7 @@ CanvasFeatureのscene入口が、Offset表示・Centerline preview・presentatio
 ### Canvas sceneのhit・Selection描画接続を集約（2026-11-30）
 
 CanvasFeatureのscene段階createHitScene／createSelectionFrameは、同じ注記bounds・寸法traversal・Instance・投影・Canvas・Selection clear・presentation・scheduler・PNG queryを既存hit／Selection frame factoryへ接続する。rootが元の生成位置でfactoryとhit scene・drag query・作図／Offset previewを渡す。factoryのbare receiver・引数数・実返値・原例外を保持し、recordDrawは描画時に同じ実schedulerの現在のmemberをゼロ引数で呼ぶ。実Workspaceのreadonlyなtraversalを保持し、各state・先行公開・raw APIとUI・保存v26を維持する。Canvasのprivate view参照は増やさず、拘束編集・Properties等の他機能組立ては親のapplication層に残す。 app.jsは675行／非空白626行。
+
+### 求解機能が共有する編集依存を三つの機能へ接続（2026-11-30）
+
+SketchSolvingFeatureのcontextが返すcreateSolvingWithEditingは、既存createSolvingを同じ位置で完了・公開してから、既存actorとreadonlyなeditingを返す。editingは初期Solver・scopeQuery・solveState・analysis・acceptError・checkpoint・Geometry・editingScope・solving・Parameter安定化の実参照十個に限定する。初期Solverと、native求解生成時にeditingScope.solverから取得するbackendは区別する。モデル／scopeの現在値を先読みせず、現在scopeは各既存callbackが操作時に読む。BasicDrawingTools.createEditingWithSolving、DerivedInstanceFeatureのcommand段階createEditingWithSolving、Canvas interaction sessionのcreatePointerWorkspaceWithSolvingは各必要な参照だけを既存factoryへ対応付ける。raw API・各actor・生成／公開／guard・失敗回復を維持し、DOM・UI・履歴・ファイル・test registryをこの組に集めない。新しいmodel stateやmutable slot・global state・保存形式変更は追加しない。 app.jsは665行／非空白616行。

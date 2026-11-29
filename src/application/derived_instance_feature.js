@@ -88,7 +88,10 @@
         completedEditing = { value: completed.editing };
         return completed;
       }
-      return Object.freeze({ ...feature, sources, createEditingWithTransforms });
+      function createEditingWithSolving({ checkpoint, parameters, acceptError, scopeQuery, solver, solveState, solving }, options) {
+        return createEditingWithTransforms({ ...options, checkpoint, parameters, acceptError, scopeQuery, solver, solveState, solving });
+      }
+      return Object.freeze({ ...feature, sources, createEditingWithTransforms, createEditingWithSolving });
     }
     return Object.freeze({ dragSources, sourceSelection, createCommands });
   }

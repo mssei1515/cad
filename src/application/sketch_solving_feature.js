@@ -52,7 +52,14 @@
         feature = completed;
         return completed;
       }
-      return Object.freeze({ ...context, createSolving });
+      function createSolvingWithEditing(options) {
+        const completed = createSolving(options);
+        const editing = Object.freeze({ solver, scopeQuery: context.scopeQuery, solveState, analysis: context.analysis, acceptError,
+          checkpoint: options.checkpoint, geometry: options.geometry, editingScope: options.editingScope,
+          solving: completed.solving, parameters: completed.parameters });
+        return Object.freeze({ ...completed, editing });
+      }
+      return Object.freeze({ ...context, createSolving, createSolvingWithEditing });
     }
     function createContextWithAnnotationDrag({ createAnnotationDrag, geometryDrag, minimumLength, acceptError }) {
       let completedAnalysis;

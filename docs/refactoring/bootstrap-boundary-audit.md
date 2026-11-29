@@ -1,5 +1,20 @@
 # Composition rootの残存責務と依存監査
 
+### 求解機能が共有する編集依存を三つの機能へ接続（2026-11-30）
+
+開始基準developは0a411743140ab64780c9dfea3025d1ae885847ca、作業branchはcodex/solving-editing-roles。開始週枠残量63%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+SketchSolvingFeatureのcontextが返すcreateSolvingWithEditingは、既存createSolvingを同じ位置で完了・公開してから、既存actorとreadonlyなeditingを返す。editingは初期Solver・scopeQuery・solveState・analysis・acceptError・checkpoint・Geometry・editingScope・solving・Parameter安定化の実参照十個に限定する。初期Solverと、native求解生成時にeditingScope.solverから取得するbackendは区別する。モデル／scopeの現在値を先読みせず、現在scopeは各既存callbackが操作時に読む。BasicDrawingTools.createEditingWithSolving、DerivedInstanceFeatureのcommand段階createEditingWithSolving、Canvas interaction sessionのcreatePointerWorkspaceWithSolvingは各必要な参照だけを既存factoryへ対応付ける。raw API・各actor・生成／公開／guard・失敗回復を維持し、DOM・UI・履歴・ファイル・test registryをこの組に集めない。新しいmodel stateやmutable slot・global state・保存形式変更は追加しない。
+
+作図編集・派生Instance編集・Pointer workspaceの三箇所で繰り返していた求解用の依存を、求解ownerが公開する同じeditingから取得する。checkpoint・Solver・安定化を各呼出しで選び直す負担を減らす。機能固有のplacement／入力・投影・serialize／rebind・Block・drag・表示通知はrootに残す。十参照の組と四つの入口によるAPI面は増えるが、求解と編集の接続範囲に限定する。全機能contextやfactory registryにはしない。ファイル配置は既存application各機能とCanvas配下を維持する。
+
+app.jsは675→665行（10行減）、非空白626→616行（10行減）、空行削減はない。root171文は不変、束縛318→319、構築356→346非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変、root可変参照・代入はゼロ。既存root・四module本体への逆変換一致、新しい未束縛参照なしを照合。旧／新rootを実browserで比較し、native product factory四つとtest driver十九回の実引数の型・別名関係、および公開test API204項目の順序・descriptor・関数名／引数数が一致した。200〜500行の全体目標は未完了。
+
+構文641ファイル・全単体2,756件・関連単体178件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。全E2E589件（全50file、25.4m、exit 0）が成功。713入力と開始HEAD不変、全spec一覧一致、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。native factory23回の引数と公開test API204項目も旧／新で一致。
+
+前回の全E2E589件成功は22684c3までであり、この変更後の結果とは区別する。今後も編集の意味とownerを優先し、既存一行factoryや条件付きtest wiringを巨大な別rootへ移して行数だけを減らさない。
+
+
 ### Canvas sceneのhit・Selection描画接続を集約（2026-11-30）
 
 開始基準developは6196ab0dda25095e80f2ffd77395e834218f3389、作業branchはcodex/canvas-selection-view。開始週枠残量64%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。

@@ -186,6 +186,10 @@
         }
         return Object.freeze({ ...entries, createBoundInputForWorkspace: bindInput });
       }
+      function createPointerWorkspaceWithSolving(preparation, { solver, scopeQuery, solving, checkpoint, geometry, acceptError, parameters }, options) {
+        return createPointerWorkspaceForEditing(preparation, { ...options, solver, scopeQuery, solving, checkpoint, geometry, acceptError,
+          stabilizeActiveParameterNamespace: parameters.stabilize });
+      }
       function createBoundInputForWorkspace({ commands, ...options }, readGestureOptions, bindingOptions) {
         const { centerline, circleCenterCross, fillet, trim, offset, projection } = commands;
         const prepared = prepareInputForEditing({ ...options, drawingCommands: { centerline, circleCenterCross, fillet, trim, offset },
@@ -207,7 +211,7 @@
           applicationText, setHint, updateUI, draw,
         });
       }
-      const sessionCapabilities = { preview, pending, targets, pointer, createSceneWithAnnotations, prepareSceneWithAnnotations, createConstruction, createMoveScheduler, createMoveSchedulerForEditing, createMoveSchedulerForBrowser, createSelectionPresentation, createInputFeature, createInputForEditing, createEditingInput, prepareInputForEditing, createBoundInputForWorkspace, createPointerWorkspaceForEditing, bindPointer, bindEditingPointer, createKeyboard, createKeyboardForEditing, createCommandCancellation };
+      const sessionCapabilities = { preview, pending, targets, pointer, createSceneWithAnnotations, prepareSceneWithAnnotations, createConstruction, createMoveScheduler, createMoveSchedulerForEditing, createMoveSchedulerForBrowser, createSelectionPresentation, createInputFeature, createInputForEditing, createEditingInput, prepareInputForEditing, createBoundInputForWorkspace, createPointerWorkspaceForEditing, createPointerWorkspaceWithSolving, bindPointer, bindEditingPointer, createKeyboard, createKeyboardForEditing, createCommandCancellation };
       if (authoringScene) sessionCapabilities.authoringHits = authoringScene.endpointHits;
       const sessions = Object.freeze(sessionCapabilities);
       preparedPending = pending;
