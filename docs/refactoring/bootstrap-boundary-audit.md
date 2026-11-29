@@ -9,6 +9,18 @@
 
 
 
+## 拘束Workspaceの重複UI配線を整理（2026-11-29）
+
+ConstraintEditing.prepareForWorkspaceの既存createEditingで、isGeometryModeとclearSelectionを同じinteraction、updateToolbarを同じPresentation、updateConstraintButtonsを同じprepareのguard付きportから接続する。own propertyが省略された四項目だけを導出し、明示的なundefined／null／関数は優先する。継承propertyは従来のspread対象でないため、own省略として同じWorkspace既定値を使用する。rootは四つの重複指定を除いた。新しい委譲入口・global・model状態・公開slotを追加しない。
+
+rootのisGeometryMode／clearSelectionは同じcanvasInteractionから、updateToolbarは同じpresentationから取得していた。updateConstraintButtonsとprepareConstraintWorkspaceも同じprepare呼出しの戻り値であることをASTで照合した。値は生成時に同じ関数参照を渡し、modeを先読みしない。native Query／Targets／Dimensions／Controlsの生成順、未生成guard、callbackのreceiver・返却値・原例外と、生成失敗時に以前の完成済みWorkspaceを保持する境界は不変。raw createForWorkspace等の既存factory本体は変更していない。
+
+app.jsは1,076→1,075行（1行減）、非空白697→696行（1行減）。空行削減はない。root175文・348束縛は不変、構築409→408非空白行。別名71行・bind21行・test hooks151行は不変。旧rootとmoduleの逆変換が一致し、新たな未束縛参照はない。200〜500行の全体目標は未完了。
+
+native Constraint Viewでmodeの無効／有効、選択解除、toolbar通知、target sessionからの押下表示、guardのvoid返却とNative View生成失敗後の公開維持を旧接続と比較した。四項目の明示的undefined／null／関数・継承port、三つのowner getter失敗と明示値によるgetter回避を確認した。既存application ownerの依存整理でありフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,700件・関連単体57件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E126件（4file、2.1m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## 矩形選択と寸法layerを同じCanvas frameへ接続（2026-11-29）
 
 CanvasDisplayのscene layer準備recordにcreateFrameWithSelectionを加え、注入したselectionSceneで既存の寸法traversal／矩形query／選択sessionを生成してから、同じrectangleとdimensionLayerを既存createFrameForSceneへ渡す。実query・rectangle・dimensionLayerとnative frameを返す。rootが二つの生成間で手作業していたrectangle／dimension layerの再接続を生成元で保証する。scopeと選択状態は既存CanvasHitInteraction／RectangleSelectionFeature、描画とframe公開は既存CanvasDisplay／rendering ownerに残し、新しい状態slotやapp contextは追加しない。

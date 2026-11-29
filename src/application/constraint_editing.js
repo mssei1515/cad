@@ -21,7 +21,12 @@
           presentation, viewport, placement, valueInput, addDistanceConstraintFromTarget });
       }
       function createEditing(options) {
-        return createPreparedWorkspace({ ...options, documentWorkspace, interaction, sessions, presentation, viewport, placement, valueInput });
+        const defaults = {};
+        if (!Object.hasOwn(options, "isGeometryMode")) defaults.isGeometryMode = interaction.isGeometryMode;
+        if (!Object.hasOwn(options, "clearSelection")) defaults.clearSelection = interaction.clearSelection;
+        if (!Object.hasOwn(options, "updateToolbar")) defaults.updateToolbar = presentation.updateToolbar;
+        if (!Object.hasOwn(options, "updateConstraintButtons")) defaults.updateConstraintButtons = updateConstraintButtons;
+        return createPreparedWorkspace({ ...defaults, ...options, documentWorkspace, interaction, sessions, presentation, viewport, placement, valueInput });
       }
       return Object.freeze({ createDimensionValues, createEditing });
     }
