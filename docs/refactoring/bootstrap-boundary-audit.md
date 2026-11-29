@@ -9,6 +9,20 @@
 
 
 
+## 選択context menuの候補・取消・描画順準備を集約（2026-11-29）
+
+CanvasContextInteractionのWorkspace menuにprepareSceneForSelectionを加え、候補Scene→取消コマンド→Selection所有の描画順コマンドの生成をまとめた。startInteractionへ同じ描画順commandのstate／reorderを既定接続し、rootの重複配線と中間prepare別名を除いた。描画順はCanvasSelectionFeature／DrawingOrderCommand、取消はOperation sessions／CanvasCommandCancellationが引き続き所有し、新たな状態・global・app contextは加えない。
+
+取消options readerは候補Scene完成後、描画順readerは取消生成後にbare・ゼロ引数で呼ぶ。既存prepareInteractionのbare呼出し、Selection featureのmember生成・一引数、後段のinteraction生成→公開→native menu.startの順を保つ。候補の公開はScene完成直後の既存段階のまま。原例外と成功済み段階を保持し、途中失敗で後続処理や新たなrollbackは実行しない。start時の明示的なown optionsで描画順の既定接続を上書きできる既存spreadの方針を維持する。
+
+rootの候補formatterと描画順別名の取得は準備完了後になるが、Babel scopeでformatter／reorderの読取りは後段createTestApiだけ、topmostOwnerは後続Canvas入力準備だけと確認した。実DrawingOrderCommandはfrozenな関数値を返す。Workspaceと編集scopeの実体・現在scopeのlive読取りを維持する。従来のcreateSceneForEditing／createSceneForPresentation／prepareInteractionはそのまま使用できる。新APIは生成段階をまとめるが、メニュー開始は後段へ明示して残す。
+
+app.jsは1,150→1,121行（29行減）、非空白726→725行（1行減）。28行は置換した準備ブロック内の空行整理であり、分離成果と区別する。root187→185文・357→355束縛、構築108→106文・427→426行。別名73行・bind30行・test hooks151行は不変。旧owner本体との逆変換一致と新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+候補・取消・描画順・actions・listenerの失敗段階とreaderのreceiver／引数、nativeコマンドによる並べ替え・scope交換・取消を旧順と比較する。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,676件・関連単体25件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E159件（6file、2.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Workspaceブラウザcontrolsの開始順をPresentationへ集約（2026-11-29）
 
 PresentationFeatureのToolbar WorkspaceにstartBrowserControlsを加え、通常UIの開始順を同じownerで調整する。既存startWithDrawingTools→ファイル出力準備／開始→参照画像controls→Sketch作成binding→Sidebar生成／bind→固定選択生成→拘束controls→layout.bindWindowの順を保つ。編集モデル・履歴・保存の処理本体は既存ownerに残し、新しいglobal・可変状態・registry・アプリ全体contextは追加しない。
