@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30の条件付きtest接続単位ではapp.jsは692行、非空白642行（八つの段階コメントを含む）。AST監査ではroot171文・324束縛、構築370非空白行とbind8行、別名・設定74行、条件付きtest hooks139行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
+2026-11-30のCanvas context接続単位ではapp.jsは688行、非空白639行（八つの段階コメントを含む）。AST監査ではroot171文・322束縛、構築369非空白行とbind8行、別名・設定72行、条件付きtest hooks139行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,22 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### Canvas context sceneをstartと入力bindで共有（2026-11-30）
+
+開始基準developは22684c30fb61c82163c0daf26f9aa5b9bcd88008、作業branchはcodex/canvas-context-owners。開始週枠残量65%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階にstartContextScene／bindSceneInputを追加した。同じ実context sceneをrootから両入口へ渡し、そのstart関数とdrawingOrder.topmostOwnerの対応付けをCanvas ownerへ移す。drawingOrderOwnerの正規化も既存DrawingOrderの実関数を同じ入力へ渡し、rootはDocument層の関数とcontext scene内部の照会を結び付けない。candidate表示と並べ替えの実関数は元の位置でrootへ公開する。
+
+既存startContextInteraction／bindInputと下位の明示関数APIは維持する。新入口二つによるAPI面は増えるが、起動と入力が同じscene cohortを使うことをrootへ明示する。startは元と同じbare・一引数、入力factoryはbare・三引数で呼び、返値・原例外・bind順を保つ。実context scene・DrawingOrder command・DrawingOrder namespaceは既存のfrozen recordで、元と同じ関数を渡す。照会結果やmodel／scopeをコピーせず、owner queryは操作時に現在scopeを読む。new file・global state・mutable slot・rollbackは加えない。
+
+app.jsは692→688行（4行減）、非空白642→639行（3行減）。削除したalias宣言後の空行一行の調整を含む。root171文は不変、束縛324→322、構築370→369非空白行、別名設定74→72行。bind8行・startup12行・test hooks139行は不変。rootへの逆変換一致、既存CanvasFeature本体は二つの追加入口と公開項目以外が一致、Document DrawingOrder／context／interaction／command inputsとscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+実DrawingOrderでBlock／派生Instance／通常要素のowner同一性と優先、同じcontext queryの遅延読取り、bare receiver・引数数・元例外を確認した。既存stateとAPI・UI・保存v26は維持する。
+
+構文641ファイル・全単体2,750件・関連単体24件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E226件（11file、3.3m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は22684c3までであり、この変更後の関連検証と区別する。次は既存のfeature cohortで共有すべきnormal UI／Canvas接続を再監査し、行数だけで巨大な別rootへ移さない。
 
 ### 条件付きテストdriverの五つの共通owner接続を整理（2026-11-30）
 

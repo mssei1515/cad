@@ -3,10 +3,6 @@
   "use strict";
   const { escapeHtml } = window.HtmlText;
 
-  const {
-    drawingOrderOwner,
-  } = window.DrawingOrder;
-
   // Shared owners and deferred entry points.
   const { references: constraintReferences, create: createDocumentWorkspace } = window.DocumentWorkspace.prepareReferences();
   const { refreshConstraintAnalysis, readDuplicateCount, prepareWithReferencesForWorkspace: prepareSketchSolving } = window.SketchSolvingFeature.prepare();
@@ -464,8 +460,7 @@
     references: constraintReferences, hitSketchIdentityElement,
   });
 
-  const { presentCandidate: canvasContextCandidatePresentation, startInteraction: startCanvasContextInteraction,
-    drawingOrder: { topmostOwner: topmostDrawingOrderOwner, reorder: reorderSelectedDrawingObjects } } = prepareCanvasContextScene({
+  const canvasContextScene = prepareCanvasContextScene({
     sceneQueries: sceneHitQueries, splineEditing, canvasContextAnnotationHit, sessions: operationSessions,
     icons: toolbarIcons, feedback: authoringFeedback,
   }, () => ({
@@ -473,7 +468,8 @@
   }), () => ({
     editingScope: editingScopeBinding, ordinarySelectionMode, updateUI, recordHistory,
   }));
-  canvasSceneFeature.startContextInteraction(startCanvasContextInteraction, {
+  const { presentCandidate: canvasContextCandidatePresentation, drawingOrder: { reorder: reorderSelectedDrawingObjects } } = canvasContextScene;
+  canvasSceneFeature.startContextScene(canvasContextScene, {
     constraintSelection: constraintSelectionQuery, blockQueries: blockEditingQueries, dimensions: dimensionDragFeature,
     clipboard: clipboardFeature, history: historyController,
     handleConstraintOperandClick,
@@ -484,8 +480,8 @@
     startHatchBoundaryRepair,
   });
 
-  const { blankGesture: blankCanvasGesture } = canvasSceneFeature.bindInput(createCanvasEditingInput, {
-    annotationFeature, annotationDrag,
+  const { blankGesture: blankCanvasGesture } = canvasSceneFeature.bindSceneInput(createCanvasEditingInput, {
+    annotationFeature, annotationDrag, contextScene: canvasContextScene,
     constraintTargetHint,
     sceneQueries: sceneHitQueries,
     selectionRectangle, transientAuthoring, authoring: authoringTools,
@@ -494,7 +490,7 @@
       hatch: hatchCommand, spline: splineCommand, blockPlacement: blockPlacementCommand, dimensions: dimensionPlacementCommand,
       projection: sketchProjectionCommand, constraints: constraintTargetCommand,
     },
-    topmostDrawingOrderOwner, drawingOrderOwner, referenceImage: referenceImageInteraction,
+    referenceImage: referenceImageInteraction,
   }, () => ({
     splineEditing, dimensionValues: dimensionValueCommand, annotationInput: annotationInputController,
   }), {

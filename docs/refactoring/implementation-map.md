@@ -2564,3 +2564,7 @@ BasicDrawingTools.prepareGeometryForSolverのcreateForFeatureは、明示した�
 BrowserTestApi.prepareWorkspaceは条件付きテストdriverに共通する五つの実ownerを保持し、withOwnersで機能固有のoptionsへ接続する。11driverだけに適用し、driver選択・順序・固有callbackをrootへ残す。モデル内部読取り・新global／registry／全体contextは加えない。公開API204項目とnative driver生成19回の旧／新browser比較が一致。app.jsは692行／非空白642行、test hooks139行。
 
 この単位の全E2E589件（50file、22.3m、exit 0）が成功。全体目標とmain反映は未完了。
+
+### Canvas context sceneをstartと入力bindで共有（2026-11-30）
+
+CanvasFeature.startContextScene／bindSceneInputは同じ実context sceneを受け、startと最上位描画owner照会、既存Document DrawingOrderの正規化関数をCanvasの入力へ接続する。rootのstart／topmost個別aliasとDocument層の関数参照を除く。raw startContextInteraction／bindInput・各actor・生成／bind順とUI・保存v26は不変。app.jsは688行／非空白639行。
