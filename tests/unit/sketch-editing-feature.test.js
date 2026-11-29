@@ -827,3 +827,60 @@ test('browser deletion and Tree assembly preserves constructor/getter order and 
     first.tree.menu.dispose();
   } finally { w.SketchDeletionCommand = originalDeletion; w.SketchTreeController = originalTree; }
 });
+
+
+function workspaceSketchUIFixture(composed) {
+ const navigation=w.SketchEditingFeature.prepareNavigation();let late,shared;
+ const browser={prompt(){return null;}};
+ assert.throws(navigation.clearInteractionForSketchChange,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'sketchInteractionReset' before initialization");
+ const adapter={createForInteraction(owners){
+  owners.interaction.clearSelection=owners.clearSelection;owners.presentation.updateToolbar=owners.updateToolbar;
+  const{clearSelection,updateToolbar,promptName,...options}=owners;late=options;shared={interaction:owners.interaction,presentation:owners.presentation};
+  return navigation.createForBrowser({window:browser,...options,...(composed?{}:{clearSelection,updateToolbar})});
+ }};
+ const f=interactionFixture(true,adapter,true);
+ return{...f,navigation,late,shared};
+}
+
+test('Sketch Workspace UI defaults keep native activation, shared Selection/pointer and ordered reset with partial failure',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const original=w.SketchCommand;let ports;
+  w.SketchCommand={...original,createInteractionReset(options){ports=options;return original.createInteractionReset(options);}};
+  let f;try{f=workspaceSketchUIFixture(composed);}finally{w.SketchCommand=original;}
+  assert.equal(ports.clearSelection,f.shared.interaction.clearSelection);assert.equal(ports.updateToolbar,f.shared.presentation.updateToolbar);
+  assert.deepEqual(f.calls,[]);f.selection.set('points',[f.point]);f.owners.rawPointer.setLastPointer(f.point);
+  f.state.pending={type:'distance-value'};f.state.target={type:'distance'};
+  f.feature.command.activate('S2');assert.equal(f.state.scope.activeSketchId,'S2');assert.equal(f.selection.hasSelection(),false);
+  assert.equal(f.state.scope.points[0],f.point);
+  f.state.failStage='geometry';const marker=f.state.error=new Error('geometry reset');
+  assert.throws(f.navigation.clearInteractionForSketchChange,e=>e===marker);
+  results.push(JSON.stringify({calls:f.calls,pending:f.state.pending,target:f.state.target,scope:f.state.scope}));
+ }
+ assert.equal(results[1],results[0]);
+});
+
+test('Sketch Workspace UI defaults preserve explicit values, skip owner getters and retain the completed editing owner after getter or command failure',()=>{
+ const f=workspaceSketchUIFixture(true),original=w.SketchCommand,ports={},calls=[],marker=new Error('owner port');
+ w.SketchCommand={...original,createInteractionReset(options){calls.push('reset');ports.reset=options;return original.createInteractionReset(options);},
+  create(options){calls.push('command');return original.create(options);}};
+ try{
+  for(const name of ['clearSelection','updateToolbar'])for(const value of [undefined,null,()=>true]){
+   f.navigation.createForInteraction({...f.late,[name]:value});assert.equal(ports.reset[name],value);
+  }
+  const inherited=Object.assign(Object.create({clearSelection:()=>{throw new Error('inherited');}}),f.late);
+  f.navigation.createForInteraction(inherited);assert.equal(ports.reset.clearSelection,f.shared.interaction.clearSelection);
+  for(const[owner,name]of [[f.shared.interaction,'clearSelection'],[f.shared.presentation,'updateToolbar']]){
+   const descriptor=Object.getOwnPropertyDescriptor(owner,name);
+   Object.defineProperty(owner,name,{configurable:true,get(){throw marker;}});
+   try{
+    calls.length=0;assert.throws(()=>f.navigation.createForInteraction(f.late),e=>e===marker);assert.deepEqual(calls,[]);
+    f.navigation.clearInteractionForSketchChange();
+    f.navigation.createForInteraction({...f.late,[name]:descriptor.value});assert.equal(ports.reset[name],descriptor.value);
+   }finally{Object.defineProperty(owner,name,descriptor);}
+  }
+  w.SketchCommand={...w.SketchCommand,create(){throw marker;}};
+  assert.throws(()=>f.navigation.createForInteraction(f.late),e=>e===marker);
+  f.calls.length=0;f.navigation.clearInteractionForSketchChange();assert.ok(f.calls.some(e=>e[0]==='toolbar'));
+ }finally{w.SketchCommand=original;}
+});
