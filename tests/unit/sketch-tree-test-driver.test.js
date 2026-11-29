@@ -36,7 +36,12 @@ function fixture(composed,failure,configureInput){
     document,canvas,getComputedStyle,serializeModel,resetModelState,addDistanceConstraintFromTarget,dimensionLayout,blockInstanceDisplayCenter};
   if(composed==='browser'){input.document.defaultView={getComputedStyle};delete input.getComputedStyle;}
   configureInput?.(input,{state,events,marker});
-  const api=composed?w.SketchTreeTestDriver.createForWorkspace(input):w.SketchTreeTestDriver.createBrowserApi({
+  function createCanvasSupport(){
+    const {sketchPresentation,overlay,viewport,document,canvas,drawingFit,dimensionDisplay,dimensionLayout,...specific}=input;
+    const view=Object.freeze({viewport,document,canvas,dimensions:Object.freeze({display:Object.freeze({placement:dimensionDisplay.placement,layout:dimensionLayout})})});
+    return w.SketchTreeTestDriver.createForCanvas(Object.freeze({view,scene:Object.freeze({sketchStyle:sketchPresentation,overlay,fit:drawingFit})}),specific);
+  }
+  const api=composed==='canvas'?createCanvasSupport():composed?w.SketchTreeTestDriver.createForWorkspace(input):w.SketchTreeTestDriver.createBrowserApi({
     resetModelState,sketchById:sketches.sketchById,defaultSketchId:w.SketchHierarchy.DEFAULT_SKETCH_ID,currentScope:current,rootSketchId:w.SketchHierarchy.ROOT_SKETCH_ID,
     addPoint:geometry.addPoint,addLine:geometry.addLine,addCircle:geometry.addCircle,addArc:geometry.addArc,refreshReferenceConstraintValidity:referenceState.refreshReferenceConstraintValidity,
     fitAllGeometryToViewport:drawingFit.fitAllGeometryToViewport,updateUI:presentation.updateUI,draw:presentation.draw,canvas,worldToCanvasScreen:viewport.worldToCanvasScreen,
@@ -55,7 +60,7 @@ test('Sketch Tree workspace test API stays cold, keeps all eight ordered entries
     const first=f.api.sketchVisibilityState('S1');assert.equal(first.effectiveVisible,true);f.state.scope=w.DocumentState.create();Object.assign(f.state.scope.sketches.find(s=>s.id==='S1'),{visible:false,appearance:{visible:false}});f.state.visible=false;f.state.pressed='false';
     const second=f.api.sketchVisibilityState('S1');assert.equal(second.preferenceVisible,false);assert.equal(second.serializedVisible,false);assert.equal(second.buttonPressed,'false');
     f.hover.current={sketchIdentity:{kind:'line',id:'L1',sketchId:'S1'},dimension:{name:'D1'},block:{id:'BI1'}};const identity=f.api.hoverIdentityStateForTest();assert.equal(identity.id,'L1');assert.equal(identity.hoveredDimension,'D1');
-    return JSON.parse(JSON.stringify({keys,first,second,identity,events:f.events}));};assert.deepEqual(run(true),run(false));assert.deepEqual(run('browser'),run(false));
+    return JSON.parse(JSON.stringify({keys,first,second,identity,events:f.events}));};assert.deepEqual(run(true),run(false));assert.deepEqual(run('browser'),run(false));assert.deepEqual(run('canvas'),run(false));
 });
 
 test('Sketch Tree fixture assembly keeps actual Geometry and Sketch ownership, root Document definitions, coordinates, relations and live styling',()=>{
@@ -63,14 +68,14 @@ test('Sketch Tree fixture assembly keeps actual Geometry and Sketch ownership, r
     f.state.width=3;f.state.color='orange';const sibling=f.api.resetForSiblingVisibility();assert.equal(sibling.strokeWidth,3);assert.equal(sibling.color,'orange');
     const root=f.api.resetForRootSketchTreeHoverTest();assert.equal(f.documentModel.blockDefinitions.length,1);assert.equal(f.state.scope.blockDefinitions.length,0);assert.ok(f.state.scope.lines[0] instanceof w.GeometrySolver.Line);
     const block=f.api.resetForSketchTreeBlockHoverTest(),inactive=f.api.resetForInactiveDimensionAndBlockHover();
-    return JSON.parse(JSON.stringify({subtree,sibling,root,block,inactive,state:f.snapshot()}));};assert.deepEqual(run(true),run(false));assert.deepEqual(run('browser'),run(false));
+    return JSON.parse(JSON.stringify({subtree,sibling,root,block,inactive,state:f.snapshot()}));};assert.deepEqual(run(true),run(false));assert.deepEqual(run('browser'),run(false));assert.deepEqual(run('canvas'),run(false));
 });
 
 test('Sketch Tree workspace support propagates reader, display and fixture failures with the same partially built model',()=>{
   for(const failure of ['scope','reset','references','fit','ui','draw','rect','dom','css','visible','label','style','projection','client','layout','serialize']){
     const run=composed=>{const f=fixture(composed,failure);const operation=failure==='serialize'?()=>f.api.sketchVisibilityState('S1'):failure==='style'?()=>f.api.resetForSiblingVisibility():
       failure==='projection'?()=>f.api.resetForSketchTreeBlockHoverTest():['client','layout'].includes(failure)?()=>f.api.resetForInactiveDimensionAndBlockHover():()=>f.api.resetForSiblingSubtreeReference();
-      assert.throws(operation,error=>error===f.marker);return f.snapshot();};assert.deepEqual(run(true),run(false),failure);assert.deepEqual(run('browser'),run(false),failure);
+      assert.throws(operation,error=>error===f.marker);return f.snapshot();};assert.deepEqual(run(true),run(false),failure);assert.deepEqual(run('browser'),run(false),failure);assert.deepEqual(run('canvas'),run(false),failure);
   }
 });
 

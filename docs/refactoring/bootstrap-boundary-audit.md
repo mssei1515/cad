@@ -1,5 +1,22 @@
 # Composition rootの残存責務と依存監査
 
+### Canvas viewを五つのobserver支援へ適用（2026-11-30）
+
+開始基準developは9c9d72c99b9deeec0cb0711edbccc2230ded3a88、作業branchはcodex/canvas-observer-bindings。開始週枠残量61%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+PropertiesTestDriver.createBrowserSupportForCanvas、SketchTreeTestDriver.createForCanvas、SplineTestDriver.createBrowserSupportForCanvas、HatchTestDriver.createForCanvas、DrawingOrderTestDriver.createForCanvasは、既存Canvas sceneのviewからDOM・Viewport・寸法表示／placement／layout・Selection clear・resizeを取得し、sceneのgeometry・fit・sketch style・overlayとともに各raw入口へ渡す。Window namespaceのmemberとして従来のfactoryを呼び、receiver・実引数・実返値・元例外と生成順を維持する。PropertiesのconstructionAlphaはraw ForDisplay入口の既存default／明示override規則を保つ。Sketch TreeのCSS取得は既存の操作時queryのまま、Splineのbound editing観測とWorkspace transfer／Clipboardの区別も保つ。viewの十参照を拡張せず、model snapshot・全driver registry・新しいmutable slot／globalを追加しない。モデル操作・履歴・Clipboard・各commandなど固有の依存はrootが明示する。既存raw APIとUI・保存v26は不変。
+
+前単位で公開した同じCanvasの実actorを再利用し、product側のviewや生成処理は変更しない。新しい五入口によるAPI面は増えるが、driverごとにview依存を解決し、選択・順序を大きな別rootへ移さない。dimensionDisplay／dimensionLayoutの中間別名を除き、普通の操作でも必要なplacementだけをnative Workspaceのreadonly data recordから取得する。型とactorは同じで、この別名整理にcallback実行・model読取りはない。配置は既存testingの五fileに留め、新しいfileは追加しない。
+
+app.jsは653→649行（4行減）、非空白604→600行（4行減）、空行削減はない。root171→170文、束縛318→316、別名設定72→71非空白行。構築340行・bind8行・startup12行は不変、条件付きtest hooks133→130行。root可変参照・代入はゼロ。旧root／五driver本体への逆変換一致、Canvas view・raw display・test publication・script一覧不変を照合する。旧／新rootの実browser比較でnative product／render factory十回とtest driver十九回の実引数の型・別名関係、公開API204項目の順序・descriptor・関数名／引数数が一致。200〜500行の全体目標は未完了。
+
+既存Propertiesのcold／atomic generation・live state・Alpha defaultと明示値・復元、Sketch TreeのGeometry／scope置換／CSS／fixture失敗、Splineのbound scope／操作状態／実Geometry転送／例外検証へCanvas経路を追加する。Hatchと描画順は実factory引数比較と既存E2Eで確認する。既存期待値・性能上限・timeoutは変えない。
+
+構文641ファイル・全単体2,761件・関連単体18件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E342件（22file、4.9m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変、native factory29回の引数・公開test API204項目の旧／新一致を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）までで、この変更後の関連検証と区別する。次も実featureが保持するscopeと依存を優先し、constructor列挙だけを移す巨大なregistryは作らない。
+
+
 ### Canvasのviewを既存三driverへ接続（2026-11-30）
 
 開始基準developは8a4f331d962514723896c0a3042f33da0b79f96f、作業branchはcodex/canvas-test-view。開始週枠残量61%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。

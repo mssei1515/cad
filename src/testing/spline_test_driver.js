@@ -1,6 +1,9 @@
 /* Spline browser-test setup and observations through explicit application ports. */
 (() => {
   "use strict";
+  function createBrowserSupportForCanvas({ view, scene }, options) {
+    return window.SplineTestDriver.createBrowserSupportForWorkspace({ ...options, viewport: view.viewport, canvas: view.canvas, document: view.document, resizeCanvas: view.layout.resizeCanvas, clearSelection: view.interaction.clearSelection });
+  }
   function createBrowserSupportForWorkspace({ clipboard, pasteGeometryClipboard, ...options }) {
     return createForWorkspace({ ...options, copyableSelectionPayload: clipboard.copyableSelectionPayload,
       clipboardSession: clipboard.session, pasteGeometryClipboard });
@@ -179,5 +182,5 @@
       blockDefinitionDrawableSketchIds, invalidateBlockProjectionCache, blockProjectionBundle, updateUI, draw });
     return Object.freeze({ setup, transfer });
   }
-  window.SplineTestDriver = Object.freeze({ createBrowserSupportForWorkspace, create, createTransfer, createForWorkspace });
+  window.SplineTestDriver = Object.freeze({ createBrowserSupportForCanvas, createBrowserSupportForWorkspace, create, createTransfer, createForWorkspace });
 })();
