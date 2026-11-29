@@ -130,7 +130,17 @@
         hatchAppearanceForDisplay: window.HatchData.hatchAppearanceForDisplay,
       } });
     }
-    return Object.freeze({ controller: menu.controller, element: menu.element, createSceneForEditing, createSceneForPresentation });
+    function prepareSceneForSelection(options, readCancellation, readDrawingOrder) {
+      const scene = createSceneForPresentation(options);
+      const { prepareInteraction } = scene;
+      const start = prepareInteraction(readCancellation());
+      const drawingOrder = interaction.selectionFeature.createDrawingOrder(readDrawingOrder());
+      function startInteraction(options) {
+        return start({ drawingOrderCommandState: drawingOrder.state, reorderSelectedDrawingObjects: drawingOrder.reorder, ...options });
+      }
+      return Object.freeze({ ...scene, drawingOrder, startInteraction });
+    }
+    return Object.freeze({ controller: menu.controller, element: menu.element, createSceneForEditing, createSceneForPresentation, prepareSceneForSelection });
   }
   window.CanvasContextInteraction = Object.freeze({ create, createMenu, createMenuForWorkspace });
 })();

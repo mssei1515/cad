@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のWorkspace controls開始単位ではapp.jsは1,150行、非空白726行。AST監査ではroot187文・357束縛、構築427非空白行とbind30行、別名・設定73行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の選択context menu準備単位ではapp.jsは1,121行、非空白725行。AST監査ではroot185文・355束縛、構築426非空白行とbind30行、別名・設定73行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Workspaceブラウザcontrolsの開始順をPresentationへ集約（2026-11-29）
+### 最新：選択context menuの候補・取消・描画順準備を集約（2026-11-29）
+
+開始基準developは3a8dd9463e67105d0af1643f06b0dd893c1a448d、作業branchはcodex/context-selection-preparation。開始週枠残量84%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasContextInteractionのWorkspace menuにprepareSceneForSelectionを加え、候補Scene→取消コマンド→Selection所有の描画順コマンドの生成をまとめた。startInteractionへ同じ描画順commandのstate／reorderを既定接続し、rootの重複配線と中間prepare別名を除いた。描画順はCanvasSelectionFeature／DrawingOrderCommand、取消はOperation sessions／CanvasCommandCancellationが引き続き所有し、新たな状態・global・app contextは加えない。
+
+取消options readerは候補Scene完成後、描画順readerは取消生成後にbare・ゼロ引数で呼ぶ。既存prepareInteractionのbare呼出し、Selection featureのmember生成・一引数、後段のinteraction生成→公開→native menu.startの順を保つ。候補の公開はScene完成直後の既存段階のまま。原例外と成功済み段階を保持し、途中失敗で後続処理や新たなrollbackは実行しない。start時の明示的なown optionsで描画順の既定接続を上書きできる既存spreadの方針を維持する。
+
+rootの候補formatterと描画順別名の取得は準備完了後になるが、Babel scopeでformatter／reorderの読取りは後段createTestApiだけ、topmostOwnerは後続Canvas入力準備だけと確認した。実DrawingOrderCommandはfrozenな関数値を返す。Workspaceと編集scopeの実体・現在scopeのlive読取りを維持する。従来のcreateSceneForEditing／createSceneForPresentation／prepareInteractionはそのまま使用できる。新APIは生成段階をまとめるが、メニュー開始は後段へ明示して残す。
+
+app.jsは1,150→1,121行（29行減）、非空白726→725行（1行減）。28行は置換した準備ブロック内の空行整理であり、分離成果と区別する。root187→185文・357→355束縛、構築108→106文・427→426行。別名73行・bind30行・test hooks151行は不変。旧owner本体との逆変換一致と新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+候補・取消・描画順・actions・listenerの失敗段階とreaderのreceiver／引数、nativeコマンドによる並べ替え・scope交換・取消を旧順と比較する。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,676件・関連単体25件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E159件（6file、2.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### Workspaceブラウザcontrolsの開始順をPresentationへ集約（2026-11-29）
 
 開始基準developは89490ec0ee3b2f03f452cb8a6bcb2a34bf8d7684、作業branchはcodex/workspace-browser-controls-startup。開始週枠残量85%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

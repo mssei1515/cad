@@ -88,7 +88,7 @@
     updateStatusUI, updateConstraintButtons, syncDimensionInput: syncDimensionValueInput,
     refreshSketchSelection: () => sketchTreeView.refreshSelection(),
   });
-  const { controller: canvasContextController, element: canvasContextMenu, createSceneForPresentation: createCanvasContextScene } = window.CanvasContextInteraction.createMenuForWorkspace({
+  const { controller: canvasContextController, element: canvasContextMenu, prepareSceneForSelection: prepareCanvasContextScene } = window.CanvasContextInteraction.createMenuForWorkspace({
     document, window, canvas, escapeHtml, documentWorkspace, readServices: geometryReadServices,
     interaction: canvasInteraction, presentation,
   });
@@ -870,55 +870,26 @@
     references: constraintReferences, hitSketchIdentityElement,
   });
 
-  const { presentCandidate: canvasContextCandidatePresentation, prepareInteraction: prepareCanvasContextInteraction } = createCanvasContextScene({
+  const { presentCandidate: canvasContextCandidatePresentation, startInteraction: startCanvasContextInteraction,
+    drawingOrder: { topmostOwner: topmostDrawingOrderOwner, reorder: reorderSelectedDrawingObjects } } = prepareCanvasContextScene({
     sceneQueries: sceneHitQueries, splineEditing, canvasContextAnnotationHit, sessions: operationSessions,
     icons: toolbarIcons, feedback: authoringFeedback,
-  });
-
-
-
-
-
-
-
-
-
-
-
-
-  const startCanvasContextInteraction = prepareCanvasContextInteraction({
+  }, () => ({
     instances: geometryInstanceCommand, constraints: constraintTargetCommand, blockPlacement: blockPlacementCommand,
-  });
-
-
-  const { topmostOwner: topmostDrawingOrderOwner, state: drawingOrderCommandState, reorder: reorderSelectedDrawingObjects } = selectionFeature.createDrawingOrder({
+  }), () => ({
     editingScope: editingScopeBinding, ordinarySelectionMode, updateUI, recordHistory,
-  });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  }));
   startCanvasContextInteraction({
     constraintSelection: constraintSelectionQuery, blockQueries: blockEditingQueries, dimensions: dimensionDragFeature,
     clipboard: clipboardFeature, history: historyController,
     viewport, projection: sketchProjectionCommand,
     sameArcEndpoint, clearSelection, findLineFixedConstraint, findArcEndpointFixedConstraint,
-    visibleGeometryBounds: canvasScene.bounds.visibleGeometryBounds, drawingOrderCommandState, handleConstraintOperandClick, isGeometryMode,
+    visibleGeometryBounds: canvasScene.bounds.visibleGeometryBounds, handleConstraintOperandClick, isGeometryMode,
     closeAppMenus: () => closeAppMenus(),
     copySelectionToClipboard, imageClipboard,
     showSelectedObjectProperties: canvasWorkspaceLayout.showSelectedObjectProperties, fixPointBtn, enterBlockDefinitionEdit,
     setBlockInstanceRotationLocked, startDimensionEditInput, recordHistory, sketchMoveCommand,
-    startHatchBoundaryRepair, reorderSelectedDrawingObjects, fitVisibleGeometryToViewport,
+    startHatchBoundaryRepair, fitVisibleGeometryToViewport,
   });
 
   const { blankGesture: blankCanvasGesture, bindForWorkspace: bindCanvasInput } = prepareCanvasEditingInput({
