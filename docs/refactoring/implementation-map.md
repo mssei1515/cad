@@ -2625,3 +2625,8 @@ rootは利用するcapabilityだけを取り出す。presentationのhint／draw�
 ### カテゴリ別の同期計測binding
 
 InteractionProfiler.forCategory(category)は、指定したカテゴリを既存workへ渡すcallbackを返す。binding時には時計・callback・計測状態を読まず、新しいmutable stateを持たない。実行時の有効判定は既存workのparent frame guardが担う。非計測時およびstart後のphase外ではcallbackだけを実行し、計測時は既存の自己時間・入れ子処理・例外時finallyをそのまま使う。callbackをbare call・引数ゼロで一度呼び、実返値と元例外を保持する。複数のカテゴリbindingとProfiler instanceは独立し、binding後のstart／stopを実行時に反映する。 Geometry readerのgeometryReads callbackはこのbindingを利用し、計測中かどうかをcomposition rootで判断しない。既存の計測field・カテゴリ名・集計範囲、UIと保存形式は変更しない。
+
+
+### 現在の起動境界の評価
+
+[責務境界の再監査](current-boundary-assessment.md)に、634行の内訳、状態の所有者、42個の通常callback、既存全体検証との対応、追加分離案の利点と欠点をまとめている。新たなfile移動や実装変更は行っていない。
