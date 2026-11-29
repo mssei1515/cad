@@ -175,6 +175,12 @@
   }
 
   // Reuse the live annotation feature; the selection-aware hit policy stays explicit.
+  function createForCanvas({ view, scene }, options) {
+    return window.AnnotationTestDriver.createForFeature({ ...options, dimensionDisplay: view.dimensions.display,
+      dimensionLabelForConstraint: view.dimensions.labels.label, viewport: view.viewport, canvas: view.canvas,
+      selection: view.interaction.selection, draw: view.draw, allGeometryBounds: scene.bounds.allGeometryBounds,
+      resizeCanvas: view.layout.resizeCanvas });
+  }
   function createForFeature({ feature, geometry, readServices, dimensionDisplay, dimensionLabelForConstraint,
     currentScope, viewport, canvas, selection, drag, annotationLeaderAnchor, annotationLeaderTargetFromItem,
     draw, allGeometryBounds, resetModelState, resizeCanvas, hitAnnotationElement }) {
@@ -193,5 +199,5 @@
       screenToWorld: viewport.screenToWorld, hitAnnotationElement, readDragState: () => drag.inspect() });
   }
 
-  window.AnnotationTestDriver = Object.freeze({ createForFeature, createSupport, createDragFixture, createSnapshot, createHitObservation, createDimensionObservation, createAppearanceObservation, createOwnershipObservation });
+  window.AnnotationTestDriver = Object.freeze({ createForFeature, createForCanvas, createSupport, createDragFixture, createSnapshot, createHitObservation, createDimensionObservation, createAppearanceObservation, createOwnershipObservation });
 })();

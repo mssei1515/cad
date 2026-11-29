@@ -182,7 +182,7 @@
   });
   const { exportRenderer: pngRendering, layout: canvasWorkspaceLayout,
     createPngExport, createDimensionPreview, dragPointer,
-    dimensions: { display: dimensionDisplay, labels: { label: dimensionLabelForConstraint }, input: dimensionInput, element: dimensionValueInput } } = canvasSceneWorkspace.workspace;
+    dimensions: { display: dimensionDisplay, input: dimensionInput, element: dimensionValueInput } } = canvasSceneWorkspace.workspace;
   const { placement: dimensionPlacement, layout: dimensionLayout } = dimensionDisplay;
   const { controller: dimensionInputController } = dimensionInput;
   const canvasSceneFeature = canvasSceneWorkspace.createScene({
@@ -523,24 +523,20 @@
       documentWorkspace, geometry: geometryCreation, presentation, scopeQuery: solveScopeQuery, feature: geometryDragFeature, solver,
       modelTypes: window.GeometrySolver, arcEndpointPoint: window.GeometryKernel.arcEndpointPoint, now: () => performance.now(), readConstraintStatuses: readTestConstraintStatuses,
     });
-    const annotationTestSupport = window.AnnotationTestDriver.createForFeature({
-      feature: annotationFeature, geometry: geometryCreation, readServices: geometryReadServices, dimensionDisplay, dimensionLabelForConstraint,
-      currentScope: workspace.current, viewport, canvas, selection: canvasSelection, drag: annotationDrag, annotationLeaderAnchor,
-      annotationLeaderTargetFromItem, draw, allGeometryBounds: canvasScene.bounds.allGeometryBounds, resetModelState, resizeCanvas: canvasWorkspaceLayout.resizeCanvas, hitAnnotationElement,
+    const annotationTestSupport = window.AnnotationTestDriver.createForCanvas(canvasSceneFeature, {
+      feature: annotationFeature, geometry: geometryCreation, readServices: geometryReadServices, currentScope: workspace.current,
+      drag: annotationDrag, annotationLeaderAnchor, annotationLeaderTargetFromItem, resetModelState, hitAnnotationElement,
     });
     const trimTestSupport = window.TrimTestDriver.createFeature({
       feature: trimFeature, resetModelState, geometry: geometryCreation, pushModelConstraint: constraintInsertion.push, currentScope: workspace.current,
     });
-    const { display: canvasTestDriver, createSupportRecord: createCanvasTestRecord } = canvasTestWorkspace.createScene({
-      document, canvas, viewport, readServices: geometryReadServices,
-      interaction: canvasInteraction, sessions: operationSessions,
+    const { display: canvasTestDriver, createSupportRecord: createCanvasTestRecord } = canvasTestWorkspace.createSceneForCanvas(canvasSceneFeature, {
+      readServices: geometryReadServices, sessions: operationSessions,
       authoring: { tools: basicDrawingTools, snap: drawingSnap, offsetSelection },
-      display: canvasScene, ctx: canvasHost.ctx, selectionRectangle,
-      layers: { authoringPreviewLayer, offsetPreviewLayer, placementPreviewLayer },
+      selectionRectangle, layers: { authoringPreviewLayer, offsetPreviewLayer, placementPreviewLayer },
       blocks: blockEditingFeature, blockPlacement: blockPlacementCommand, annotations: annotationFeature.renderer, frame: canvasFrame,
-      resizeCanvas: canvasWorkspaceLayout.resizeCanvas, resetModelState, sceneQueries: sceneHitQueries,
-      observations: { viewControls: canvasViewControls, centerlineCommand, commit: constraintCommitCommand,
-        persistence: documentPersistence, readSelectedGeometry: readTestSelectedGeometry, scheduler: pointerMoveScheduler },
+      resetModelState, sceneQueries: sceneHitQueries,
+      observations: { centerlineCommand, commit: constraintCommitCommand, persistence: documentPersistence, readSelectedGeometry: readTestSelectedGeometry },
     });
     const propertiesTestSupport = window.PropertiesTestDriver.createBrowserSupportForDisplay(testWorkspace.withOwners({
       blockQueries: blockEditingQueries, selectionHighlight, display: geometryDisplay, placement: dimensionPlacement, viewport, document, canvas, fixPointBtn,
@@ -559,14 +555,12 @@
       recordHistory, serializeConstraint, serializeModel, loadModelData, blockInstanceDisplayCenter: blockLayout.blockInstanceDisplayCenter, dimensionPlacement,
       readOnlyDimensions,
     }));
-    const dimensionTestSupport = window.DimensionTestDriver.createBrowserSupportFromOwners({
-      documentWorkspace, interaction: canvasInteraction, sessions: operationSessions,
-      geometry: geometryCreation, display: dimensionDisplay, readServices: geometryReadServices,
-      viewport, resetModelState, addDistanceConstraintFromTarget,
-      dimensions: dimensionPlacementCommand, serializeModel, persistence: persistenceComponents,
-      dimensionValueInput, ctx: canvasHost.ctx, layer: dimensionLayer, dimensionLabelForConstraint,
+    const dimensionTestSupport = window.DimensionTestDriver.createBrowserSupportForCanvas(canvasSceneFeature, {
+      documentWorkspace, sessions: operationSessions, geometry: geometryCreation, readServices: geometryReadServices,
+      resetModelState, addDistanceConstraintFromTarget, dimensions: dimensionPlacementCommand,
+      serializeModel, persistence: persistenceComponents, layer: dimensionLayer,
     }, {
-      canvasDriver: canvasTestDriver, dimensionValues: dimensionValueCommand, clearSelection, presentation, fit: canvasScene.fit, references: constraintReferences, canvas,
+      canvasDriver: canvasTestDriver, dimensionValues: dimensionValueCommand, presentation, references: constraintReferences,
       solving: sketchSolving, checkpoint: editingCheckpoint, analysis: constraintAnalysis, dimensionDrag,
     });
     const canvasTestApi = createCanvasTestRecord({

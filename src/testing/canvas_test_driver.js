@@ -12,7 +12,13 @@
       }
       return Object.freeze({ display: support.display, createSupportRecord });
     }
-    return Object.freeze({ createScene });
+    function createSceneForCanvas({ view, scene }, options) {
+      return api.createScene({ ...options, document: view.document, canvas: view.canvas, viewport: view.viewport,
+        interaction: view.interaction, display: scene, ctx: view.ctx, resizeCanvas: view.layout.resizeCanvas,
+        observations: { ...options.observations, viewControls: view.controls, scheduler: view.scheduler } });
+    }
+    const api = Object.freeze({ createScene, createSceneForCanvas });
+    return api;
   }
   function createBrowserSupportForWorkspace(options) {
     const { document, canvas, viewport, documentWorkspace, readServices, geometry, interaction, sessions, authoring, presentation,
