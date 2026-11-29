@@ -20,7 +20,7 @@
   const annotationPreparation = window.AnnotationFeature.prepare();
   const propertiesPreparation = window.PropertiesDisplay.prepare();
   const { prepareForWorkspace: prepareCanvasDisplay, syncDimensionValueInput, hideDimensionValueInput } = window.CanvasDisplay.prepare();
-  const { createWithSelection: createBlockCommandsWithSelection, update: updateBlockUI } = window.BlockEditingFeature.prepareCommandsWithView();
+  const { createForWorkspace: createBlockEditingFeature, update: updateBlockUI } = window.BlockEditingFeature.prepareCommandsWithView();
   const { createForDrawing: createSelectionEditing, copy: copySelectionToClipboard,
     paste: pasteGeometryClipboard } = window.SelectionEditingFeature.prepare();
   const { createForWorkspace: createHistoryFeature, createBlockHistory: createBlockEditHistory, record: recordHistory } = window.HistoryController.prepare();
@@ -58,7 +58,7 @@
     showHiddenElements: () => viewState.showHiddenElements, viewportScale: () => viewport.scale,
     profileRead: read => interactionProfiler.active ? profileInteractionWork("geometryReads", read) : read(),
   });
-  const { serializeConstraint, decorateSerializedConstraint, serializeModel, ensureBlockState,
+  const { serializeConstraint, decorateSerializedConstraint, serializeModel,
     loadModelData, normalizeGeometryInstance } = documentPersistence;
   const { projections: blockProjections, reads: geometryReads,
     hatches: hatchGeometryQuery } = geometryReadServices;
@@ -139,8 +139,8 @@
     editingScope: editingScopeBinding, sketches: sketchContext, selection: canvasSelection,
   });
   const constraintRebinding = createRebinding();
-  const blockEditingFeature = window.BlockEditingFeature.createForWorkspace({
-    documentWorkspace, readServices: geometryReadServices, rebinding: constraintRebinding, editingScope: editingScopeBinding, normalizeGeometryInstance,
+  const blockEditingFeature = createBlockEditingFeature({
+    documentWorkspace, persistence: documentPersistence, readServices: geometryReadServices, rebinding: constraintRebinding, editingScope: editingScopeBinding, normalizeGeometryInstance,
     readViewport: () => viewport, createHistory: createBlockEditHistory,
     interaction: canvasInteraction, sessions: operationSessions, presentation,
   });
@@ -405,14 +405,13 @@
   });
 
   const { selectionQuery: blockSelectionQuery,
-    commands: { definition: blockDefinitionCommand, completion: blockCompletionCommand, createView: createBlockView } } = createBlockCommandsWithSelection(blockEditingFeature, {
-    references: constraintReferences, serializeConstraint, annotationBounds: annotationPreparation.annotationBounds, createChoiceDialog: presentation.createChoiceDialog,
-  }, (blockSelectionQuery, choiceDialog) => ({
-    isGeometryMode, selectionQuery: blockSelectionQuery, guardDimensionSymbolDeletion, prepareBlocks: ensureBlockState,
-    resetBlockEditorHistory, clearSelection, drawingFit: canvasScene.fit, recordHistory,
-    referenceState: referenceConstraintState, solving: sketchSolving, resultIsAccepted, choiceDialog,
-    blockLocalGeometryBounds: blockLayout.blockLocalGeometryBounds, references: constraintReferences, acceptError: CONSTRAINT_ACCEPT_ERROR, solveState: sketchSolveResultState,
-  }));
+    commands: { definition: blockDefinitionCommand, completion: blockCompletionCommand, createView: createBlockView } } = blockEditingFeature.createCommandsWithSelection({
+    references: constraintReferences, annotationBounds: annotationPreparation.annotationBounds,
+  }, {
+    guardDimensionSymbolDeletion, resetBlockEditorHistory, drawingFit: canvasScene.fit, recordHistory,
+    referenceState: referenceConstraintState, solving: sketchSolving, resultIsAccepted,
+    blockLocalGeometryBounds: blockLayout.blockLocalGeometryBounds, acceptError: CONSTRAINT_ACCEPT_ERROR, solveState: sketchSolveResultState,
+  });
   const { enter: enterBlockDefinitionEdit } = blockDefinitionCommand;
 
 
