@@ -824,18 +824,20 @@ test('Canvas input preparation retains constructor order, deferred gesture input
 
 function inputLifecycleFixture(composed) {
  'use strict';
- const probe={stubBindings:true},f=editingInputsFixture('owned',probe),s=f.sessions,trace=[],frames=new Map(),marker=new Error('input lifecycle'),state={fail:null,generation:0};let legacyBinding;
+ const probe={stubBindings:true},f=editingInputsFixture('owned',probe),s=f.sessions,trace=[],frames=new Map(),marker=new Error('input lifecycle'),state={fail:null,generation:0};let legacyBinding,cohort,lastBlank;
  const step=name=>{trace.push(name);if(state.fail===name)throw marker;};
  const readLegacy=()=>{if(legacyBinding===undefined)throw new ReferenceError("Cannot access 'canvasInputBinding' before initialization");return legacyBinding.value;};
  const schedulerOptions={requestFrame:callback=>{const id=frames.size;frames.set(id,callback);return id;},cancelFrame:id=>frames.delete(id),
   profilePhase:(name,work)=>{assert.equal(name,'preview');return work();},withGeometryReadCache:work=>work(),syncDimensionValueInput:()=>trace.push('sync')};
  const {requestFrame,cancelFrame,...editingSchedulerOptions}=schedulerOptions;
- const scheduler=composed==='browser'?s.createMoveSchedulerForBrowser({window:{requestAnimationFrame:requestFrame,cancelAnimationFrame:cancelFrame},...editingSchedulerOptions}):composed?s.createMoveSchedulerForEditing(schedulerOptions):s.createMoveScheduler({...schedulerOptions,readInput:readLegacy});
+ const scheduler=['browser','bound-workspace'].includes(composed)?s.createMoveSchedulerForBrowser({window:{requestAnimationFrame:requestFrame,cancelAnimationFrame:cancelFrame},...editingSchedulerOptions}):composed?s.createMoveSchedulerForEditing(schedulerOptions):s.createMoveScheduler({...schedulerOptions,readInput:readLegacy});
  function move(){scheduler.schedule({offsetX:7,offsetY:9,shiftKey:true});return scheduler.flush();}
- f.source.authoring.createBlankGesture=()=>{step('blank');return Object.freeze({resetCandidate(){}});};
+ f.source.authoring.createBlankGesture=()=>{step('blank');const blank=Object.freeze({resetCandidate(){assert.equal(this,blank);return blank;}});lastBlank=blank;return blank;};
  f.source.sceneQueries.createInteraction=()=>{step('query');return {press:{},hover:{},isBlankCommandPanelPoint:()=>true};};
- const originalKeyboard=probe.boundInputs.createKeyboard;
- probe.boundInputs.createKeyboard=function(options){step('keyboard-create');assert.equal(options.splineEditing,prepare.splineEditing);assert.equal(options.blockPlacement,ports.blockPlacement);return originalKeyboard.call(this,options);};
+ function watchKeyboard(owner){const originalKeyboard=owner.createKeyboard;
+  owner.createKeyboard=function(options){step('keyboard-create');assert.equal(options.splineEditing,prepare.splineEditing);assert.equal(options.blockPlacement,ports.blockPlacement);return originalKeyboard.call(this,options);};return owner;}
+ watchKeyboard(probe.boundInputs);const originalInputs=f.w.CanvasCommandInputs;
+ f.w.CanvasCommandInputs={...originalInputs,createFeature(options){return watchKeyboard(originalInputs.createFeature.call(this,options));}};
  const keyboard=Object.freeze({start(){assert.equal(this,keyboard);step('keyboard-start');return marker;}});probe.result=keyboard;
  const dimensionInput={bind(){assert.equal(this,dimensionInput);step('dimension-bind');return marker;}};
  const prepare={splineEditing:{},dimensionValues:{},annotationInput:{}};
@@ -845,40 +847,73 @@ function inputLifecycleFixture(composed) {
  function readKeyboardOwners(){assert.equal(this,undefined);step('keyboard-options');return {constraints:{},projection:{},navigation:{},files:{},history:{}};}
  function readKeyboardOptions(){const {deleteSelection,...owners}=readKeyboardOwners();return f.w.KeyboardInput.createWorkspaceOptions({...owners,
   spline:ports.spline,hatch:ports.hatch,splineEditing:prepare.splineEditing,blockPlacement:ports.blockPlacement,deleteSelection});}
- function assemble(){const prepared=f.inputs.preparePointerForEditing(prepare);
+ const constraints={cancel(message){assert.equal(this,constraints);assert.equal(arguments.length,1);trace.push(['constraint-cancel',message]);return marker;},
+  completeLineLength(){assert.equal(this,constraints);assert.equal(arguments.length,0);trace.push('complete-length');return marker;}};
+ const projection={toggle:f.source.toggleSketchProjectionSource,commit:function(){assert.equal(this,undefined);assert.equal(arguments.length,0);trace.push('projection-commit');return marker;}};
+ const commands={...f.source.drawingCommands,hatch:ports.hatch,spline:ports.spline,blockPlacement:ports.blockPlacement,dimensions:ports.dimensions,projection,constraints};
+ const bindingOptions={...ports,readKeyboardOwners,dimensionInput};
+ function assemble(){
+  if(composed==='bound-workspace'){
+   const {drawingCommands,toggleSketchProjectionSource,...inputOptions}=f.source;
+   cohort=s.createBoundInputForWorkspace({...inputOptions,commands},()=>prepare,bindingOptions);return cohort.binding;
+  }
+  const prepared=f.inputs.preparePointerForEditing(prepare);
   if(composed==='workspace'||composed==='browser')return prepared.bindForWorkspace(ports,readKeyboardOwners,dimensionInput);
   if(composed)return prepared.bindForEditing(ports,readKeyboardOptions,dimensionInput);
   const binding=prepared.createBinding(ports);legacyBinding={value:binding};binding.bind();dimensionInput.bind();const keyboard=f.inputs.createKeyboard(readKeyboardOptions());keyboard.start();return binding;
  }
- return {...f,modelScope:f.state.scope,trace,state,marker,scheduler,move,assemble,frames};
+ return {...f,modelScope:f.state.scope,trace,state,marker,scheduler,move,assemble,frames,commands,bindingOptions,get cohort(){return cohort;},get lastBlank(){return lastBlank;}};
 }
 
 test('Canvas input lifecycle publishes the actual binding before listeners, then binds dimensions before reading and starting keyboard',()=>{
- const observations=[];for(const composed of [false,true,'workspace','browser']){const f=inputLifecycleFixture(composed);assert.deepEqual(f.trace,[]);
+ const observations=[];for(const composed of [false,true,'workspace','browser','bound-workspace']){const f=inputLifecycleFixture(composed);assert.deepEqual(f.trace,[]);
   assert.throws(f.move,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'canvasInputBinding' before initialization");
   const binding=f.assemble();assert.ok(Object.isFrozen(binding));assert.deepEqual(f.trace.slice(0,4),['blank','query','native','native-bind']);
   assert.deepEqual(f.trace.slice(-4),['dimension-bind','keyboard-options','keyboard-create','keyboard-start']);
   assert.equal(f.trace.indexOf('dimension-bind')>f.trace.findIndex(v=>Array.isArray(v)),true);f.trace.length=0;
   f.sessions.pending.replace({type:'distance-value'});assert.equal(f.move(),true);assert.equal(f.trace.at(-1),'sync');assert.equal(f.trace[0][1],1);
   assert.equal(f.modelScope.points[0],f.point);observations.push(JSON.stringify(f.trace));}
- assert.equal(observations[1],observations[0]);assert.equal(observations[2],observations[0]);assert.equal(observations[3],observations[0]);
+ assert.equal(observations[1],observations[0]);assert.equal(observations[2],observations[0]);assert.equal(observations[3],observations[0]);assert.equal(observations[4],observations[0]);
 });
 
 test('Canvas input lifecycle retains original failure identity and partial publication at each construction and binding boundary',()=>{
  for(const stage of ['blank','query','native','native-bind','dimension-bind','keyboard-options','keyboard-create','keyboard-start']){const observations=[];
-  for(const composed of [false,true,'workspace','browser']){const f=inputLifecycleFixture(composed);f.state.fail=stage;assert.throws(f.assemble,e=>e===f.marker);f.state.fail=null;
+  for(const composed of [false,true,'workspace','browser','bound-workspace']){const f=inputLifecycleFixture(composed);f.state.fail=stage;assert.throws(f.assemble,e=>e===f.marker);f.state.fail=null;
    const before=f.trace.slice();if(['blank','query','native'].includes(stage))assert.throws(f.move,e=>e.name==='ReferenceError');else {assert.equal(f.move(),true);assert.equal(f.trace.at(-1)[1],1);}
    assert.equal(f.modelScope.points[0],f.point);observations.push(JSON.stringify({before,after:f.trace}));}
-  assert.equal(observations[1],observations[0],stage);assert.equal(observations[2],observations[0],stage);assert.equal(observations[3],observations[0],stage);
+  assert.equal(observations[1],observations[0],stage);assert.equal(observations[2],observations[0],stage);assert.equal(observations[3],observations[0],stage);assert.equal(observations[4],observations[0],stage);
  }
 });
 
 test('Canvas input binding replacement follows successful native construction while constructor failure retains the previous scheduler target',()=>{
- for(const composed of [false,true,'workspace','browser']){const f=inputLifecycleFixture(composed),first=f.assemble();f.state.fail='native';assert.throws(f.assemble,e=>e===f.marker);
+ for(const composed of [false,true,'workspace','browser','bound-workspace']){const f=inputLifecycleFixture(composed),first=f.assemble();f.state.fail='native';assert.throws(f.assemble,e=>e===f.marker);
   f.state.fail=null;f.trace.length=0;f.move();assert.equal(f.trace.at(-1)[1],1);const second=f.assemble();assert.notEqual(second,first);f.trace.length=0;f.move();assert.equal(f.trace.at(-1)[1],2);
   f.state.fail='move';assert.throws(f.move,e=>e===f.marker);f.state.fail=null;f.trace.length=0;f.move();assert.equal(f.trace.at(-1)[1],2);
  }
  const a=inputLifecycleFixture(true),b=inputLifecycleFixture(true);a.assemble();assert.throws(b.move,e=>e.name==='ReferenceError');
+});
+
+test('bound Canvas input connects the same commands to pointer and keyboard and reads bind and keyboard owners only in their existing phases',()=>{
+ const f=inputLifecycleFixture('bound-workspace'),commands=f.commands,options=f.bindingOptions;
+ Object.defineProperty(options,'canvasNavigation',{enumerable:true,configurable:true,get(){assert.deepEqual(f.trace,['blank']);return {};}});
+ const constraints=commands.constraints;Object.defineProperty(commands,'constraints',{get(){assert.ok(f.trace.includes('dimension-bind'));assert.ok(f.trace.includes('keyboard-options'));return constraints;}});
+ options.hatch={foreign:true};options.blockPlacement={foreign:true};
+ const binding=f.assemble();assert.ok(Object.isFrozen(f.cohort));assert.equal(f.cohort.binding,binding);assert.equal(f.cohort.blankGesture,f.lastBlank);
+ assert.equal(f.foundation.resetBlankCandidate(),f.cohort.blankGesture);
+ assert.equal(f.probe.ports.toggleSketchProjectionSource,commands.projection.toggle);assert.equal(f.probe.drawingOptions.centerline,commands.centerline);
+ assert.equal(f.probe.pointer.options.hatch,commands.hatch);assert.equal(f.probe.pointer.options.blockPlacement,commands.blockPlacement);
+ assert.equal(f.probe.pointer.options.dimensions,commands.dimensions);assert.equal(f.probe.keyboard.projection,commands.projection);
+ assert.equal(f.probe.keyboard.cancelConstraintTargetCommand('cancel','ignored'),f.marker);assert.deepEqual(f.trace.at(-1),['constraint-cancel','cancel']);
+ assert.equal(f.probe.keyboard.completeLineLength(),f.marker);assert.equal(f.probe.keyboard.finishProjection,commands.projection.commit);const {finishProjection}=f.probe.keyboard;assert.equal(finishProjection(),f.marker);
+ const prior=f.cohort;Object.defineProperty(options,'canvasNavigation',{enumerable:true,configurable:true,get(){throw f.marker;}});
+ assert.throws(f.assemble,e=>e===f.marker);assert.equal(f.cohort,prior);assert.notEqual(f.lastBlank,prior.blankGesture);
+ assert.equal(f.foundation.resetBlankCandidate(),f.lastBlank);f.trace.length=0;f.move();assert.equal(f.trace.at(-1)[1],1);
+ Object.defineProperty(options,'canvasNavigation',{enumerable:true,configurable:true,value:{}});
+ for(const [index,value]of [null,undefined].entries()){
+  options.readKeyboardOwners=()=>value;assert.throws(f.assemble,e=>e.name==='TypeError');
+  f.trace.length=0;f.move();assert.equal(f.trace.at(-1)[1],index+2);
+ }
+
 });
 
 test('Geometry Workspace owns one cold predicate shared by native access and the actual interaction and session owners',()=>{

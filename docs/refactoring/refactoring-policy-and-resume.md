@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29の中心線preview組立て単位ではapp.jsは1,063行、非空白684行。AST監査ではroot174文・347束縛、構築396非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のCanvas入力生成・bind単位ではapp.jsは1,065行、非空白687行。AST監査ではroot172文・345束縛、構築413非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：中心線commandと作図previewの生成をDrawing ownerへ集約（2026-11-29）
+### 最新：Canvas入力の生成・公開・bindをWorkspace ownerへ集約（2026-11-29）
+
+開始基準developは5cda05a853efaf54651ff2fc10eb0e28da6992d3、作業branchはcodex/canvas-bound-input-workspace。開始週枠残量73%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasInteractionFeatureのoperation sessionsにcreateBoundInputForWorkspace(inputOptions, readGestureOptions, bindingOptions)を追加した。入力controller群→gesture options→blank gesture公開→pointer binding生成と公開→listener bind→寸法入力bind→keyboard owners取得→keyboard生成／startを、既存の各APIを使い同じ順序で接続する。実blankGesture／bindingだけをfrozen recordで返し、既存の分離した生成・bind APIも維持する。
+
+入力に必要な11commandを限定したcommands recordで一度受け取る。作図commandを既存Drawing inputへ、Hatch／Spline／Block配置／寸法をpointerへ渡し、pointerとkeyboardが共有するactorをそろえる。projection.toggleとkeyboardのprojectionは同じ実command、keyboardのconstraintsも同じ明示actorを使う。bindingOptionsはblank gesture完成後に取得し、readKeyboardOwnersの実行は寸法bind後に残す。戻り値null／undefinedのTypeErrorと原例外も同じ段階で保持する。新しい可変slot、モデル複製や全体app contextは作らない。
+
+rootでは準備結果を受けて別bind関数へ再接続するstatementと、projection.toggleの別名を除いた。blankCanvasGestureのroot参照は生成APIが戻った後のDocument resetだけであり、bind中は既存ownerの先行公開済みgesture／bindingを使う。既存constructor・公開・bindの本体は逆変換で一致し、callbackのreceiver／引数／返却値／原例外を維持する。11commandの取得元が旧三段階の実actorと一致すること、全actorが生成済みであること、blankのroot参照が新API完了後であること、mutable宣言の不変をASTで照合した。
+
+app.jsは1,063→1,065行（2行増）、非空白684→687行（3行増）。まとまりの境界を明示した設定recordにより行数は増える。二statement間の空行一つがなくなったことも含む物理計測であり、削減の成果として扱わない。root174→172文、束縛347→345、別名59→58文／71→70行、bind5→4文／21→8行。bindの設定が一つの構築statementへ入るため構築は97文のまま396→413非空白行となる。test hooks151行は不変。全体200〜500行の目標は未完了で、責務境界と依存名の削減を行数の単調減少より優先した単位である。
+
+既存のnative入力・実PointerMoveSchedulerを使う成功／8段階失敗／再生成比較へ新経路を加えた。bind中の即時moveが公開済みbindingを使うこと、失敗段階ごとの以前または新しいscheduler参照、元model参照、pointer／keyboardの同じcommand、遅延getter、明示された別actorより共有commandを優先すること、不正reader後の部分公開を検証した。既存Canvas入力ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,717件・関連単体47件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E215件（9file、3.1m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### 中心線commandと作図previewの生成をDrawing ownerへ集約（2026-11-29）
 
 開始基準developは4162d217e38f2aeeba5e0a41fd2e93d344d9dfcf、作業branchはcodex/centerline-preview-assembly。開始週枠残量73%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 
