@@ -61,7 +61,7 @@
   const { serializeConstraint, decorateSerializedConstraint, serializeModel, ensureBlockState,
     loadModelData, normalizeGeometryInstance } = documentPersistence;
   const { projections: blockProjections, reads: geometryReads,
-    geometryAppearance, hatches: hatchGeometryQuery } = geometryReadServices;
+    hatches: hatchGeometryQuery } = geometryReadServices;
   const { resolveGeometryRef } = geometryReads;
   const blockLayout = geometryReadServices.createBlockLayout({ annotationBounds: annotationPreparation.annotationBounds });
   const sketchNavigation = window.SketchEditingFeature.prepareNavigation();
@@ -212,7 +212,7 @@
     documentWorkspace, readServices: geometryReadServices, interaction: canvasInteraction,
     history: historyFeature, analysis: constraintAnalysis, updateHistoryButtons,
   });
-  const { surface: canvasSurface, exportRenderer: pngRendering, layout: canvasWorkspaceLayout, createSceneWithAppearance: createCanvasScene, createPlacementPreview,
+  const { surface: canvasSurface, exportRenderer: pngRendering, layout: canvasWorkspaceLayout, createSceneWithAppearance: createCanvasScene, createSceneMediaForEditing: createSceneMedia, createPlacementPreview,
     createInputBinding: createCanvasInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview, dragPointer,
     dimensions: { display: dimensionDisplay, labels: { label: dimensionLabelForConstraint }, input: dimensionInput, element: dimensionValueInput } } = createCanvasWorkspace(propertiesPanel, {
     dimensionScene: { onExpressionMark: canvasRenderProbe.captureExpressionMark },
@@ -240,23 +240,15 @@
   const { prepareFrameWithPlacements: prepareCanvasFrame } = prepareHatchFrame(canvasScene, {
     readCommand: () => hatchCommand,
   });
-  const annotationFeature = createAnnotationFeature({
-    ctx, viewport, surface: canvasSurface, editingScope: editingScopeBinding, sessions: operationSessions,
-    placement: dimensionPlacement, readAppearance: propertiesPreparation.readAppearance,
-    readExportFrame: () => pngRendering.frame, canvasThemeColor,
-    constraintOperandsFromSelection, recordHistory, cancelPendingCommand, cancelConstraintTargetCommand,
-    startDistanceResolution, clearSelection, updateToolbar,
+  const { annotations: annotationFeature, sceneHits: sceneHitPreparation, referenceImages: referenceImageFeature } = createSceneMedia({
+    createAnnotations: createAnnotationFeature, editingScope: editingScopeBinding, recordHistory,
+    annotationOptions: { readAppearance: propertiesPreparation.readAppearance, constraintOperandsFromSelection,
+      cancelConstraintTargetCommand, startDistanceResolution },
+    imageOptions: { clearSnap: () => clearSnap(), pasteGeometry: pasteGeometryClipboard, copyGeometry: copySelectionToClipboard, isGeometryMode },
   });
   const { layer: annotationLayer, command: annotationCommand,
     dimensionScope: dimensionPresentationScope } = annotationFeature;
   const { canvasContextAnnotationHit } = annotationFeature.spatial;
-  const sceneHitPreparation = operationSessions.prepareSceneWithAnnotations();
-  const referenceImageFeature = window.ReferenceImageFeature.createForBrowserWorkspace({
-    canvas, ctx, viewport, document, window, withCanvasState: canvasSurface.withCanvasState,
-    documentWorkspace, editingScope: editingScopeBinding, interaction: canvasInteraction, presentation, appearance: geometryAppearance,
-    clearSelection, clearSnap: () => clearSnap(), hitReferenceImageAt: sceneHitPreparation.hitReferenceImageAt, recordHistory,
-    pasteGeometry: pasteGeometryClipboard, copyGeometry: copySelectionToClipboard, isGeometryMode,
-  });
   const { renderer: referenceImageRenderer, interaction: referenceImageInteraction, input: referenceImageInput } = referenceImageFeature;
   const { createFrame: createCanvasFrame, placements: placementPreviewLayer } = prepareCanvasFrame(createPlacementPreview, () => ({
     annotations: annotationFeature.renderer, blockPlacementCommand, geometryInstanceCommand,

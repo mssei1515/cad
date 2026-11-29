@@ -273,6 +273,18 @@
         function createSceneWithAppearance(options) {
           return createSceneForEditing({ constructionAlpha: 0.72, ...options });
         }
+        function createSceneMediaForEditing({ createAnnotations, editingScope, annotationOptions, imageOptions, recordHistory }) {
+          const annotations = createAnnotations({ ...annotationOptions, ctx, viewport: display.viewport, surface: displayWorkspace.surface,
+            editingScope, sessions, placement: displayWorkspace.dimensions.display.placement,
+            readExportFrame: () => displayWorkspace.exportRenderer.frame, canvasThemeColor, recordHistory,
+            cancelPendingCommand: interaction.cancelPendingCommand, clearSelection: interaction.clearSelection, updateToolbar: presentation.updateToolbar });
+          const sceneHits = sessions.prepareSceneWithAnnotations();
+          const referenceImages = window.ReferenceImageFeature.createForBrowserWorkspace({ ...imageOptions,
+            canvas, ctx, viewport: display.viewport, document, window: browserWindow, withCanvasState: displayWorkspace.surface.withCanvasState,
+            documentWorkspace, editingScope, interaction, presentation, appearance: readServices.geometryAppearance,
+            clearSelection: interaction.clearSelection, hitReferenceImageAt: sceneHits.hitReferenceImageAt, recordHistory });
+          return Object.freeze({ annotations, sceneHits, referenceImages });
+        }
         function createPlacementPreview(options) {
           const defaults = {};
           if (!("createBlockProjectionBundle" in options)) defaults.createBlockProjectionBundle = readServices.projections.createBlockProjectionBundle;
@@ -308,7 +320,7 @@
           dimensionPreview = preview;
           return preview;
         }
-        return Object.freeze({ ...displayWorkspace, createSceneForEditing, createSceneWithAppearance, createPlacementPreview, createInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview });
+        return Object.freeze({ ...displayWorkspace, createSceneForEditing, createSceneWithAppearance, createSceneMediaForEditing, createPlacementPreview, createInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview });
       }
       function createEditingWorkspaceForBrowser({ dimensionInput, ...options }) {
         const scheduleFrame = callback => {
