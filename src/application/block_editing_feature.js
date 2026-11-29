@@ -32,12 +32,25 @@
       }
       return Object.freeze({ ...feature, createCommandsWithSelection });
     }
+    function createForWorkspaceWithLayout({ annotationBounds, references, solveAndRefresh, recordHistory, ...options }) {
+      const layout = options.readServices.createBlockLayout({ annotationBounds });
+      const feature = createPreparedWorkspace(options);
+      function createPlacementForLayout(propertiesPanel) {
+        return feature.createPlacementWithProperties({ propertiesPanel, layout,
+          isGeometryMode: options.interaction.isGeometryMode, clearSelection: options.interaction.clearSelection, solveAndRefresh, recordHistory });
+      }
+      function createCommandsForLayout(commandOptions) {
+        return feature.createCommandsWithSelection({ references, annotationBounds },
+          { recordHistory, ...commandOptions, blockLocalGeometryBounds: layout.blockLocalGeometryBounds });
+      }
+      return Object.freeze({ ...feature, layout, createPlacementForLayout, createCommandsForLayout });
+    }
     function updateBlockUI() {
       if (published === undefined) throw new ReferenceError("Cannot access 'updateBlockView' before initialization");
       const updateBlockView = published.value;
       updateBlockView();
     }
-    return Object.freeze({ createForFeature, createWithSelection, createForWorkspace: createPreparedWorkspace, update: updateBlockUI });
+    return Object.freeze({ createForFeature, createWithSelection, createForWorkspace: createPreparedWorkspace, createForWorkspaceWithLayout, update: updateBlockUI });
   }
   function create({ workspace, documentModel, ids, catalog, projections, instances, rebinding, readEditingScope,
     normalizedSketchCopy, normalizeGeometryInstance, isDimensionConstraint, isReadOnlyDimension,

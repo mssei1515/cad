@@ -10,7 +10,7 @@
   const drawing = window.BasicDrawingTools.prepare();
   const propertiesPreparation = window.PropertiesDisplay.prepare();
   const canvasFeature = window.CanvasFeature.prepare();
-  const { createForWorkspace: createBlockEditingFeature, update: updateBlockUI } = window.BlockEditingFeature.prepareCommandsWithView();
+  const { createForWorkspaceWithLayout: createBlockEditingFeature, update: updateBlockUI } = window.BlockEditingFeature.prepareCommandsWithView();
   const { createForDrawingWithSolving: createSelectionEditing, copy: copySelectionToClipboard,
     paste: pasteGeometryClipboard } = window.SelectionEditingFeature.prepare();
   const { createForWorkspace: createHistoryFeature, createBlockHistory: createBlockEditHistory, record: recordHistory } = window.HistoryController.prepare();
@@ -53,7 +53,6 @@
   const { projections: blockProjections, reads: geometryReads,
     hatches: hatchGeometryQuery } = geometryReadServices;
   const { resolveGeometryRef } = geometryReads;
-  const blockLayout = geometryReadServices.createBlockLayout({ annotationBounds: annotationPreparation.annotationBounds });
   const sketchNavigation = window.SketchEditingFeature.prepareNavigation();
   const { clearInteractionForSketchChange, toggleSketchVisibility, isSidebarHighlightedElement } = sketchNavigation;
   const { binding: editingScopeBinding, solver, dimensionQueries: dimensionModelQueries, insertion: constraintInsertion } = createEditingScope({
@@ -117,10 +116,11 @@
   const constraintRebinding = createRebinding();
   const blockEditingFeature = createBlockEditingFeature({
     documentWorkspace, persistence: documentPersistence, readServices: geometryReadServices, rebinding: constraintRebinding, editingScope: editingScopeBinding, normalizeGeometryInstance,
+    annotationBounds: annotationPreparation.annotationBounds, references: constraintReferences, solveAndRefresh, recordHistory,
     readViewport: () => viewport, createHistory: createBlockEditHistory,
     interaction: canvasInteraction, sessions: operationSessions, presentation,
   });
-  const { session: blockEditor, queries: blockEditingQueries } = blockEditingFeature;
+  const { session: blockEditor, queries: blockEditingQueries, layout: blockLayout } = blockEditingFeature;
 
   const { probe: canvasRenderProbe, prepareView: prepareCanvasView } = canvasSessions.prepareRenderingForScene({
     annotations: annotationPreparation, pngExport: pngExportLifecycle,
@@ -132,9 +132,7 @@
   });
   const { command: geometryInstanceCommand, sources: instanceSourceCommand, createEditingWithSolving: createInstanceEditing } = instanceCommands;
   const propertiesPanel = window.CanvasWorkspaceLayout.prepare({ document });
-  const blockPlacementCommand = blockEditingFeature.createPlacementWithProperties({
-    layout: blockLayout, propertiesPanel, isGeometryMode, clearSelection, solveAndRefresh, recordHistory,
-  });
+  const blockPlacementCommand = blockEditingFeature.createPlacementForLayout(propertiesPanel);
   const { start: startBlockPlacement } = blockPlacementCommand;
   const historyFeature = createHistoryFeature({
     documentWorkspace, blocks: blockEditingFeature, readServices: geometryReadServices, presentation,
@@ -287,12 +285,10 @@
   });
 
   const { selectionQuery: blockSelectionQuery,
-    commands: { definition: blockDefinitionCommand, completion: blockCompletionCommand, createView: createBlockView } } = blockEditingFeature.createCommandsWithSelection({
-    references: constraintReferences, annotationBounds: annotationPreparation.annotationBounds,
-  }, {
-    guardDimensionSymbolDeletion, resetBlockEditorHistory, drawingFit: canvasScene.fit, recordHistory,
+    commands: { definition: blockDefinitionCommand, completion: blockCompletionCommand, createView: createBlockView } } = blockEditingFeature.createCommandsForLayout({
+    guardDimensionSymbolDeletion, resetBlockEditorHistory, drawingFit: canvasScene.fit,
     referenceState: referenceConstraintState, solving: sketchSolving, resultIsAccepted,
-    blockLocalGeometryBounds: blockLayout.blockLocalGeometryBounds, acceptError: CONSTRAINT_ACCEPT_ERROR, solveState: sketchSolveResultState,
+    acceptError: CONSTRAINT_ACCEPT_ERROR, solveState: sketchSolveResultState,
   });
   const { enter: enterBlockDefinitionEdit } = blockDefinitionCommand;
 
