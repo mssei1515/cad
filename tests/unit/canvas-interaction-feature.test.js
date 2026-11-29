@@ -17,11 +17,13 @@ function fixture(probe = {}){
  if(Object.hasOwn(probe,'mode'))options.isGeometryMode=probe.mode;
  probe.beforeFoundation?.(options,w);
  let canvasPrepared,canvasBrowser,canvasModel,canvasSessions;
+ let selectionAssembly;
  function createCanvasFoundation(){
+  if(probe.selectionAssembly)readServices.projections={blockProjectionBundle:()=>{read();return {};}};
   canvasPrepared=w.CanvasFeature.prepare();const canvas={getContext(kind){assert.equal(this,canvas);assert.equal(kind,'2d');return {};}};
   const document={getElementById(id){assert.equal(this,document);assert.equal(id,'canvas');return canvas;}};
   canvasBrowser=canvasPrepared.createForBrowser({document,window:{}});
-  canvasModel=canvasBrowser.createForWorkspace({documentWorkspace:{sketches},readServices,references:{constraintReferencesPoint:options.constraintReferencesPoint},
+  canvasModel=canvasBrowser.createForWorkspace({documentWorkspace:{sketches,readEditingScope:probe.readEditingScope||read},readServices,references:{constraintReferencesPoint:options.constraintReferencesPoint,constraintGraphNodes:()=>new Set()},
    drawing:{editingQueries:{editedFitPoints:options.editedFitPoints}},presentation:{settings:{applicationText:options.applicationText},setHint:options.setHint,updateGeometrySelectionUI:options.updateGeometrySelectionUI,draw:options.draw},
    clearSnap:options.clearSnap,clearPointerPreview:options.clearPointerPreview});return canvasModel.interaction;
  }
@@ -35,11 +37,11 @@ function fixture(probe = {}){
  if(probe.canvasFeature){const authoringPreview=Object.fromEntries(['snapForDrawing','linePreviewPoint','readCenterline','projectPointToCenterlineSupport','computeTrimPreview'].map(name=>[name,sessionOptions[name]]));
   canvasSessions=canvasModel.createOperationSessions({...sessionOptions,authoringPreview});sessions=canvasSessions.sessions;
  }else sessions=foundation.createOperationSessions(sessionOptions);
- presentation=sessions.createSelectionPresentation({projections:{blockProjectionBundle:()=>{read();return {};}},constraintReferences:{constraintGraphNodes:()=>new Set()}});
+ if(probe.selectionAssembly){selectionAssembly=canvasSessions.createSelectionForEditing({editingScope:probe.editingScope});presentation=selectionAssembly;}else presentation=sessions.createSelectionPresentation({projections:{blockProjectionBundle:()=>{read();return {};}},constraintReferences:{constraintGraphNodes:()=>new Set()}});
  assert.deepEqual(events,['pointUsage:create']);assert.equal(Object.isFrozen(foundation),true);assert.equal(Object.isFrozen(sessions),true);
  lateSnap=()=>{events.push('snap');if(state.snapFailure)throw state.snapFailure;};latePreview=p=>p;lateOperand=(_type,operands,candidate)=>({ok:true,operands:[...operands,candidate]});state.ready=true;events.length=0;
  const point=new w.GeometrySolver.Point('P1',0,0,false,'endpoint');point.sketchId='S1';state.scope.points.push(point);
- return {w,foundation,sessions,presentation,state,events,point,readServices,sessionOptions,canvasPrepared,canvasBrowser,canvasModel,canvasSessions};
+ return {w,foundation,sessions,presentation,state,events,point,readServices,sessionOptions,canvasPrepared,canvasBrowser,canvasModel,canvasSessions,selectionAssembly};
 }
 
 test('Canvas interaction stages retain live owners, deferred ports and independent pending, constraint and pointer state',()=>{
@@ -1061,4 +1063,19 @@ test('Canvas package stages retain native interaction, Selection, pending sessio
  }
  assert.equal(observations[1],observations[0]);
  const a=fixture({canvasFeature:true}),b=fixture({canvasFeature:true});a.sessions.pending.replace({type:'a'});assert.equal(b.sessions.pending.current,null);assert.notEqual(a.foundation,b.foundation);
+});
+
+
+test('Canvas Selection assembly keeps fixed-state reads and Offset editing scope live and distinct over the native owners',()=>{
+ let fixedModel={constraints:[]},offsetModel={lines:[],arcs:[],constraints:[]},fixedReads=0,offsetReads=0;
+ const editingScope={get current(){offsetReads++;return offsetModel;}};
+ const f=fixture({canvasFeature:true,selectionAssembly:true,editingScope,readEditingScope:()=>{fixedReads++;return fixedModel;}}),assembled=f.selectionAssembly,g=f.w.GeometrySolver;
+ assert.ok(Object.isFrozen(assembled));assert.equal(fixedReads,0);assert.equal(offsetReads,0);assert.equal(assembled.documentReset,f.presentation.documentReset);
+ const a=f.point,b=new g.Point('P2',10,0),c=new g.Point('P3',20,0),first=new g.Line('L1',a,b),second=new g.Line('L2',b,c);first.sketchId=second.sketchId='S1';
+ const fixed=new g.LineFixedConstraint(first);fixedModel={constraints:[fixed]};assert.equal(assembled.fixedState.findLineFixedConstraint(first),fixed);assert.equal(fixedReads,1);assert.equal(offsetReads,0);
+ fixedModel={constraints:[]};assert.equal(assembled.fixedState.findLineFixedConstraint(first),undefined);assert.equal(fixedReads,2);
+ offsetModel={lines:[first,second],arcs:[],constraints:[]};assert.equal(assembled.offset.add(first).ok,true);assert.equal(f.foundation.selection.lines[0],first);assert.equal(assembled.offset.add(second).ok,true);assert.equal(f.foundation.selection.lines[1],second);assert.ok(offsetReads>0);assert.equal(fixedReads,2);
+ const selected=f.foundation.selection.lines;f.foundation.clearSelection();assert.equal(f.foundation.selection.lines.length,0);assert.equal(assembled.offset.entries[0].geometry,first);assert.equal(selected[0],first);
+ assembled.offset.reset();assert.equal(assembled.offset.entries.length,0);assert.equal(offsetModel.lines[0],first);assert.equal(offsetModel.lines[1],second);
+ const independent=fixture({canvasFeature:true,selectionAssembly:true,editingScope,readEditingScope:()=>fixedModel});assert.notEqual(independent.selectionAssembly.offset,assembled.offset);assert.equal(independent.selectionAssembly.offset.source,null);
 });
