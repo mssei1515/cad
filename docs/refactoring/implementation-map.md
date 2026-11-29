@@ -2629,7 +2629,7 @@ InteractionProfiler.forCategory(category)は、指定したカテゴリを既存
 
 ### 現在の起動境界の評価
 
-[責務境界の再監査](current-boundary-assessment.md)に、634行の内訳、状態の所有者、42個の通常callback、既存全体検証との対応、追加分離案の利点と欠点をまとめている。新たなfile移動や実装変更は行っていない。
+[責務境界の再監査](current-boundary-assessment.md)に、最新633行の内訳、状態の所有者、42個の通常callback、現在コードの全体検証との対応、追加分離案の利点と欠点をまとめている。新たなfile移動や実装変更は行っていない。
 
 
 ### Document支援の共有操作

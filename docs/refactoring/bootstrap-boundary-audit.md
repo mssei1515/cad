@@ -1,5 +1,14 @@
 # Composition rootの残存責務と依存監査
 
+### 最新633行の責務境界と全体検証（2026-11-30）
+
+基準developは636c8d954f17b214b579ac8d5c97a5892434700e、作業branchはcodex/current-composition-validation。製品・test・loaderに変更はなく、app.jsは633→633行、非空白585→585行。全treeが直前の検証済み実装5d08f548と一致する。
+
+[現在の責務境界](current-boundary-assessment.md)を最新の633行・root164文／301束縛・42 arrow・test factory127行へ更新した。各ownerの役割、フォルダ配置、残る遅延接続と初期化順を確認し、全支援へのDocument操作の一括配布や単純なfile移動を採用しない理由を記録した。200〜500行の目安は未達、全体目標はactive・未完了であり、最終形の変更やmain反映は行わない。
+
+最新コード636c8d95に対する性能回帰を含む全E2E589件（全50file、23.2m、exit 0）が成功。713入力と開始HEAD不変、全spec一覧一致、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を確認した。構文641ファイル・全単体2,769件・関連単体53件、起動5条件とnative factory42回／公開API204項目の比較は、直前の実装5d08f548と636c8d95の全tree一致および二つのローカルfixture不変を確認して再利用した。この単位では製品・testの変更と単体の再実行は行っていない。全体目標はactive・未完了、mainは最後に反映する。
+
+
 ### Toolbarの履歴操作を実ownerへ接続（2026-11-30）
 
 基準developは70b606f0a2313a30358908cd93226426a92e1407、作業branchはcodex/toolbar-history-ownership。
