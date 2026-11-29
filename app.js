@@ -130,7 +130,7 @@
     cancelConstraintTargetCommand, normalizeGeometryInstance, recordHistory,
     projectionSources: sketchProjectionSources, guardDimensionSymbolDeletion, solveState: sketchSolveResultState,
   });
-  const { command: geometryInstanceCommand, sources: instanceSourceCommand, createEditingWithTransforms: createInstanceEditing } = instanceCommands;
+  const { command: geometryInstanceCommand, sources: instanceSourceCommand, createEditingWithSolving: createInstanceEditing } = instanceCommands;
   const propertiesPanel = window.CanvasWorkspaceLayout.prepare({ document });
   const blockPlacementCommand = blockEditingFeature.createPlacementWithProperties({
     layout: blockLayout, propertiesPanel, isGeometryMode, clearSelection, solveAndRefresh, recordHistory,
@@ -166,7 +166,7 @@
   const { minimumLength: MIN_LINE_LENGTH, createForFeature: createDrawingAuthoring } = drawing.prepareGeometryForSolver(solver);
   const geometryDragPreparation = window.GeometryDragFeature.prepare();
   const { annotationDrag: constrainedAnnotationDrag, scopeQuery: solveScopeQuery, analysis: constraintAnalysis,
-    redundancy: constraintRedundancy, createSolving, createLineCollapseQuery } = createSolveContext({
+    redundancy: constraintRedundancy, createSolvingWithEditing: createSolving, createLineCollapseQuery } = createSolveContext({
     createAnnotationDrag: createConstrainedAnnotationDrag, geometryDrag: geometryDragPreparation,
     minimumLength: MIN_LINE_LENGTH, acceptError: CONSTRAINT_ACCEPT_ERROR,
   });
@@ -231,25 +231,19 @@
     constraintReferencesPoint: constraintReferences.constraintReferencesPoint, separateSharedSketchProjectionTargetPoints, normalizeArcSweeps: geometryCreation.normalizeArcSweeps,
   });
   const { createApplication: createDocumentApplication } = persistenceComponents;
-  const { solving: sketchSolving, parameters: parameterStabilization, storedDefinitions: storedDefinitionStabilization } = createSolving({
+  const { solving: sketchSolving, parameters: parameterStabilization, storedDefinitions: storedDefinitionStabilization, editing: solvingWorkspace } = createSolving({
     projectionEditing: sketchProjectionEditing, geometry: geometryCreation, checkpoint: editingCheckpoint, editingScope: editingScopeBinding,
     historyController, recordHistory, resultIsAccepted,
   });
   const { stabilize: stabilizeActiveParameterNamespace } = parameterStabilization;
-  const { fillet: filletCommand, createCircleCenterCross } = drawing.createEditing({
-    checkpoint: editingCheckpoint, solving: sketchSolving, parameters: parameterStabilization, analysis: constraintAnalysis,
-    editingScope: editingScopeBinding, solver, placement: dimensionPlacement, valueInput: dimensionInputController,
-    projection: sketchProjectionFeature, acceptError: CONSTRAINT_ACCEPT_ERROR,
-    updateGeometrySelectionUI,
+  const { fillet: filletCommand, createCircleCenterCross } = drawing.createEditingWithSolving(solvingWorkspace, {
+    placement: dimensionPlacement, valueInput: dimensionInputController, projection: sketchProjectionFeature, updateGeometrySelectionUI,
   });
   const blockConfigurationCommand = blockEditingFeature.createConfiguration({
     references: constraintReferences, guardDimensionSymbolDeletion, updateBlockUI, recordHistory,
   });
-  const { editing: synchronizedInstanceEditing, changeProperty: changeFreeInstanceProperty, transform: instanceTransformCommand } = createInstanceEditing({
-    checkpoint: editingCheckpoint, serializeModel, addPointSnapConstraints,
-    rebinding: constraintRebinding,
-    parameters: parameterStabilization, acceptError: CONSTRAINT_ACCEPT_ERROR, scopeQuery: solveScopeQuery, solver, solveState: sketchSolveResultState,
-    blockLayout, solving: sketchSolving, updateBlockUI, refreshConstraintAnalysis,
+  const { editing: synchronizedInstanceEditing, changeProperty: changeFreeInstanceProperty, transform: instanceTransformCommand } = createInstanceEditing(solvingWorkspace, {
+    serializeModel, addPointSnapConstraints, rebinding: constraintRebinding, blockLayout, updateBlockUI, refreshConstraintAnalysis,
   });
   const { setBlockInstanceRotationLocked } = instanceTransformCommand;
   const { command: dimensionValueCommand, solvePreparation: constraintSolvePreparation } = createDimensionValues({
@@ -433,14 +427,10 @@
 
   // Context actions and browser input.
   const { geometry: geometryDragFeature, command: geometryDrag,
-    dragging: dimensionDragFeature, dimensionCommand: dimensionDrag, createBoundInputForWorkspace: createCanvasEditingInput } = operationSessions.createPointerWorkspaceForEditing(geometryDragPreparation, {
+    dragging: dimensionDragFeature, dimensionCommand: dimensionDrag, createBoundInputForWorkspace: createCanvasEditingInput } = operationSessions.createPointerWorkspaceWithSolving(geometryDragPreparation, solvingWorkspace, {
     documentWorkspace, presentation, sourceQueries: derivedDragQueries, projection: sketchProjectionFeature,
-    solver, scopeQuery: solveScopeQuery, solving: sketchSolving,
-    checkpoint: editingCheckpoint, geometry: geometryCreation,
-    viewport, pointer: dragPointer, acceptError: CONSTRAINT_ACCEPT_ERROR,
-    blockLocalGeometryBounds: blockLayout.blockLocalGeometryBounds, fixedState: fixedStateQueries,
-    stabilizeActiveParameterNamespace, refreshConstraintAnalysis, recordHistory,
-    createConstraintInput: createConstraintInputWithDragging, clearSnap,
+    viewport, pointer: dragPointer, blockLocalGeometryBounds: blockLayout.blockLocalGeometryBounds, fixedState: fixedStateQueries,
+    refreshConstraintAnalysis, recordHistory, createConstraintInput: createConstraintInputWithDragging, clearSnap,
   });
 
   const trimFeature = drawing.createTrim({
