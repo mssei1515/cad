@@ -181,7 +181,7 @@
     closeContextMenu: closeCanvasContextMenu, applySketchTreeWidth: () => applySketchTreeWidth(),
   });
   const { exportRenderer: pngRendering, layout: canvasWorkspaceLayout,
-    createPngExport, createDimensionTraversal, createDimensionPreview, dragPointer,
+    createPngExport, createDimensionPreview, dragPointer,
     dimensions: { display: dimensionDisplay, labels: { label: dimensionLabelForConstraint }, input: dimensionInput, element: dimensionValueInput } } = canvasSceneWorkspace.workspace;
   const { placement: dimensionPlacement, layout: dimensionLayout } = dimensionDisplay;
   const { controller: dimensionInputController } = dimensionInput;
@@ -284,9 +284,7 @@
     checkpoint: editingCheckpoint, guardDimensionSymbolDeletion, stabilize: stabilizeDocumentParameters,
   });
 
-  const sceneHitInteraction = createSceneHitInteraction({
-    annotationBounds: annotationPreparation.annotationBounds, operandValues: constraintOperandValues,
-  });
+  const sceneHitInteraction = canvasSceneFeature.createHitScene(createSceneHitInteraction, { operandValues: constraintOperandValues });
   const { policy: { ordinarySelectionMode }, hitAnnotationElement } = sceneHitInteraction;
 
   const circleCenterCrossCommand = createCircleCenterCross({
@@ -346,14 +344,9 @@
   const { remove: deleteElements, removeSelection: deleteCurrentSelection } = deletionFeature;
 
   const { dimensionLayer, query: rectangleSelectionQuery, rectangle: selectionRectangle,
-    frame: canvasFrame } = createCanvasFrame({
-    selectionScene: sceneHitInteraction, createTraversal: createDimensionTraversal, readDraggedDimension: geometryDragPreparation.readDraggedDimension,
-    selection: { instanceSourceCommand, geometryInstanceCommand, sketchProjection: sketchProjectionFeature,
-      canvas, clearSelection, presentation },
-  }, {
-    snap: drawingSnap, recordDraw: () => pointerMoveScheduler.recordDraw(), readPngCommand: pngExportLifecycle.readCommand,
-    authoringPreview: authoringPreviewLayer, offsetPreview: offsetPreviewLayer,
-  });
+    frame: canvasFrame } = canvasSceneFeature.createSelectionFrame(createCanvasFrame, {
+    selectionScene: sceneHitInteraction, readDraggedDimension: geometryDragPreparation.readDraggedDimension,
+  }, { snap: drawingSnap, authoringPreview: authoringPreviewLayer, offsetPreview: offsetPreviewLayer });
 
   const annotationDrag = annotationPreparation.createDragForEditing({
     constrained: constrainedAnnotationDrag, pointer: dragPointer,

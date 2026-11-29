@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   function prepareScenes(workspace, { annotations, drawing, prepareHatchFrame, browserView }) {
-    const { createSceneWithAppearance, createSceneLayersForEditing } = workspace;
+    const { createSceneWithAppearance, createSceneLayersForEditing, createDimensionTraversal } = workspace;
     function createScene({ solveState, analysis, instances, projection, operands, selection, navigation, dragging }) {
       const scene = createSceneWithAppearance({
         solveState, analysis, instanceSources: instances.sources, projection: projection.command, instances: instances.command,
@@ -13,6 +13,16 @@
       });
       function createLayers(options) {
         return createSceneLayersForEditing({ ...options, scene, prepareHatchFrame, geometryInstanceCommand: instances.command });
+      }
+      function createHitScene(create, options) {
+        return create({ annotationBounds: annotations.annotationBounds, ...options });
+      }
+      function createSelectionFrame(create, { selectionScene, readDraggedDimension }, { snap, authoringPreview, offsetPreview }) {
+        return create({ selectionScene, createTraversal: createDimensionTraversal, readDraggedDimension,
+          selection: { instanceSourceCommand: instances.sources, geometryInstanceCommand: instances.command, sketchProjection: projection,
+            canvas: browserView.canvas, clearSelection: browserView.interaction.clearSelection, presentation: browserView.presentation } }, {
+          snap, recordDraw: () => browserView.scheduler.recordDraw(), readPngCommand: browserView.pngExport.readCommand, authoringPreview, offsetPreview,
+        });
       }
       function createOffsetForAuthoring(authoring, options) {
         return authoring.createOffsetForEditing({ ...options, placement: workspace.dimensions.display.placement,
@@ -52,7 +62,7 @@
         return bindInput(create, { ...options, topmostDrawingOrderOwner: contextScene.drawingOrder.topmostOwner,
           drawingOrderOwner: window.DrawingOrder.drawingOrderOwner }, readGestureOptions, bindingOptions);
       }
-      return Object.freeze({ scene, createLayers, createOffsetForAuthoring, createCenterlineWithPreview, createStartup, createAnnotationEditor, startContextInteraction, bindInput, startContextScene, bindSceneInput });
+      return Object.freeze({ scene, createLayers, createHitScene, createSelectionFrame, createOffsetForAuthoring, createCenterlineWithPreview, createStartup, createAnnotationEditor, startContextInteraction, bindInput, startContextScene, bindSceneInput });
     }
     return Object.freeze({ workspace, createScene });
   }

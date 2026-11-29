@@ -256,3 +256,33 @@ test('Canvas view preparation forwards original constructor errors and leaves pr
  const invoke={offset:f=>f.feature.createOffsetForAuthoring(f.authoring,{}),centerline:f=>f.feature.createCenterlineWithPreview({}),startup:f=>f.feature.createStartup({}),editor:f=>f.feature.createAnnotationEditor({})};
  for(const [name,create]of Object.entries(invoke)){const f=viewPreparationFixture();f.viewState.failure=name;assert.throws(()=>create(f),error=>error===f.marker);assert.deepEqual(f.calls.map(c=>c.name),[name]);assert.equal(f.state.publishedScene,f.scene);f.viewState.failure=null;assert.equal(create(f),f.results[name]);}
 });
+
+test('Canvas hit and Selection frame wiring preserves native actors, factory receivers and deferred draw observations',()=>{
+ const f=sceneFixture(),traversal=()=>{},dragged=()=>{},result=Object.freeze({query:{},rectangle:{},dimensionLayer:{},frame:{}}),hit=Object.freeze({policy:{},createQueries(){}});
+ f.modelWorkspace.createDimensionTraversal=traversal;
+ const feature=f.viewport.createSceneWorkspace({},{}).createScene(f.roles);let hitOptions,selectionOptions,frameOptions,draws=0;
+ const createHit=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);hitOptions=options;return hit;};
+ const operands={};assert.equal(feature.createHitScene(createHit,{operandValues:operands}),hit);
+ assert.equal(hitOptions.annotationBounds,f.annotations.annotationBounds);assert.equal(hitOptions.operandValues,operands);assert.deepEqual(Object.keys(hitOptions),['annotationBounds','operandValues']);
+ const createFrame=function(selection,options){assert.equal(this,undefined);assert.equal(arguments.length,2);selectionOptions=selection;frameOptions=options;return result;};
+ const snap={},authoringPreview={},offsetPreview={};f.scheduler.recordDraw=function(){assert.equal(this,f.scheduler);assert.equal(arguments.length,0);draws++;return hit;};
+ assert.equal(feature.createSelectionFrame(createFrame,{selectionScene:hit,readDraggedDimension:dragged},{snap,authoringPreview,offsetPreview}),result);
+ assert.equal(selectionOptions.selectionScene,hit);assert.equal(selectionOptions.createTraversal,traversal);assert.equal(selectionOptions.readDraggedDimension,dragged);
+ const expected={instanceSourceCommand:f.roles.instances.sources,geometryInstanceCommand:f.roles.instances.command,sketchProjection:f.roles.projection,canvas:f.canvas,clearSelection:f.interaction.clearSelection,presentation:f.options.presentation};
+ assert.deepEqual(Object.keys(selectionOptions.selection),Object.keys(expected));for(const [key,value]of Object.entries(expected))assert.equal(selectionOptions.selection[key],value,key);
+ for(const [key,value]of Object.entries({snap,readPngCommand:f.pngExport.readCommand,authoringPreview,offsetPreview}))assert.equal(frameOptions[key],value,key);
+ assert.deepEqual(Object.keys(frameOptions),['snap','recordDraw','readPngCommand','authoringPreview','offsetPreview']);assert.equal(draws,0);assert.equal(frameOptions.recordDraw(),hit);assert.equal(draws,1);
+ f.scheduler.recordDraw=function(){assert.equal(this,f.scheduler);assert.equal(arguments.length,0);draws+=10;return result;};assert.equal(frameOptions.recordDraw(),result);assert.equal(draws,11);
+ assert.equal(f.state.publishedScene,f.scene);
+});
+
+test('Canvas frame preparation retains its own scene roles across later scenes and propagates original factory and deferred failures',()=>{
+ const f=sceneFixture(),workspace=f.viewport.createSceneWorkspace({},{}),first=workspace.createScene(f.roles),next={sources:{},command:{}},second=workspace.createScene({...f.roles,instances:next});
+ const failure=function(){assert.equal(this,undefined);throw f.marker;};assert.throws(()=>first.createHitScene(failure,{}),error=>error===f.marker);
+ assert.throws(()=>first.createSelectionFrame(failure,{},{}),error=>error===f.marker);assert.equal(f.state.publishedScene,f.scene);
+ let firstFrame,secondFrame;first.createSelectionFrame((selected,options)=>{firstFrame={selected,options};}, {}, {});second.createSelectionFrame((selected,options)=>{secondFrame={selected,options};}, {}, {});
+ assert.equal(firstFrame.selected.selection.instanceSourceCommand,f.roles.instances.sources);assert.equal(firstFrame.selected.selection.geometryInstanceCommand,f.roles.instances.command);
+ assert.equal(secondFrame.selected.selection.instanceSourceCommand,next.sources);assert.equal(secondFrame.selected.selection.geometryInstanceCommand,next.command);
+ f.scheduler.recordDraw=function(){assert.equal(this,f.scheduler);throw f.marker;};assert.throws(()=>firstFrame.options.recordDraw(),error=>error===f.marker);
+ f.scheduler.recordDraw=()=>17;assert.equal(secondFrame.options.recordDraw(),17);assert.equal(first.createHitScene(()=>f.scene,{}),f.scene);
+});
