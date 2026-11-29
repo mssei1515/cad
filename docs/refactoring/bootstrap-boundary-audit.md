@@ -1,5 +1,12 @@
 # Composition rootの残存責務と依存監査
 
+### 作図コマンド参照の追加分離案を一時試作（2026-11-30）
+
+基準developはe929b54b8eea3e45cc5efdde957c4044cacceaf2、作業branchはcodex/drawing-boundary-feasibility。実アプリは634→634行でコード変更はない。BasicDrawingToolsの四つの公開済みactorを共有する一時試作ではapp.jsが635行、root305束縛へ増えた。native input／Toolbarを含む43 factoryと公開API204項目は旧／新一致したが、使わないTrimへの準備依存とAPI面が増えるため採用しない。全単体・全E2Eは未採用案には実施していない。
+
+詳細は[責務境界の再監査](current-boundary-assessment.md)の一時試作の節へ記録した。現コードは直前の全単体2,766件・全E2E589件成功時のままで、入力一致を照合する。全体目標はactive・未完了、完了方針の選択は未回答、main最後と残量2%条件は変更しない。
+
+
 ### 現在の責務境界を再監査（2026-11-30）
 
 基準developは6679a0d6915c05d18405413ae70308f453602346、作業branchはcodex/composition-boundary-review。app.jsは634→634行、非空白586→586行でコード変更はない。通常側の42 arrowと条件付きtest factory一つ、直接の代入／分岐ゼロ、root164文・304束縛を現物で確認した。test factory127行を除く部分は507行だが、全体が500行以下になったとは扱わない。
