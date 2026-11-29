@@ -1,6 +1,11 @@
 /* Browser-test Block creation fixtures and observations delegate model, command and solver state to product owners. */
 (() => {
   "use strict";
+  function createBrowserSupportForEditing({ geometry, solver, solving }, { view, scene }, options) {
+    return window.BlockTestDriver.createBrowserSupportForWorkspace({ ...options, geometry, solver, solving,
+      canvas: view.canvas, viewport: view.viewport, dimensionPlacement: view.dimensions.display.placement,
+      fitAllGeometryToViewport: scene.fit.fitAllGeometryToViewport });
+  }
   function createBrowserSupportForWorkspace({ dimensionPlacement, readOnlyDimensions, ...options }) {
     const blockTestSupport = createForWorkspace(options);
     const blockTestActions = blockTestSupport.createDimensionCases({
@@ -501,5 +506,5 @@
       constraintTargetSession: sessions.targets, canvasHover: interaction.hover, blockSelectionGeometry: selectionQuery.read,
       geometryRefForItem: window.GeometryObjects.geometryRefForItem });
   }
-  window.BlockTestDriver = Object.freeze({ createBrowserSupportForWorkspace, createForWorkspace, createBrowserSupport, createObservationSupport, createEditorSupport, createCreationFixture, createEmptyFixture, createRotationObservation, createEndpointObservation, createHoverObservation, createEditorObservation, createPlacementAction, createNestedConstraintAction, createChildGeometryAction, createCancelAction, createCompleteAction, createEnabledSketchAction, createRejectionFixture, createStateObservation, createReload, createLegacyReload, createDefinitionUpdateFixture, createReadOnlyDimensionFixture, createExternalConstraintFixture, createInteractionObservation });
+  window.BlockTestDriver = Object.freeze({ createBrowserSupportForEditing, createBrowserSupportForWorkspace, createForWorkspace, createBrowserSupport, createObservationSupport, createEditorSupport, createCreationFixture, createEmptyFixture, createRotationObservation, createEndpointObservation, createHoverObservation, createEditorObservation, createPlacementAction, createNestedConstraintAction, createChildGeometryAction, createCancelAction, createCompleteAction, createEnabledSketchAction, createRejectionFixture, createStateObservation, createReload, createLegacyReload, createDefinitionUpdateFixture, createReadOnlyDimensionFixture, createExternalConstraintFixture, createInteractionObservation });
 })();

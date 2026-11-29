@@ -506,12 +506,10 @@
     });
     const readTestHistory = documentTestSupport.documents.readTestHistory;
     const { readSelectedGeometry: readTestSelectedGeometry, createApiForEditing: createSelectionTestApi } = window.CanvasSelectionTestDriver.createForWorkspace(testWorkspace.withOwners({ clearSelection }));
-    const constraintBrowserSupport = window.ConstraintTestDriver.createBrowserSupport(testWorkspace.withOwners({
-      scopeQuery: solveScopeQuery, solving: sketchSolving, analysis: constraintAnalysis, solver, referenceState: referenceConstraintState, blockQueries: blockEditingQueries,
-      operandValues: constraintOperandValues, sessions: operationSessions, placement: dimensionPlacement, checkpoint: editingCheckpoint, viewport,
-      sketchPresentation: canvasScene.sketchStyle, canvas, document, readSelectedGeometry: readTestSelectedGeometry, commitNewConstraint, markReferenceConstraint, serializeModel,
+    const constraintBrowserSupport = window.ConstraintTestDriver.createBrowserSupportForEditing(solvingWorkspace, canvasSceneFeature, testWorkspace.withOwners({
+      referenceState: referenceConstraintState, blockQueries: blockEditingQueries, operandValues: constraintOperandValues, sessions: operationSessions,
+      readSelectedGeometry: readTestSelectedGeometry, commitNewConstraint, markReferenceConstraint, serializeModel,
       serializeConstraint, resolveConstraintIntent, resetModelState, pushModelConstraint: constraintInsertion.push,
-      fitAllGeometryToViewport: canvasScene.fit.fitAllGeometryToViewport, acceptError: CONSTRAINT_ACCEPT_ERROR,
     }));
     const { readStatuses: readTestConstraintStatuses } = constraintBrowserSupport;
     const canvasTestWorkspace = window.CanvasTestDriver.prepareBrowserSupportForWorkspace({
@@ -541,12 +539,11 @@
       canvasDriver: canvasTestDriver, blocks: blockEditingFeature, referenceState: referenceConstraintState,
       serializeModel, resetModelState, addDistanceConstraintFromTarget, blockInstanceDisplayCenter: blockLayout.blockInstanceDisplayCenter,
     }));
-    const blockBrowserSupport = window.BlockTestDriver.createBrowserSupportForWorkspace(testWorkspace.withOwners({
-      blocks: blockEditingFeature, sessions: operationSessions, placement: blockPlacementCommand, solver, canvas, viewport, solving: sketchSolving,
+    const blockBrowserSupport = window.BlockTestDriver.createBrowserSupportForEditing(solvingWorkspace, canvasSceneFeature, testWorkspace.withOwners({
+      blocks: blockEditingFeature, sessions: operationSessions, placement: blockPlacementCommand,
       definition: blockDefinitionCommand, completion: blockCompletionCommand, configuration: blockConfigurationCommand, sketchEditing, dragging: geometryDragFeature,
-      selectionQuery: blockSelectionQuery, resetModelState, pushModelConstraint: constraintInsertion.push, fitAllGeometryToViewport: canvasScene.fit.fitAllGeometryToViewport,
-      recordHistory, serializeConstraint, serializeModel, loadModelData, blockInstanceDisplayCenter: blockLayout.blockInstanceDisplayCenter, dimensionPlacement,
-      readOnlyDimensions,
+      selectionQuery: blockSelectionQuery, resetModelState, pushModelConstraint: constraintInsertion.push,
+      recordHistory, serializeConstraint, serializeModel, loadModelData, blockInstanceDisplayCenter: blockLayout.blockInstanceDisplayCenter, readOnlyDimensions,
     }));
     const dimensionTestSupport = window.DimensionTestDriver.createBrowserSupportForCanvas(canvasSceneFeature, {
       documentWorkspace, sessions: operationSessions, geometry: geometryCreation, readServices: geometryReadServices,
@@ -559,10 +556,10 @@
     const canvasTestApi = createCanvasTestRecord({
       insertion: constraintInsertion, persistence: persistenceComponents, solveAndRefresh, resetHistory, serializeModel,
     }, canvasRenderProbe);
-    const offsetTestSupport = window.OffsetTestDriver.createForWorkspace({
-      documentWorkspace, geometry: geometryCreation, insertion: constraintInsertion, offset: offsetFeature, sourceSelection: offsetSelection,
-      solvePreparation: constraintSolvePreparation, solving: sketchSolving, checkpoint: editingCheckpoint, sessions: operationSessions, presentation, viewport,
-      resetModelState, serializeModel, loadModelData, clearSelection, fitAllGeometryToViewport: canvasScene.fit.fitAllGeometryToViewport, resetHistory, solveAndRefresh, canvas, document,
+    const offsetTestSupport = window.OffsetTestDriver.createForEditing(solvingWorkspace, canvasSceneFeature, {
+      documentWorkspace, insertion: constraintInsertion, offset: offsetFeature, sourceSelection: offsetSelection,
+      solvePreparation: constraintSolvePreparation, sessions: operationSessions, presentation,
+      resetModelState, serializeModel, loadModelData, resetHistory, solveAndRefresh,
     });
     const sketchProjectionTestSupport = window.SketchProjectionTestDriver.createBrowserSupportForWorkspace(testWorkspace.withOwners({
       projection: sketchProjectionFeature, display: geometryDisplay, sketchPresentation: canvasScene.sketchStyle, analysis: constraintAnalysis, redundancy: constraintRedundancy,

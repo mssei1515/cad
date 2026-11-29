@@ -464,6 +464,11 @@
       }),
     });
   }
+  function createBrowserSupportForEditing({ geometry, scopeQuery, solving, analysis, solver, checkpoint, acceptError }, { view, scene }, options) {
+    return window.ConstraintTestDriver.createBrowserSupport({ ...options, geometry, scopeQuery, solving, analysis, solver, checkpoint, acceptError,
+      viewport: view.viewport, canvas: view.canvas, document: view.document, placement: view.dimensions.display.placement,
+      sketchPresentation: scene.sketchStyle, fitAllGeometryToViewport: scene.fit.fitAllGeometryToViewport });
+  }
   function createBrowserSupport(options) {
     const factories = createBrowserFactories(options);
     const model = factories.createModelSupport();
@@ -479,5 +484,5 @@
       referenceCases: Object.freeze({ referenceLineMove, dependencyOrderFixture }),
     });
   }
-  window.ConstraintTestDriver = Object.freeze({ createBrowserFactories, createBrowserSupport, createModelSupport, createEditingCases, createForcedCommit, createInputObservation, createIntentResolution, createAnalysisObservation, createBlockObservation, createBlockConstraintInsertion, createStatusObservation, createReferenceLineMove, createDependencyOrderFixture, createDimensionSelectionFixture, createDimensionSelectionObservation, createSupportStatusFixture, createParentPointLineFixture, createSiblingPointLineFixture, createSiblingReferenceMove, createPointLineObservation });
+  window.ConstraintTestDriver = Object.freeze({ createBrowserSupportForEditing, createBrowserFactories, createBrowserSupport, createModelSupport, createEditingCases, createForcedCommit, createInputObservation, createIntentResolution, createAnalysisObservation, createBlockObservation, createBlockConstraintInsertion, createStatusObservation, createReferenceLineMove, createDependencyOrderFixture, createDimensionSelectionFixture, createDimensionSelectionObservation, createSupportStatusFixture, createParentPointLineFixture, createSiblingPointLineFixture, createSiblingReferenceMove, createPointLineObservation });
 })();

@@ -82,11 +82,15 @@ function browserFixture(composed) {
   readOnlyDimensionConstraintForPlacement:(target,value,dimension,options)=>{events.push(['create',target,value,dimension,options]);return {readOnlyDimension:true,enabled:false,target};},
   addReadOnlyDimensionConstraint:(...args)=>events.push(['add',...args]),blockDefinitionById:id=>state.definitions.find(d=>d.id===id)};
  let support,actions;
- if(composed==='browser') {
-  const browser=w.BlockTestDriver.createBrowserSupportForWorkspace({...workspaceOptions,
+ if(composed==='browser'||composed==='editing') {
+  const browserOptions={...workspaceOptions,
    readServices:Object.freeze({...workspaceOptions.readServices,catalog:Object.freeze({blockDefinitionById:dimensionPorts.blockDefinitionById})}),
    dimensionPlacement:Object.freeze({defaultDimensionForTarget:dimensionPorts.defaultDimensionForTarget}),
-   readOnlyDimensions:Object.freeze({forPlacement:dimensionPorts.readOnlyDimensionConstraintForPlacement,add:dimensionPorts.addReadOnlyDimensionConstraint})});
+   readOnlyDimensions:Object.freeze({forPlacement:dimensionPorts.readOnlyDimensionConstraintForPlacement,add:dimensionPorts.addReadOnlyDimensionConstraint})};
+  const {geometry:ownedGeometry,solver,solving,canvas,viewport,dimensionPlacement,fitAllGeometryToViewport,...remaining}=browserOptions;
+  const browser=composed==='editing'?w.BlockTestDriver.createBrowserSupportForEditing(Object.freeze({geometry:ownedGeometry,solver,solving}),
+   Object.freeze({view:{canvas,viewport,dimensions:{display:{placement:dimensionPlacement}}},scene:{fit:{fitAllGeometryToViewport}}}),remaining)
+   :w.BlockTestDriver.createBrowserSupportForWorkspace(browserOptions);
   assert.equal(Object.isFrozen(browser),true);assert.deepEqual(Object.keys(browser),['blockTestSupport','blockTestActions']);
   support=browser.blockTestSupport;actions=browser.blockTestActions;
  }else{support=composed?w.BlockTestDriver.createForWorkspace(workspaceOptions):w.BlockTestDriver.createBrowserSupport(ports);actions=support.createDimensionCases(dimensionPorts);}
@@ -132,7 +136,7 @@ test('Block workspace browser support preserves cold ordered APIs, actual geomet
   f.targets.command={type:'distance'};f.hover.current={block:instance,point:line.p1};const hover=f.support.observations.blockProjectionHoverState();
   f.state.scope={...f.state.scope,points:[],lines:[],blockInstances:[]};assert.equal(f.support.observations.blockRotationLockStateForTest(),null);
   return JSON.parse(JSON.stringify({keys,reset,rotation,endpoint,position,hover,observed:f.support.observations.blockState(),snapshot:browserSnapshot(f)}));};
- assert.deepEqual(run(true),run(false));assert.deepEqual(run('browser'),run(false));
+ assert.deepEqual(run(true),run(false));assert.deepEqual(run('browser'),run(false));assert.deepEqual(run('editing'),run(false));
 });
 
 test('Block workspace browser actions retain projected dimensions, nested constraint identity and placement coercion and receiver',()=>{
@@ -146,7 +150,7 @@ test('Block workspace browser actions retain projected dimensions, nested constr
   assert.equal(child.lineCount,5);f.state.mode='block-place';const placed=f.actions.commitBlockPlacementForTest({x:'7',y:'8'},'0.5');
   assert.equal(placed.x,7);assert.equal(placed.y,8);assert.equal(placed.rotation,0.5);
   return JSON.parse(JSON.stringify({dimension,constrained,child,placed,snapshot:browserSnapshot(f)}));};
- assert.deepEqual(run(true),run(false));assert.deepEqual(run('browser'),run(false));
+ assert.deepEqual(run(true),run(false));assert.deepEqual(run('browser'),run(false));assert.deepEqual(run('editing'),run(false));
 });
 
 test('Block workspace support retains cancellation, solve and reload failure identities and partially changed model',()=>{
@@ -156,5 +160,5 @@ test('Block workspace support retains cancellation, solve and reload failure ide
    const marker=new Error('same Block failure');f.state[failure+'Failure']=marker;f.events.length=0;
    const action=failure==='cancel'?()=>f.actions.cancelBlockEditor():failure==='solve'?()=>f.actions.constrainFirstNestedBlockLineForTest():()=>f.actions.reloadBlockState();
    assert.throws(action,error=>error===marker);if(failure==='solve')assert.equal(f.state.scope.constraints.length,5);
-   return browserSnapshot(f);};assert.deepEqual(run(true),run(false),failure);assert.deepEqual(run('browser'),run(false),failure);}
+   return browserSnapshot(f);};assert.deepEqual(run(true),run(false),failure);assert.deepEqual(run('browser'),run(false),failure);assert.deepEqual(run('editing'),run(false),failure);}
 });
