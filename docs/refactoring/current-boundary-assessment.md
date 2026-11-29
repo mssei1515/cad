@@ -55,6 +55,22 @@ ASTは構文の監査であり、calleeやcallbackが何を実行するかまで
 
 500行以下へ進めるなら、これらの制約を保った新しい機能境界の設計が必要である。現在の公開APIを包むだけの小分けを重ねることを、進捗のための既定路線にはしない。
 
+## 作図コマンド参照を共有する案の一時試作
+
+基準develop e929b54b8eea3e45cc5efdde957c4044cacceaf2に対し、実コードを変更せず、起動時のscriptを一時ファイルの内容へ差し替えて比較した。既存BasicDrawingToolsが保持するcenterline・fillet・trim・splineの四actorをreadonly recordへまとめ、Canvas入力とToolbarへ渡す案である。外部のBlock・投影・寸法・Offset等はこのrecordへ混ぜていない。
+
+| 指標 | 現行 | 試作 |
+| --- | ---: | ---: |
+| app.js物理行 | 634 | 635 |
+| app.js非空白行 | 586 | 587 |
+| rootの束縛 | 304 | 305 |
+
+構文compileと実browserの比較では、CanvasCommandInputs・DrawingCommandInput・ToolbarViewを含むfactory43回の引数・参照関係と、公開test API204項目が一致し、起動時のerrorはなかった。これは起動と接続の比較であり、この未採用案に対する全単体・全E2Eの成功を示すものではない。
+
+試作ではproducer側へactor参照の新APIを一つ、consumer二箇所へ追加の受取りとfallback対応を置く必要があった。所有するmodel状態や操作の実装は変わらず、外部featureとの接続も残る。さらに四actorの一括取得は、Toolbarが利用しないTrimの準備まで要求する。consumerごとにrecordを分けるなら、この不要な依存は除けるが、さらにAPI面と対応付けが増える。
+
+この案は追加の間接化に対して責務上の利点が小さく、目安500行にも近づかないため採用しない。空行や改行を詰めて行数を減らすこともしない。試作の実装はTEMP内だけに置き、Gitの実コードへは含めていない。検討後も実アプリは634行で、既存の711 tracked入力と二つのローカルfixtureは全E2E成功時から不変である。
+
 ## 現在までの検証
 
 コードcommit 5e639212に対して、構文641ファイル・全単体2,766件・全E2E589件（全50file、25.4分）が成功。713入力と開始HEADを固定し、全spec一覧一致、filter三つ未設定、CLI exit 0、server listener 0、last-run passed／failedTests空を確認した。GeometryReadModelとproduct／test factory40回の引数・参照関係、公開test API204項目の順序・descriptor・関数名・引数数も旧／新で一致した。
