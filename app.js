@@ -11,7 +11,7 @@
   const propertiesPreparation = window.PropertiesDisplay.prepare();
   const canvasFeature = window.CanvasFeature.prepare();
   const { createForWorkspace: createBlockEditingFeature, update: updateBlockUI } = window.BlockEditingFeature.prepareCommandsWithView();
-  const { createForDrawing: createSelectionEditing, copy: copySelectionToClipboard,
+  const { createForDrawingWithSolving: createSelectionEditing, copy: copySelectionToClipboard,
     paste: pasteGeometryClipboard } = window.SelectionEditingFeature.prepare();
   const { createForWorkspace: createHistoryFeature, createBlockHistory: createBlockEditHistory, record: recordHistory } = window.HistoryController.prepare();
 
@@ -36,7 +36,7 @@
     startDistanceResolution, updateConstraintButtons, commitNewConstraint, addConstraintIfMissing,
     addDistanceConstraintFromTarget } = window.ConstraintEditing.prepare();
   const { guard: guardDimensionSymbolDeletion, editor: parameterEditor, prepareNamespace: prepareParameterNamespace,
-    createApplication: createParameterApplication } = window.ParameterEditingFeature.prepareForWorkspace({
+    createApplicationWithSolving: createParameterApplication } = window.ParameterEditingFeature.prepareForWorkspace({
     document, window, documentWorkspace, presentation,
     readBlockEditor: () => blockEditor.current,
     recordHistory, pickDimension: event => expressionInputController.pickCanvas(event),
@@ -251,10 +251,9 @@
     recordHistory, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag,
   });
   const { submit: submitDistanceValue, startEdit: startDimensionEditInput } = dimensionValueCommand;
-  const { stabilizeDocument: stabilizeDocumentParameters } = createParameterApplication({
-    editingScope: editingScopeBinding, blocks: blockEditingFeature, history: historyFeature, checkpoint: editingCheckpoint,
-    parameters: parameterStabilization, storedDefinitions: storedDefinitionStabilization,
-    acceptError: CONSTRAINT_ACCEPT_ERROR, loadDocument: loadModelData, clearSelection,
+  const { stabilizeDocument: stabilizeDocumentParameters } = createParameterApplication(solvingWorkspace, {
+    blocks: blockEditingFeature, history: historyFeature, storedDefinitions: storedDefinitionStabilization,
+    loadDocument: loadModelData, clearSelection,
   });
   const { centerline: centerlineCommand, renderer: { drawFilletArc: drawFilletPreviewArc },
     layer: authoringPreviewLayer } = canvasSceneFeature.createCenterlineWithPreview({ commitNewConstraint });
@@ -324,12 +323,11 @@
   const { hitDimension, hitBlockInstance, hitConstraintOperand } = sceneHitQueries;
   const { hitSketchIdentityElement } = sceneHitQueries.geometry;
 
-  const { deletion: deletionFeature, clipboard: clipboardFeature } = createSelectionEditing({
-    documentWorkspace, editingScope: editingScopeBinding, readServices: geometryReadServices, interaction: canvasInteraction,
+  const { deletion: deletionFeature, clipboard: clipboardFeature } = createSelectionEditing(solvingWorkspace, {
+    documentWorkspace, readServices: geometryReadServices, interaction: canvasInteraction,
     references: constraintReferences, annotationFeature, annotationLeaderAnchor,
-    splineEditing, guardDimensionSymbolDeletion, geometry: geometryCreation, sessions: operationSessions, drawing: basicDrawingTools,
-    solving: sketchSolving, analysis: constraintAnalysis, presentation, recordHistory,
-    referenceImageInteraction, solveAndRefresh,
+    splineEditing, guardDimensionSymbolDeletion, sessions: operationSessions, drawing: basicDrawingTools,
+    presentation, recordHistory, referenceImageInteraction, solveAndRefresh,
     resetGeometryDrag: geometryDragPreparation.reset, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag, resetAnnotationDrag: annotationPreparation.resetDrag,
     viewport, persistence: documentPersistence, blocks: blockEditingFeature, imageClipboard,
   });
