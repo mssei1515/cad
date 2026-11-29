@@ -2630,3 +2630,8 @@ InteractionProfiler.forCategory(category)は、指定したカテゴリを既存
 ### 現在の起動境界の評価
 
 [責務境界の再監査](current-boundary-assessment.md)に、634行の内訳、状態の所有者、42個の通常callback、既存全体検証との対応、追加分離案の利点と欠点をまとめている。新たなfile移動や実装変更は行っていない。
+
+
+### Document支援の共有操作
+
+DocumentTestDriver.createBrowserSupportForWorkspaceは、受け取ったresetModelState・resetHistory・serializeModel・loadModelDataと、既存履歴観測のreadHistoryを凍結したoperations recordで返す。モデルや履歴を別途所有せず、操作ごとのscopeと既存callbackの参照・引数・返値・例外を維持する。HatchTestDriver.createForCanvasはreset・履歴reset・serializeの三操作、DrawingOrderTestDriver.createForCanvasはそれらと履歴観測の四操作だけを取り出す。各driverの明示optionはundefined／nullを含めて優先し、raw createForWorkspaceと従来の個別注入を維持する。callbackは元のbare callで実行する。Documentの公開documents groupとBrowserTestApiの公開契約は変えず、operationsを公開hookへ展開しない。通常機能、保存v26、Canvas viewとediting recordは拡張しない。

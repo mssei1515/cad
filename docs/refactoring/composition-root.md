@@ -1,5 +1,16 @@
 # app.jsを起動・接続専用にする継続作業
 
+### Documentテスト支援の操作接続（2026-11-30）
+
+基準developは08d4b2562b8d05c37410e78498c2a4d562f25e94、作業branchはcodex/document-fixture-operations。
+
+DocumentTestDriver.createBrowserSupportForWorkspaceは、受け取ったresetModelState・resetHistory・serializeModel・loadModelDataと、既存履歴観測のreadHistoryを凍結したoperations recordで返す。モデルや履歴を別途所有せず、操作ごとのscopeと既存callbackの参照・引数・返値・例外を維持する。HatchTestDriver.createForCanvasはreset・履歴reset・serializeの三操作、DrawingOrderTestDriver.createForCanvasはそれらと履歴観測の四操作だけを取り出す。各driverの明示optionはundefined／nullを含めて優先し、raw createForWorkspaceと従来の個別注入を維持する。callbackは元のbare callで実行する。Documentの公開documents groupとBrowserTestApiの公開契約は変えず、operationsを公開hookへ展開しない。通常機能、保存v26、Canvas viewとediting recordは拡張しない。
+
+app.jsは634→634行、非空白586→586行、root164文・304束縛で行数は不変。保存・履歴操作の重複した個別接続を既存Document支援の所有境界へまとめた単位であり、依存graphそのものの削減や200〜500行の達成とは扱わない。新規file・mutable context・全driver registryは追加しない。
+
+構文641ファイル・全単体2,767件・関連単体20件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。Hatch・描画順・保存安全性・Document bookmarkを含む関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。旧／新のraw Hatch・DrawingOrder入力を含む39回のfactory引数と公開test API204項目が一致した。Document支援にはresetHistoryを追加注入し、operationsを追加公開しているため、その新入口そのものの全引数一致とは区別する。旧root・fixture本体の逆変換一致と通常owner・script一覧不変も確認。この単位では全E2E未実施。直前の全E2E589件成功checkpointは5e639212／develop6679a0dであり、今回の変更後の全体成功とは扱わない。全体目標はactive・未完了、mainは最後に反映する。
+
+
 ### 作図コマンド参照の追加分離案を一時試作（2026-11-30）
 
 基準developはe929b54b8eea3e45cc5efdde957c4044cacceaf2、作業branchはcodex/drawing-boundary-feasibility。実アプリは634→634行でコード変更はない。BasicDrawingToolsの四つの公開済みactorを共有する一時試作ではapp.jsが635行、root305束縛へ増えた。native input／Toolbarを含む43 factoryと公開API204項目は旧／新一致したが、使わないTrimへの準備依存とAPI面が増えるため採用しない。全単体・全E2Eは未採用案には実施していない。

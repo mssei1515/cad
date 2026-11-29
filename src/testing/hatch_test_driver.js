@@ -1,8 +1,10 @@
 /* Hatch browser-test setup and observations; application owners retain live state. */
 (() => {
   "use strict";
-  function createForCanvas({ view, scene }, options) {
-    return window.HatchTestDriver.createForWorkspace({ ...options, viewport: view.viewport, canvas: view.canvas, document: view.document, fit: scene.fit, clearSelection: view.interaction.clearSelection });
+  function createForCanvas({ view, scene }, { documentOperations, ...options }) {
+    const defaults = documentOperations ? { resetModelState: documentOperations.resetModelState, resetHistory: documentOperations.resetHistory,
+      serializeModel: documentOperations.serializeModel } : {};
+    return window.HatchTestDriver.createForWorkspace({ ...defaults, ...options, viewport: view.viewport, canvas: view.canvas, document: view.document, fit: scene.fit, clearSelection: view.interaction.clearSelection });
   }
   const { createRegionIndex: createHatchRegionIndex, findFaceInIndex: findHatchFaceInIndex,
     resolveBoundary: resolveHatchBoundaryLoops, boundaryGeometryRefs: hatchBoundaryGeometryRefs } = window.HatchRegionEngine;

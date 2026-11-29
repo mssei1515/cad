@@ -493,7 +493,7 @@
       documentWorkspace, geometry: geometryCreation, presentation, document, history: historyFeature, blocks: blockEditingFeature,
       constructionCommand, files: documentFileFeature, fileSession,
     }, {
-      resetModelState, deleteSketch, markReferenceConstraint, serializeModel, loadModelData,
+      resetModelState, resetHistory, deleteSketch, markReferenceConstraint, serializeModel, loadModelData,
       analysis: constraintAnalysis, referenceState: referenceConstraintState, performance, File,
     });
     const readTestHistory = documentTestSupport.documents.readTestHistory;
@@ -584,11 +584,11 @@
       readHistory: readTestHistory, resetModelState, serializeModel, pushModelConstraint: constraintInsertion.push, resetHistory,
     }));
     const drawingOrderTestApi = window.DrawingOrderTestDriver.createForCanvas(canvasSceneFeature, testWorkspace.withOwners({
-      blocks: blockEditingFeature, resetModelState, resetHistory, serializeModel, normalizeGeometryInstance, readHistory: readTestHistory, reorderSelectedDrawingObjects,
+      documentOperations: documentTestSupport.operations, blocks: blockEditingFeature, normalizeGeometryInstance, reorderSelectedDrawingObjects,
     }));
     const hatchTestApi = window.HatchTestDriver.createForCanvas(canvasSceneFeature, testWorkspace.withOwners({
-      blocks: blockEditingFeature, blockSelection: blockSelectionQuery, clipboard: clipboardFeature, resetModelState, resetHistory,
-      serializeModel, hitBlockInstance, hatchCommand, hatchRegionErrorText: authoringFeedback.hatchRegionErrorText,
+      documentOperations: documentTestSupport.operations, blocks: blockEditingFeature, blockSelection: blockSelectionQuery, clipboard: clipboardFeature,
+      hitBlockInstance, hatchCommand, hatchRegionErrorText: authoringFeedback.hatchRegionErrorText,
     }));
     const splineTestSupport = window.SplineTestDriver.createBrowserSupportForCanvas(canvasSceneFeature, testWorkspace.withOwners({
       editingScope: editingScopeBinding, splineEditing, blockSelection: blockSelectionQuery, blocks: blockEditingFeature,
