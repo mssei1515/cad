@@ -242,7 +242,7 @@
     workspace, sketches: sketchContext, bounds: canvasScene.bounds, minimumLineLength: MIN_LINE_LENGTH,
   });
 
-  const { layer: hatchLayer, prepareFrame: prepareCanvasFrame } = prepareHatchFrame(canvasScene, {
+  const { prepareFrameWithPlacements: prepareCanvasFrame } = prepareHatchFrame(canvasScene, {
     readCommand: () => hatchCommand,
   });
   const annotationFeature = createAnnotationFeature({
@@ -263,11 +263,9 @@
     pasteGeometry: pasteGeometryClipboard, copyGeometry: copySelectionToClipboard, isGeometryMode,
   });
   const { renderer: referenceImageRenderer, interaction: referenceImageInteraction, input: referenceImageInput } = referenceImageFeature;
-  const { createFrame: createCanvasFrame } = prepareCanvasFrame();
-  const placementPreviewLayer = createPlacementPreview({
-    geometry: geometryDisplay, annotations: annotationFeature.renderer, hatchLayer,
-    blockPlacementCommand, geometryInstanceCommand,
-  });
+  const { createFrame: createCanvasFrame, placements: placementPreviewLayer } = prepareCanvasFrame(createPlacementPreview, () => ({
+    annotations: annotationFeature.renderer, blockPlacementCommand, geometryInstanceCommand,
+  }));
   const { geometry: geometryCreation, createAuthoringWithProjectionForEditing: createAuthoringTools } = createDrawingGeometry({
     currentScope: workspace.current, ids: geometryIds, assignSketchId: sketchContext.assignSketchId, currentConstruction: () => constructionCommand.enabled,
     hitEndpointPoint: (x, y) => hitEndpointPoint(x, y), hitExplicitPoint: (x, y) => hitExplicitPoint(x, y),

@@ -1591,3 +1591,54 @@ test('prepared Canvas input retains completed callbacks after panel or getter fa
     assert.throws(hide, { name: 'TypeError', message: 'hideDimensionValueInput is not a function' });
   }
 });
+
+test('frame and placement preparation shares the actual stack, geometry and Hatch layer without early drawing or frame publication', () => {
+  const f = hatchStackSceneFixture(true), w = sceneWindow, publication = w.CanvasDisplay.prepareRendering();
+  const prepared = publication.prepareHatchFrame(f.scene, { readCommand: () => f.sceneState.command });
+  const originalStack = w.DrawingStack, originalPreview = w.PlacementPreviewRenderer, events = [], frames = [], pointer = { x: 2, y: 3 };
+  let stack, layer, received;
+  w.DrawingStack = { create(options) { events.push('stack'); return stack = originalStack.create(options); } };
+  w.PlacementPreviewRenderer = { ...originalPreview, create(options) { events.push('renderer'); return originalPreview.create(options); }, createLayer(options) { events.push('layer'); return layer = originalPreview.createLayer(options); } };
+  f.state.ready = false; f.reads.length = 0; f.calls.length = 0;
+  const annotations = { drawAnnotationLeader() {}, drawAnnotationText() {} }, instance = {}, definition = {};
+  const block = { definitionId: 'B1', preview(value) { assert.equal(value, pointer); return { instance, definition }; } };
+  const geometry = { preview: () => null }, sessions = { preview: { pointer } }, bundle = { lines: [], circles: [], arcs: [] };
+  function createPreview(input) { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 1); received = input; return f.workspace.createPlacementPreview({ ...input, readServices: f.options.readServices, interaction: f.editing.interaction, sessions }); }
+  const project = (a, b) => { events.push('project'); assert.equal(a, instance); assert.equal(b, definition); return bundle; };
+  let plan;
+  try { plan = prepared.prepareFrameWithPlacements(createPreview, function() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); events.push('options'); return { get annotations() { events.push('annotations'); return annotations; }, blockPlacementCommand: block, geometryInstanceCommand: geometry, createBlockProjectionBundle: project }; }); }
+  finally { w.DrawingStack = originalStack; w.PlacementPreviewRenderer = originalPreview; }
+  assert.deepEqual(events, ['stack', 'options', 'annotations', 'renderer', 'layer']); assert.deepEqual(f.reads, []); assert.deepEqual(f.calls, []);
+  assert.ok(Object.isFrozen(plan)); assert.equal(plan.stack, stack); assert.equal(plan.placements, layer); assert.equal(received.geometry, f.scene.geometry); assert.equal(received.hatchLayer, prepared.layer); assert.equal(received.annotations, annotations);
+  assert.throws(publication.drawCanvas, /Cannot access 'canvasFrameRenderer' before initialization/);
+  f.state.ready = true; f.sceneState.mode = 'block-place'; plan.placements.drawBlockPlacementPreview(); assert.equal(events.at(-1), 'project');
+  const hatch = f.hatch('H1'), line = f.line('L1'); f.sceneState.scope.hatches.push(hatch); f.sceneState.scope.lines.push(line);
+  plan.stack.drawDrawingStack(); assert.ok(f.fills.length > 0); assert.equal(f.sceneState.scope.lines[0], line);
+  const surface = w.CanvasSurface, result = {}, renderer = { draw: () => result };
+  w.CanvasSurface = { ...surface, createFrameRenderer(options) { frames.push(options); return renderer; } };
+  try {
+    const frame = plan.createFrame({ rectangle: { preview: () => null }, snap: { active: null }, pointer: { lastWorld: null }, readPngCommand: () => null,
+      referenceImageLayer: { drawImages() {}, drawOverlays() {} }, dimensions: { draw() {} }, annotations: { draw() {}, drawPreview() {} }, authoringPreview: {}, placements: plan.placements, offsetPreview: {}, recordDraw() {} });
+    assert.equal(frame.frame, renderer); assert.equal(publication.drawCanvas(), result); assert.equal(frames[0].canvas, f.canvas);
+  } finally { w.CanvasSurface = surface; }
+});
+
+test('frame and placement assembly preserves failure order and the previously completed renderer', () => {
+  for (const failAt of ['stack', 'options', 'annotations', 'renderer', 'layer']) {
+    const f = hatchStackSceneFixture(true), w = sceneWindow, publication = w.CanvasDisplay.prepareRendering(), marker = new Error(failAt), events = [], previous = {};
+    publication.createFrame(() => ({ frame: { draw: () => previous } }));
+    const prepared = publication.prepareHatchFrame(f.scene, { readCommand: () => f.sceneState.command });
+    const stack = w.DrawingStack, preview = w.PlacementPreviewRenderer;
+    function step(name) { events.push(name); if (failAt === name) throw marker; }
+    w.DrawingStack = { create(options) { step('stack'); return stack.create(options); } };
+    w.PlacementPreviewRenderer = { ...preview, create(options) { step('renderer'); return preview.create(options); }, createLayer(options) { step('layer'); return preview.createLayer(options); } };
+    try {
+      assert.throws(() => prepared.prepareFrameWithPlacements(options => f.workspace.createPlacementPreview({ ...options,
+        readServices: f.options.readServices, interaction: f.editing.interaction, sessions: { preview: { pointer: null } } }), () => { step('options'); return {
+        get annotations() { step('annotations'); return { drawAnnotationLeader() {}, drawAnnotationText() {} }; }, blockPlacementCommand: {}, geometryInstanceCommand: {}, createBlockProjectionBundle() {},
+      }; }), error => error === marker);
+      const order = ['stack', 'options', 'annotations', 'renderer', 'layer']; assert.deepEqual(events, order.slice(0, order.indexOf(failAt) + 1));
+      assert.equal(publication.drawCanvas(), previous);
+    } finally { w.DrawingStack = stack; w.PlacementPreviewRenderer = preview; }
+  }
+});

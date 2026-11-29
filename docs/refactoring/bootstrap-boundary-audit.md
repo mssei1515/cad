@@ -6,6 +6,23 @@
 
 
 
+
+## 描画スタックと配置プレビューのフレーム準備を集約（2026-11-29）
+
+CanvasDisplay.prepareRenderingが返すHatch準備にprepareFrameWithPlacementsを加え、描画スタックの準備と配置プレビューの生成を同じCanvasフレームの組立てとして扱う。app.jsは別々に生成していたcreateFrameとplacementPreviewLayerを一つの固定cohortから受け取る。GeometryとHatch layerの既定値は同じscene／Hatch ownerから接続し、rootのhatchLayer別名を除く。新module・global・可変状態・汎用contextは追加しない。
+
+既存のprepareFrameを先に呼んで実DrawingStackとframe生成関数を得てから、readOptionsをbare・ゼロ引数で呼ぶ。注記rendererと配置commandを取得し、元と同じgeometry→annotations→hatchLayer→配置optionsの順で既存createPlacementPreviewへbare・一引数で渡す。通常生成のGeometryとHatchは同じ実体、commandも同じ実参照であり、配置や編集の状態を描画ownerへ移さない。annotations以外の返却optionsは既定接続後に渡し、既存preview factoryの個別port上書きも可能にする。optionsはスタック生成後だけ読むため、従来の初期化時機と途中例外の順を保つ。
+
+実DrawingStack→PlacementPreviewRenderer→PlacementPreview layerの生成順を保つ。前後にあるReferenceImage・Annotation・Geometry・Dimension等のnative生成位置は動かさない。新しいcohortは同じstack・createFrame・placementsを保持するだけで、フレームや投影bundleを先に作らない。最終createFrameが完成するまでは既存drawCanvasの未完成guardを保ち、途中失敗では前に完成したframeを使い続ける。旧prepareFrame単独生成APIと低水準の描画アルゴリズムは不変。
+
+実Geometry／Hatchの描画、投影・プレビューの遅延、Canvas save／restore、DrawingStackの順序と可視性、UI・操作・履歴・保存形式v26を変更しない。既存application ownerの組立て責務なのでフォルダ移動は不要。ソース逆変換で旧factory本体と他のroot結線は不変であり、新たな未束縛参照なし。
+
+app.jsは1,166→1,164行（2行減）、非空白733→731行。root198→197文・360→359束縛、構築110→109文・422→420行、別名74行・bind35行・test hooks151行。全体の200〜500行目標は未完了。
+
+関連単体74件が成功。実DrawingStackとPlacementPreviewRendererを使い、coldな生成順・options取得時機・bare呼出し・実actor同一性・同じHatch描画・投影の遅延と最終frame公開を確認した。stack／options reader／annotations getter／renderer／layerの途中失敗が元例外を伝え、後続生成を行わず、以前の完成frameを保持することも検証した。
+
+構文639ファイル・全単体2,668件・関連単体74件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E208件（7file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Canvas寸法入力の完成公開と同期・非表示の所有（2026-11-29）
 
 CanvasDisplay.prepareは寸法入力のsyncDimensionValueInput／hideDimensionValueInputを先に返し、Canvas／Properties panelを含むWorkspaceの生成完了後に実Controllerのhide・syncだけを取得して公開する。app.jsの後段変数参照を読む三つのsync callbackと一つのhide callbackを除き、Canvas生成の同期接続も同じportへ集約した。入力Controller・DOM・モデルを複製せず、新しいglobal・汎用setter・app全体contextは設けない。追加状態は同じprepareに閉じた二つの完成関数参照だけで、入力値やscopeのcacheではない。

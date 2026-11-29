@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のCanvas寸法入力単位ではapp.jsは1,166行、非空白733行。AST監査ではroot198文・360束縛、構築422非空白行とbind35行、別名・設定74行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のCanvasフレーム準備単位ではapp.jsは1,164行、非空白731行。AST監査ではroot197文・359束縛、構築420非空白行とbind35行、別名・設定74行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,27 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Canvas寸法入力の完成公開と同期・非表示の所有（2026-11-29）
+### 最新：描画スタックと配置プレビューのフレーム準備を集約（2026-11-29）
+
+開始基準developは443c7b43b5c89222f2f5ad91d6535700455bea55、作業branchはcodex/canvas-frame-placement-assembly。開始週枠残量90%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasDisplay.prepareRenderingが返すHatch準備にprepareFrameWithPlacementsを加え、描画スタックの準備と配置プレビューの生成を同じCanvasフレームの組立てとして扱う。app.jsは別々に生成していたcreateFrameとplacementPreviewLayerを一つの固定cohortから受け取る。GeometryとHatch layerの既定値は同じscene／Hatch ownerから接続し、rootのhatchLayer別名を除く。新module・global・可変状態・汎用contextは追加しない。
+
+既存のprepareFrameを先に呼んで実DrawingStackとframe生成関数を得てから、readOptionsをbare・ゼロ引数で呼ぶ。注記rendererと配置commandを取得し、元と同じgeometry→annotations→hatchLayer→配置optionsの順で既存createPlacementPreviewへbare・一引数で渡す。通常生成のGeometryとHatchは同じ実体、commandも同じ実参照であり、配置や編集の状態を描画ownerへ移さない。annotations以外の返却optionsは既定接続後に渡し、既存preview factoryの個別port上書きも可能にする。optionsはスタック生成後だけ読むため、従来の初期化時機と途中例外の順を保つ。
+
+実DrawingStack→PlacementPreviewRenderer→PlacementPreview layerの生成順を保つ。前後にあるReferenceImage・Annotation・Geometry・Dimension等のnative生成位置は動かさない。新しいcohortは同じstack・createFrame・placementsを保持するだけで、フレームや投影bundleを先に作らない。最終createFrameが完成するまでは既存drawCanvasの未完成guardを保ち、途中失敗では前に完成したframeを使い続ける。旧prepareFrame単独生成APIと低水準の描画アルゴリズムは不変。
+
+実Geometry／Hatchの描画、投影・プレビューの遅延、Canvas save／restore、DrawingStackの順序と可視性、UI・操作・履歴・保存形式v26を変更しない。既存application ownerの組立て責務なのでフォルダ移動は不要。ソース逆変換で旧factory本体と他のroot結線は不変であり、新たな未束縛参照なし。
+
+app.jsは1,166→1,164行（2行減）、非空白733→731行。root198→197文・360→359束縛、構築110→109文・422→420行、別名74行・bind35行・test hooks151行。全体の200〜500行目標は未完了。
+
+関連単体74件が成功。実DrawingStackとPlacementPreviewRendererを使い、coldな生成順・options取得時機・bare呼出し・実actor同一性・同じHatch描画・投影の遅延と最終frame公開を確認した。stack／options reader／annotations getter／renderer／layerの途中失敗が元例外を伝え、後続生成を行わず、以前の完成frameを保持することも検証した。
+
+構文639ファイル・全単体2,668件・関連単体74件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E208件（7file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+次は残る構築420行・109文とtest hooks151行について、同じownerに属する生成・利用が複数に分かれている箇所を再監査する。今回のように実actorのまとまりと初期化時機を保って集約し、少数field省略や別名置換だけを全体目標の代替にしない。寸法TraversalとRectangle選択の集約では、DimensionLayerの公開時機と後段の診断参照を実ソース・テストで確認し、元より公開を遅らせない。巨大context・全test registry・余白削除は行わない。
+
+### Canvas寸法入力の完成公開と同期・非表示の所有（2026-11-29）
 
 開始基準はlocal／originのmain・developが一致したbb01203bedfe469959fb57ce89eda593d7531a91、作業branchはcodex/canvas-dimension-input-lifecycle。開始週枠usedPercent 7・残量93%。最新の停止条件は残量2%未満で、mainは停止時または全体完了時の最後に反映する。11月12日の全E2E589件成功は当時のコードに対する記録で、今回の変更へ流用しない。
 
