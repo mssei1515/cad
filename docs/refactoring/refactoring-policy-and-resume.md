@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30の作図hit照会公開単位ではapp.jsは1,061行、非空白683行。AST監査ではroot172文・339束縛、構築411非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30のCanvas pointer Workspace単位ではapp.jsは1,052行、非空白683行。AST監査ではroot172文・337束縛、構築411非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,25 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：作図用hit照会の遅延参照と公開をCanvas ownerへ移管（2026-11-30）
+### 最新：Canvas pointerの生成と入力bindを同じWorkspaceで接続（2026-11-30）
+
+開始基準developは022784a34667d63db85639884be11ded13c0311c、作業branchはcodex/canvas-pointer-workspace。開始週枠残量71%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasInteractionFeatureのoperation sessionsにcreatePointerWorkspaceForEditing(preparation, options)を追加した。実GeometryDragFeatureのcreatePointerEntriesForWorkspaceを従来と同じ段階で呼び、そのGeometry／寸法／Block dragとConstraint inputを、後段のcreateBoundInputForWorkspaceへ接続する。二つの段階の間にあるTrim生成とCanvas context menuの接続・startはrootに残し、初期化順を変えない。
+
+生成側では同じinteraction、readServices、clearSelectionをownerから渡す。入力側はそのとき作られた実input／dragging／geometry／blockDraggingと、共通viewport／presentation.updateUIを使う。rootで同じactorを再指定する九つの接続を除き、入力専用のconstraintInputFeature／blockDraggingの別名も除いた。返す既存entryは実Objectのままで、後段bind用の入口を追加したfrozen recordとする。任意のapp context、model複製、追加のmutable slotは作らない。旧raw生成・bind入口は維持する。
+
+新入口ではWorkspaceのactorを競合する指定より優先する。presentation.updateUIの取得は後段bind入口に残し、pointer workspace生成時には読まない。元のfactory receiverと一引数、実入力controller生成→gesture→binding公開→pointer bind→dimension bind→keyboard reader／生成／startの順を維持する。生成・bindの失敗時は既存GeometryDrag／Canvas入力の部分公開と以前のsessionを保持し、例外を置き換えない。
+
+app.jsは1,061→1,052行（9行減）、非空白683→683行（増減0）。物理9行減は編集したpointer構築区間に残っていた連続空行の整理によるもので、責務分離による行数削減とは扱わない。root172文・構築411非空白行・別名設定70行・bind8行・test hooks149行は不変、束縛339→337。実質的な変更は九つのactor接続と二つの別名をrootから外したこと。段階的なWorkspace入口が増える不利もあり、無条件に同様の小さい分割を増やさない。200〜500行の全体目標は未完了。
+
+旧rootへの逆変換（連続空行を正規化して比較）、既存の入力生成本体の不変、新しい未束縛参照なし、九つの接続の取得元と二つの束縛除去、mutable宣言の不変をAST／sourceで照合した。既存native入力・実PointerMoveSchedulerの成功／八段階失敗／再生成比較へ新経路を加え、同じactorとviewport、競合入力指定の除外、冷たい初段、後段getter失敗後の既存binding継続、独立したWorkspaceを確認した。実Geometry／寸法／Blockのdrag生成・公開・操作の既存テストも維持する。既存application配置を使うためフォルダ変更は不要で、UI・保存形式v26は不変。
+
+構文639ファイル・全単体2,726件・関連単体75件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E213件（10file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+次は構築411非空白行と条件付きtest hooks149行の生成境界を再評価する。src/applicationには45ファイルが平置きされているため、Canvas関係の既存ownerを同じapplication層内のまとまりへ配置する必要性も確認する。移動を責務分離の成果に数えず、実体・namespace・読込順を保ち、参照するindex／check／既存テストを漏れなく更新できる範囲を先に調べる。連続空行を全体で整理しても683非空白行は減らないため、それを目標達成と扱わない。小さい共有既定値やrecordの包み直しだけを反復せず、機能ownerの状態と公開APIの整合を基準に選ぶ。
+
+### 作図用hit照会の遅延参照と公開をCanvas ownerへ移管（2026-11-30）
 
 開始基準developはf305e59df831bdfdfa2be92a1e25c07907daff21、作業branchはcodex/authoring-hit-publication。開始週枠残量71%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

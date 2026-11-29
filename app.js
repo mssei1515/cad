@@ -120,7 +120,7 @@
     acceptTarget: (...args) => constraintOperandValues.appendTarget(...args),
   });
   const { preview: drawingPreview, pending: pendingCommandSession, targets: constraintTargetSession,
-    pointer: pointerInteractionController, createSelectionPresentation, createBoundInputForWorkspace: createCanvasEditingInput } = operationSessions;
+    pointer: pointerInteractionController, createSelectionPresentation } = operationSessions;
   const constructionCommand = operationSessions.createConstruction({
     projection: sketchProjectionFeature, cancelConstraintTargetCommand, updateUI, recordHistory,
     synchronizeSketchProjectionMetadata: sketchProjectionFeature.synchronizeConstructionMetadata, clearSnap: () => clearSnap(), updateToolbar,
@@ -789,24 +789,15 @@
 
 
   const { geometry: geometryDragFeature, command: geometryDrag,
-    input: constraintInputFeature, dragging: dimensionDragFeature, dimensionCommand: dimensionDrag, blockDragging } = geometryDragPreparation.createPointerEntriesForWorkspace({
-    documentWorkspace, interaction: canvasInteraction, presentation, sourceQueries: derivedDragQueries, projection: sketchProjectionFeature,
+    dragging: dimensionDragFeature, dimensionCommand: dimensionDrag, createBoundInputForWorkspace: createCanvasEditingInput } = operationSessions.createPointerWorkspaceForEditing(geometryDragPreparation, {
+    documentWorkspace, presentation, sourceQueries: derivedDragQueries, projection: sketchProjectionFeature,
     solver, scopeQuery: solveScopeQuery, solving: sketchSolving,
-    checkpoint: editingCheckpoint, geometry: geometryCreation, readServices: geometryReadServices,
+    checkpoint: editingCheckpoint, geometry: geometryCreation,
     viewport, pointer: dragPointer, acceptError: CONSTRAINT_ACCEPT_ERROR,
     blockLocalGeometryBounds: blockLayout.blockLocalGeometryBounds, fixedState: fixedStateQueries,
-    stabilizeActiveParameterNamespace, refreshConstraintAnalysis, recordHistory, clearSelection,
+    stabilizeActiveParameterNamespace, refreshConstraintAnalysis, recordHistory,
     createConstraintInput: createConstraintInputWithDragging, clearSnap,
   });
-
-
-
-
-
-
-
-
-
 
   const trimFeature = createTrim({
     references: constraintReferences, hitSketchIdentityElement,
@@ -835,17 +826,17 @@
   });
 
   const { blankGesture: blankCanvasGesture } = createCanvasEditingInput({
-    document, canvas, updateUI,
-    annotationFeature, annotationDrag, constraintInputFeature, dimensionDragging: dimensionDragFeature,
+    document, canvas,
+    annotationFeature, annotationDrag,
     constraintTargetHint,
     instanceSourceCommand, geometryInstanceCommand, sceneQueries: sceneHitQueries, operandElement,
-    selectionRectangle, viewport, transientAuthoring, authoring: authoringTools,
+    selectionRectangle, transientAuthoring, authoring: authoringTools,
     commands: {
       centerline: centerlineCommand, circleCenterCross: circleCenterCrossCommand, fillet: filletCommand, trim: trimFeature, offset: offsetCommand,
       hatch: hatchCommand, spline: splineCommand, blockPlacement: blockPlacementCommand, dimensions: dimensionPlacementCommand,
       projection: sketchProjectionCommand, constraints: constraintTargetCommand,
     },
-    sameArcEndpoint, topmostDrawingOrderOwner, drawingOrderOwner, geometryDragging: geometryDragFeature, blockDragging, referenceImage: referenceImageInteraction,
+    sameArcEndpoint, topmostDrawingOrderOwner, drawingOrderOwner, referenceImage: referenceImageInteraction,
   }, () => ({
     splineEditing, dimensionValues: dimensionValueCommand, annotationInput: annotationInputController,
   }), {
