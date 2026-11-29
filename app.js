@@ -301,7 +301,7 @@
     solver, offsetChainDraft, checkpoint: editingCheckpoint, annotationFeature,
     modelQueries: dimensionModelQueries, stabilization: parameterStabilization,
     synchronizedInstanceEditing,
-    acceptError: CONSTRAINT_ACCEPT_ERROR, recordHistory, resetDimensionDrag: () => dimensionDrag.reset(),
+    acceptError: CONSTRAINT_ACCEPT_ERROR, recordHistory, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag,
   });
   const { submit: submitDistanceValue, startEdit: startDimensionEditInput } = dimensionValueCommand;
   const { stabilizeDocument: stabilizeDocumentParameters } = createParameterApplication({
@@ -544,7 +544,7 @@
     splineEditing, guardDimensionSymbolDeletion, geometry: geometryCreation, sessions: operationSessions, drawing: basicDrawingTools,
     solving: sketchSolving, analysis: constraintAnalysis, presentation, recordHistory,
     referenceImageInteraction, solveAndRefresh,
-    resetGeometryDrag: geometryDragPreparation.reset, resetDimensionDrag: () => dimensionDrag.reset(), resetAnnotationDrag: annotationPreparation.resetDrag,
+    resetGeometryDrag: geometryDragPreparation.reset, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag, resetAnnotationDrag: annotationPreparation.resetDrag,
     viewport, persistence: documentPersistence, blocks: blockEditingFeature, imageClipboard,
   });
   const { remove: deleteElements, removeSelection: deleteCurrentSelection } = deletionFeature;
@@ -552,7 +552,7 @@
 
   const { dimensionLayer, query: rectangleSelectionQuery, rectangle: selectionRectangle,
     frame: canvasFrame } = createCanvasFrame({
-    selectionScene: sceneHitInteraction, createTraversal: createDimensionTraversal, readDraggedDimension: () => dimensionDrag.constraint,
+    selectionScene: sceneHitInteraction, createTraversal: createDimensionTraversal, readDraggedDimension: geometryDragPreparation.readDraggedDimension,
     selection: { instanceSourceCommand, geometryInstanceCommand, sketchProjection: sketchProjectionFeature,
       canvas, clearSelection, presentation },
   }, {
@@ -652,7 +652,7 @@
   const { editing: sketchEditing } = sketchNavigation.createForBrowser({
     window, documentWorkspace, readServices: geometryReadServices, interaction: canvasInteraction, sessions: operationSessions,
     constraintTargets: constraintTargetCommand, valueInput: dimensionInputController, presentation, constraintReferences, recordHistory, clearSnap,
-    resetGeometryDrag: geometryDragPreparation.reset, resetDimensionDrag: () => dimensionDrag.reset(),
+    resetGeometryDrag: geometryDragPreparation.reset, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag,
     referenceImage: referenceImageInteraction, selectionRectangle, projection: sketchProjectionCommand, instances: geometryInstanceCommand, instanceSources: instanceSourceCommand,
   });
 

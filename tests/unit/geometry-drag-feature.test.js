@@ -433,7 +433,12 @@ test('Workspace drag takes Kernel orientation only when missing and preserves na
 function pointerEntriesRun(composed, failure) {
   const p = projectionDragProbe(), f = workspaceFixture('prepared-projection', p.probe), ready = p.probe.preparation;
   const trace = [], marker = new Error('pointer entries'), raw = w.GeometryDrag, dimensionEvents = [];
-  const step = name => { trace.push(name); if (failure === name) throw marker; };
+  const step = name => {
+    trace.push(name);
+    if (composed) for (const read of [ready.readDraggedDimension, ready.resetDimensionDrag])
+      assert.throws(read, error => error.name === 'ReferenceError' && error.message === "Cannot access 'dimensionDrag' before initialization");
+    if (failure === name) throw marker;
+  };
   f.state.ready = true;
   ready.begin({ pointerId: 80 }, ready.build('point', f.point, { x: 0, y: 0 }));
   const priorEvents = f.events.slice(), priorPointers = f.pointerEvents.slice(); f.state.ready = false;
@@ -475,9 +480,9 @@ function pointerEntriesRun(composed, failure) {
     assert.equal(f.point.x, 6); assert.equal(f.point.y, 4); assert.equal(result.command.active, false);
     const constraint = { id: 'C1', sketchId: 'S1' }, display = { color: '#123456' };
     result.dimensionCommand.begin({ pointerId: 82 }, { constraint, target: { kind: 'line' }, dimension: { labelOffsetU: 7, display } }, { x: 1, y: 2 });
-    assert.equal(result.dimensionCommand.constraint, constraint); assert.equal(result.dimensionCommand.active, true); assert.equal(result.command.active, false);
+    assert.equal(result.dimensionCommand.constraint, constraint); if (composed) assert.equal(ready.readDraggedDimension(), constraint); assert.equal(result.dimensionCommand.active, true); assert.equal(result.command.active, false);
     result.dimensionCommand.update({ x: 6, y: 10 }); result.dimensionCommand.finish({ pointerId: 82 });
-    assert.equal(result.dimensionCommand.active, false); assert.equal(constraint.dimension.offset, 8); assert.equal(constraint.dimension.labelOffsetU, 7);
+    assert.equal(result.dimensionCommand.active, false); if (composed) { assert.equal(ready.readDraggedDimension(), result.dimensionCommand.constraint); assert.equal(ready.resetDimensionDrag(), result.dimensionCommand.reset()); } assert.equal(constraint.dimension.offset, 8); assert.equal(constraint.dimension.labelOffsetU, 7);
     assert.deepEqual({ ...constraint.dimension.display }, display); assert.equal(f.events.filter(e => e === 'history').length, 2);
     const block = { id: 'BI1', sketchId: 'S1', fixed: true }; result.blockDragging.begin({ pointerId: 83 }, block, { x: 0, y: 0 });
     assert.equal(f.selection.blockInstances[0], block); assert.equal(f.hints.at(-1)[1], 'error'); assert.equal(result.command.active, false);
@@ -495,4 +500,45 @@ test('pointer entry assembly preserves publication and prior active sessions at 
   for (const failure of ['geometry', 'input-factory', 'input', 'dragging', 'dimension-command', 'block-entry']) {
     assert.deepEqual(pointerEntriesRun(true, failure), pointerEntriesRun(false, failure), failure);
   }
+});
+
+
+test('dimension publication retains live command receiver, zero arguments, results and exceptions until the complete next cohort is ready', () => {
+  const p = projectionDragProbe(), f = workspaceFixture('prepared-projection', p.probe), ready = p.probe.preparation;
+  const raw = w.GeometryDrag, calls = [], marker = new Error('construction'), actionError = new Error('dimension action');
+  const state = { value: {}, error: null, fail: false, command: null };
+  const options = { ...p.probe.input, createConstraintInput() {
+    if (state.fail === 'input') throw marker;
+    return { input: {}, dragging: { get command() { if (state.fail === 'command') throw marker; return state.command; } } };
+  } };
+  function command() {
+    const owner = { get constraint() { assert.equal(this, owner); calls.push(['read', owner]); if (state.error) throw state.error; return state.value; },
+      reset() { assert.equal(this, owner); assert.equal(arguments.length, 0); calls.push(['reset', owner]); if (state.error) throw state.error; return state.value; } };
+    return owner;
+  }
+  const first = command(); state.command = first;
+  const assertOwner = owner => { assert.equal(ready.readDraggedDimension('ignored'), state.value); assert.equal(calls.at(-1)[1], owner);
+    assert.equal(ready.resetDimensionDrag('ignored'), state.value); assert.equal(calls.at(-1)[1], owner); };
+  for (const read of [ready.readDraggedDimension, ready.resetDimensionDrag]) assert.throws(read, e => e.name === 'ReferenceError');
+  w.GeometryDrag = { ...raw, createBlockEntry(input) {
+    if (!calls.length) for (const read of [ready.readDraggedDimension, ready.resetDimensionDrag]) assert.throws(read, e => e.name === 'ReferenceError');
+    else assertOwner(first);
+    if (state.fail === 'block') throw marker;
+    return raw.createBlockEntry(input);
+  } };
+  try {
+    const initial = ready.createPointerEntriesForWorkspace(options); assert.equal(initial.dimensionCommand, first); assertOwner(first);
+    state.value = {}; assertOwner(first); state.error = actionError;
+    for (const read of [ready.readDraggedDimension, ready.resetDimensionDrag]) assert.throws(read, e => e === actionError);
+    state.error = null;
+    for (const failure of ['input', 'command', 'block']) { state.fail = failure; state.command = command();
+      assert.throws(() => ready.createPointerEntriesForWorkspace(options), e => e === marker); assertOwner(first); }
+    state.fail = false; state.command = command(); const next = ready.createPointerEntriesForWorkspace(options);
+    assert.equal(next.dimensionCommand, state.command); assertOwner(next.dimensionCommand);
+    const independent = w.GeometryDragFeature.prepare();
+    for (const read of [independent.readDraggedDimension, independent.resetDimensionDrag]) assert.throws(read, e => e.name === 'ReferenceError');
+    w.GeometryDrag = raw;
+    for (const value of [undefined, null]) { state.command = value; ready.createPointerEntriesForWorkspace(options);
+      for (const read of [ready.readDraggedDimension, ready.resetDimensionDrag]) assert.throws(read, e => e.name === 'TypeError'); }
+  } finally { w.GeometryDrag = raw; }
 });

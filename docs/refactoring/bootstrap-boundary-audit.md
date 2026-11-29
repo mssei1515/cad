@@ -9,6 +9,16 @@
 
 
 
+## 寸法dragの完了公開と参照先を既存drag準備ownerへ移管（2026-11-29）
+
+GeometryDragFeature.prepareが寸法dragの完了済みcommandを保持し、readDraggedDimensionとresetDimensionDragを公開する。Geometry本体、constraint input、Dimension command getter、Block entryと戻り値freezeの完了後だけ公開先を更新する。途中失敗時は以前の公開先を保ち、Geometry本体の先行公開時機は従来どおり維持する。未公開時のdimensionDragのReferenceErrorと、公開済みundefined／nullのTypeErrorを区別する。prepareごとの独立したholderであり、モデル・sessionは複製しない。
+
+rootの三つのreset矢印と一つのconstraint参照矢印を、この既存ownerのAPIへ接続した。実commandをmember呼出しするreceiver、引数ゼロ、返却値・原例外とliveなconstraint参照を維持する。raw factoryの生成本体は変更しない。app.jsは1,073→1,073行（増減0）、非空白694→694行（増減0）。root175文・348束縛、構築406非空白行・bind21行・別名71行・test hooks151行も不変。後段のdimensionDragを生成前に捕捉するcallbackは四つからゼロになった。rootの逆変換と新規未束縛参照なし、生成本体の不変、Block／freeze後の公開を照合した。行数削減の成果とは扱わず、200〜500行の全体目標は未完了。
+
+native Geometry／Dimension／Blockの既存比較テストへ、生成途中のguardと操作中の同じconstraint参照を追加した。別の境界テストでzero-argument member呼出し・liveな値・原例外・input／command getter／Block生成失敗時の以前の公開先・次世代更新・prepare間の独立性・公開済み不正値を検証した。既存applicationの生成ownerを利用するためフォルダ構造は変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,706件・関連単体24件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E167件（5file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## 派生Instanceのdraft commitと編集公開を生成ownerへ移管（2026-11-29）
 
 DerivedInstanceFeature.createForEditingのcreateCommandsが、後段の編集API公開とdraft commit先を所有する。commitDraftが省略された場合は同じcommand組の完了済みediting.commitへ全引数・返却値・原例外をそのまま転送する。Instance編集とtransformの両constructorと戻り値recordのfreezeが完了した後に、返された実editingだけをprivateな完了holderへ保存する。未公開時は従来のsynchronizedInstanceEditingのReferenceErrorを保ち、再生成が失敗した場合は以前のeditingを使う。command組ごとに独立し、新たなglobal・app contextは作らない。
