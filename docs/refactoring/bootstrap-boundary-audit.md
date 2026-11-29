@@ -9,6 +9,18 @@
 
 
 
+## SketchツリーのWorkspace依存を削除・固定・移動ownerから接続（2026-11-29）
+
+SketchEditingFeature.prepareNavigationのbrowser段階にcreateTreeForWorkspaceを追加した。既存createTreeWithDeletionを使い、削除command→icons→固定操作→遅延Tree options→Treeの順に組み立てる。projection／selectionHighlightと削除操作を固定・Treeで共有し、analysis／solveStateは削除段階と同じowner、Moveは同じnavigationが生成完了後に公開したcommand、browserは同じcreateForBrowser入力から取得する。selection削除ownerのremove／removeSelectionを再指定するrootの別名を不要にし、icons／fixedOperands／Sketch削除は実際の生成結果から渡す。追加の可変状態やapp contextはない。
+
+rootはTree固有の遅延optionsを一つ渡し、三引数callbackと固定optionsの再配布を生成ownerへ移管した。toggleSelectedVisibilityの取得は従来どおり固定操作の完成後に行う。旧raw factory・createTreeWithDeletion・三引数readerの契約は変更しない。新入口でもTree optionsの明示値は共通値より優先し、実icons／fixedOperands／削除commandは生成結果を使用する。
+
+app.jsは1,072→1,069行（3行減）、非空白693→690行（3行減）。空行削減はない。root175文・348束縛、別名71行・bind21行・test hooks151行は不変、構築405→402非空白行。root変更範囲外と既存生成本体は逆変換で一致し、新しい未束縛参照はない。削除別名が同じSelection deletion owner由来であることと、Move生成がTreeより先であることもASTで照合した。200〜500行の全体目標は未完了。
+
+native Sketch Move／削除／Treeを旧接続と比較した。構築時にモデル・scopeを読まず、DOM listenerをbindせず、Treeの表示scopeと寸法scopeを区別し、生成済みcommand／Selection／固定操作の参照同一性を維持する。削除取消、確定時の履歴一回、deletion／remove getter／icons／固定／遅延options／Tree生成失敗時の順序と以前のmenu保持、明示的なoverrideと不正Moveの原TypeErrorを検証した。既存Sketch生成ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,710件・関連単体39件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E202件（8file、3.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Canvasのhit sceneを生成済みmedia ownerから組立てる（2026-11-29）
 
 CanvasDisplay.createSceneMediaForEditingの結果にcreateHitSceneForEditingを追加した。同じmediaのsceneHitsをmember呼出しし、Document Workspace・viewport・注記のdimensionScope／spatial・寸法display／labelの六項目を生成元から取得する。呼出し側はannotationBoundsとoperandValuesを渡す。全体app contextや新しい可変holderは作らず、既存sceneHitsとraw APIを保持する。media／Hatch／frameの生成時機とquery公開の順序は変えない。

@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のCanvas media hit scene単位ではapp.jsは1,072行、非空白693行。AST監査ではroot175文・348束縛、構築405非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のSketch Tree Workspace単位ではapp.jsは1,069行、非空白690行。AST監査ではroot175文・348束縛、構築402非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Canvasのhit sceneを生成済みmedia ownerから組立てる（2026-11-29）
+### 最新：SketchツリーのWorkspace依存を削除・固定・移動ownerから接続（2026-11-29）
+
+開始基準developはa8f747f7c938658ce613540628ad70fe49d9867c、作業branchはcodex/sketch-tree-workspace。開始週枠残量76%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+SketchEditingFeature.prepareNavigationのbrowser段階にcreateTreeForWorkspaceを追加した。既存createTreeWithDeletionを使い、削除command→icons→固定操作→遅延Tree options→Treeの順に組み立てる。projection／selectionHighlightと削除操作を固定・Treeで共有し、analysis／solveStateは削除段階と同じowner、Moveは同じnavigationが生成完了後に公開したcommand、browserは同じcreateForBrowser入力から取得する。selection削除ownerのremove／removeSelectionを再指定するrootの別名を不要にし、icons／fixedOperands／Sketch削除は実際の生成結果から渡す。追加の可変状態やapp contextはない。
+
+rootはTree固有の遅延optionsを一つ渡し、三引数callbackと固定optionsの再配布を生成ownerへ移管した。toggleSelectedVisibilityの取得は従来どおり固定操作の完成後に行う。旧raw factory・createTreeWithDeletion・三引数readerの契約は変更しない。新入口でもTree optionsの明示値は共通値より優先し、実icons／fixedOperands／削除commandは生成結果を使用する。
+
+app.jsは1,072→1,069行（3行減）、非空白693→690行（3行減）。空行削減はない。root175文・348束縛、別名71行・bind21行・test hooks151行は不変、構築405→402非空白行。root変更範囲外と既存生成本体は逆変換で一致し、新しい未束縛参照はない。削除別名が同じSelection deletion owner由来であることと、Move生成がTreeより先であることもASTで照合した。200〜500行の全体目標は未完了。
+
+native Sketch Move／削除／Treeを旧接続と比較した。構築時にモデル・scopeを読まず、DOM listenerをbindせず、Treeの表示scopeと寸法scopeを区別し、生成済みcommand／Selection／固定操作の参照同一性を維持する。削除取消、確定時の履歴一回、deletion／remove getter／icons／固定／遅延options／Tree生成失敗時の順序と以前のmenu保持、明示的なoverrideと不正Moveの原TypeErrorを検証した。既存Sketch生成ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,710件・関連単体39件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E202件（8file、3.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### Canvasのhit sceneを生成済みmedia ownerから組立てる（2026-11-29）
 
 開始基準developは2c14c90457def22ca7a3fbf99fddfa03effe8b9d、作業branchはcodex/canvas-media-hit-scene。開始週枠残量76%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

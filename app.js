@@ -670,20 +670,17 @@
 
 
 
-  const { remove: deleteSketch, icons: toolbarIcons, createFixedSelection, tree: { view: sketchTreeView } } = sketchEditing.createTreeWithDeletion({
+  const { remove: deleteSketch, icons: toolbarIcons, createFixedSelection, tree: { view: sketchTreeView } } = sketchEditing.createTreeForWorkspace({
     deletion: deletionFeature, guardDimensionSymbolDeletion, solveState: sketchSolveResultState,
     solving: sketchSolving, analysis: constraintAnalysis,
   }, {
-    toolbar: toolbarPresentation, createFixed: createFixedForWorkspace,
+    toolbar: toolbarPresentation, createFixed: createFixedForWorkspace, projection: sketchProjectionFeature,
+    selectionHighlight, commitNewConstraint, solveAndRefresh,
   }, () => ({
-    projection: sketchProjectionFeature, selectionHighlight, deleteElements, commitNewConstraint, solveAndRefresh,
-  }), (toolbarIcons, fixedOperandCommand, sketchDeletionCommand) => ({
-    document, window, selectionHighlight,
-    selection: propertiesSelection, analysis: constraintAnalysis, redundancy: constraintRedundancy, referenceState: referenceConstraintState,
-    projection: sketchProjectionFeature, icons: toolbarIcons, feedback: authoringFeedback, fixedState: fixedStateQueries,
-    escapeHtml, closeCanvasContextMenu, moveCommand: sketchMoveCommand, deletion: sketchDeletionCommand,
-    blockEditor, editingScope: editingScopeBinding, solveState: sketchSolveResultState, dimensionScope: dimensionPresentationScope,
-    deleteElements, deleteCurrentSelection, toggleSelectedVisibility: propertiesPreparation.toggleSelectedVisibility, fixedOperands: fixedOperandCommand,
+    document, selection: propertiesSelection, redundancy: constraintRedundancy, referenceState: referenceConstraintState,
+    feedback: authoringFeedback, fixedState: fixedStateQueries, escapeHtml, closeCanvasContextMenu,
+    blockEditor, editingScope: editingScopeBinding, dimensionScope: dimensionPresentationScope,
+    toggleSelectedVisibility: propertiesPreparation.toggleSelectedVisibility,
   }));
   const { applyWidth: applySketchTreeWidth } = sketchTreeView;
   sketchNavigation.startContext();
