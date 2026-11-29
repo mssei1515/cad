@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のCanvas選択／frame接続単位ではapp.jsは1,076行、非空白697行。AST監査ではroot175文・348束縛、構築409非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の拘束Workspace UI接続単位ではapp.jsは1,075行、非空白696行。AST監査ではroot175文・348束縛、構築408非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：矩形選択と寸法layerを同じCanvas frameへ接続（2026-11-29）
+### 最新：拘束Workspaceの重複UI配線を整理（2026-11-29）
+
+開始基準developは1ea7ee0f31949a5d71806506a26f1ff29f6ab773、作業branchはcodex/constraint-workspace-ui。開始週枠残量78%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+ConstraintEditing.prepareForWorkspaceの既存createEditingで、isGeometryModeとclearSelectionを同じinteraction、updateToolbarを同じPresentation、updateConstraintButtonsを同じprepareのguard付きportから接続する。own propertyが省略された四項目だけを導出し、明示的なundefined／null／関数は優先する。継承propertyは従来のspread対象でないため、own省略として同じWorkspace既定値を使用する。rootは四つの重複指定を除いた。新しい委譲入口・global・model状態・公開slotを追加しない。
+
+rootのisGeometryMode／clearSelectionは同じcanvasInteractionから、updateToolbarは同じpresentationから取得していた。updateConstraintButtonsとprepareConstraintWorkspaceも同じprepare呼出しの戻り値であることをASTで照合した。値は生成時に同じ関数参照を渡し、modeを先読みしない。native Query／Targets／Dimensions／Controlsの生成順、未生成guard、callbackのreceiver・返却値・原例外と、生成失敗時に以前の完成済みWorkspaceを保持する境界は不変。raw createForWorkspace等の既存factory本体は変更していない。
+
+app.jsは1,076→1,075行（1行減）、非空白697→696行（1行減）。空行削減はない。root175文・348束縛は不変、構築409→408非空白行。別名71行・bind21行・test hooks151行は不変。旧rootとmoduleの逆変換が一致し、新たな未束縛参照はない。200〜500行の全体目標は未完了。
+
+native Constraint Viewでmodeの無効／有効、選択解除、toolbar通知、target sessionからの押下表示、guardのvoid返却とNative View生成失敗後の公開維持を旧接続と比較した。四項目の明示的undefined／null／関数・継承port、三つのowner getter失敗と明示値によるgetter回避を確認した。既存application ownerの依存整理でありフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,700件・関連単体57件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E126件（4file、2.1m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### 矩形選択と寸法layerを同じCanvas frameへ接続（2026-11-29）
 
 開始基準developはd0f01dcfb242448d2163d0cdefaee98268fca600、作業branchはcodex/canvas-selection-frame。開始週枠残量79%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

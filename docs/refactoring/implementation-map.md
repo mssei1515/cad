@@ -2470,3 +2470,7 @@ CanvasDisplayのscene layer準備recordはcreateFrameForSceneで生成済みのi
 ## 矩形選択とframeの接続
 
 CanvasDisplayのcreateFrameWithSelectionが、注入されたCanvasHitInteraction sceneから矩形／dimension layerを生成し、その実componentを同じsceneの最終frameへ渡す。queryと選択sessionは既存ownerに残し、frame optionのrectangle／dimensionsより生成結果を優先する。scope・モデル・操作状態は複製しない。
+
+## 拘束Workspaceの共有UI port
+
+ConstraintEditing.prepareForWorkspaceのcreateEditingは、同じinteractionのmode照会・選択解除、Presentationのtoolbar更新、prepare自身のguard付き拘束ボタン更新をown省略時だけ接続する。明示的なundefined／nullを保持し、raw factoryと完成済みWorkspaceの公開境界は従来のまま。rootは同じownerのportを重複指定しない。

@@ -635,7 +635,6 @@
     controls: { bindForEditing: bindConstraintControls } } = createConstraintEditing({
     document, controls: toolbarControls, readServices: geometryReadServices,
     operands: constraintOperandFeature, annotationFeature, instances: geometryInstanceCommand, fixedState: fixedStateQueries,
-    isGeometryMode, clearSelection, updateToolbar, updateConstraintButtons,
     hitConstraintOperand,
   });
 

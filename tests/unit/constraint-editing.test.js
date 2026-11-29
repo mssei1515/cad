@@ -1536,3 +1536,68 @@ test('constraint Workspace assembly retains the published owner after late const
   assert.equal(p.addConstraintIfMissing('still retained'),f.state.result);
  }finally{w.ConstraintControlsView=original;f.restore();}
 });
+
+
+function workspaceConstraintUIFixture(composed) {
+ const probe={};let prepared,shared,late,owners;
+ const f=editingOwnersFixture(true,probe,(w,input)=>{
+  prepared=w.ConstraintEditing.prepare();
+  assert.throws(prepared.updateConstraintButtons,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'constraintControlsView' before initialization");
+  Object.assign(input.interaction,{isGeometryMode:input.isGeometryMode,clearSelection:input.clearSelection});
+  input.presentation.updateToolbar=input.updateToolbar;
+  const {interaction,sessions,presentation,viewport,placement,valueInput,isGeometryMode,clearSelection,updateToolbar,updateConstraintButtons,...rest}=input;
+  owners={interaction,presentation};
+  shared=prepared.prepareForWorkspace({documentWorkspace:{sketches:input.sketches,workspace:{current:()=>({})}},interaction,sessions,presentation,viewport,placement,valueInput,
+   bounds:{sketchGeometryBounds(){throw new Error('early bounds');}},minimumLineLength:.01});
+  late=rest;
+  return shared.createEditing(composed?late:{...late,isGeometryMode,clearSelection,updateToolbar,updateConstraintButtons:prepared.updateConstraintButtons});
+ });
+ return{...f,probe,prepared,shared,late,owners};
+}
+
+test('constraint Workspace derives its native mode/selection/toolbar ports and uses its own published controls guard',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const f=workspaceConstraintUIFixture(composed),p=f.probe.ports;
+  assert.equal(p.controls.isGeometryMode,f.owners.interaction.isGeometryMode);assert.equal(p.targets.clearSelection,f.owners.interaction.clearSelection);
+  assert.equal(p.targets.updateToolbar,f.owners.presentation.updateToolbar);assert.equal(p.targets.updateConstraintButtons,f.prepared.updateConstraintButtons);
+  assert.deepEqual(f.events,[]);
+  f.state.geometry=false;assert.equal(f.prepared.updateConstraintButtons('ignored'),undefined);
+  assert.equal(f.buttons[0].attrs['aria-disabled'],'true');
+  f.state.geometry=true;f.session.replaceCommand({type:'horizontal'});f.prepared.updateConstraintButtons();
+  assert.equal(f.buttons[0].attrs['aria-disabled'],'false');assert.equal(f.buttons[0].attrs['aria-pressed'],'true');
+  f.selection.set('points',[{}]);p.targets.clearSelection();assert.equal(f.selection.hasSelection(),false);
+  p.targets.updateToolbar();assert.deepEqual(f.events.at(-1),['toolbar']);
+  const original=f.w.ConstraintControlsView,marker=new Error('native controls');
+  f.w.ConstraintControlsView={...original,create(){throw marker;}};
+  try{assert.throws(()=>f.shared.createEditing(f.late),e=>e===marker);
+   f.session.replaceCommand({type:'fixed'});f.prepared.updateConstraintButtons();assert.equal(f.buttons[0].attrs['aria-pressed'],'false');assert.equal(f.fix.attrs['aria-pressed'],'true');
+  }finally{f.w.ConstraintControlsView=original;}
+  results.push({events:f.events,button:f.buttons[0].attrs,fix:f.fix.attrs,selected:f.selection.hasSelection()});
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('constraint Workspace UI defaults skip explicit own values, ignore inherited wiring and stop at getter failures without replacing the published owner',()=>{
+ const f=workspaceConstraintUIFixture(true),w=f.w,ports={},calls=[],marker=new Error('owner port');
+ const originals=Object.fromEntries(['ConstraintTargetCommand','ConstraintControlsView'].map(n=>[n,w[n]]));
+ for(const[n,key]of [['ConstraintTargetCommand','targets'],['ConstraintControlsView','controls']]){
+  w[n]={...originals[n],create(options){calls.push(key);ports[key]=options;return originals[n].create(options);}};
+ }
+ try{
+  for(const name of ['isGeometryMode','clearSelection','updateToolbar','updateConstraintButtons'])for(const value of [undefined,null,()=>true]){
+   f.shared.createEditing({...f.late,[name]:value});assert.equal(name==='isGeometryMode'?ports.controls.isGeometryMode:ports.targets[name],value);
+  }
+  const inherited=Object.assign(Object.create({clearSelection:()=>{throw new Error('inherited');}}),f.late);
+  f.shared.createEditing(inherited);assert.equal(ports.targets.clearSelection,f.owners.interaction.clearSelection);
+  for(const[owner,name]of [[f.owners.interaction,'isGeometryMode'],[f.owners.interaction,'clearSelection'],[f.owners.presentation,'updateToolbar']]){
+   const descriptor=Object.getOwnPropertyDescriptor(owner,name),override=descriptor.value;
+   Object.defineProperty(owner,name,{configurable:true,get(){throw marker;}});
+   try{
+    calls.length=0;assert.throws(()=>f.shared.createEditing(f.late),e=>e===marker);assert.deepEqual(calls,[]);
+    f.prepared.updateConstraintButtons();
+    f.shared.createEditing({...f.late,[name]:override});assert.equal(name==='isGeometryMode'?ports.controls.isGeometryMode:ports.targets[name],override);
+   }finally{Object.defineProperty(owner,name,descriptor);}
+  }
+ }finally{for(const[n,original]of Object.entries(originals))w[n]=original;}
+});
