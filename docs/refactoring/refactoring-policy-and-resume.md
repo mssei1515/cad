@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のCanvas段階組立て単位ではapp.jsは1,045行、非空白676行。AST監査ではroot174文・331束縛、構築401非空白行とbind8行、別名・設定73行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30のCanvas表示段階組立て単位ではapp.jsは1,034行、非空白665行。AST監査ではroot171文・330束縛、構築391非空白行とbind8行、別名・設定72行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：CanvasのBrowser・モデル・session組立てを段階入口へ集約（2026-11-30）
+### Canvas描画計測・scheduler・Viewport・寸法入力の段階組立て（2026-11-30）
+
+開始基準developはaeca1e260a972914433ed6a516871e1c21998292、作業branchはcodex/canvas-view-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのsession段階にprepareRenderingForSceneを追加した。同じctx／readServicesで既存CanvasRenderProbeを生成した直後、元の描画準備を行う。返すprepareViewは同じsessionのpointer schedulerを生成し、flushを元の位置で取得してから表示準備を行う。createViewportでは同じschedulerの現在flushと最小長を渡し、createWorkspaceでは同じprobeの寸法計測と同じdrawCanvasを入力・表示へ接続する。rootは各段階の開始と他機能の生成を引き続き明示する。
+
+既存のprepareRendering／createDisplayと七つのleaf moduleを維持する。各native constructorの順、実scheduler・Viewport・Workspace、receiver・引数数・返値・原例外・部分公開を保つ。early flush別名とViewport生成時のflush読取りを区別し、Geometry／寸法参照と入力callbackは元と同じ時点まで遅延する。profiler.phaseは既存frozen recordの同じ関数を使う。新しいmodel state、mutable slot、全体context、global、rollbackは導入しない。段階ごとのreadonlyな接続recordは増えるが、rootでの重複した対応付けをCanvas入口が持ち、状態は既存ownerが持つ。
+
+app.jsは1,045→1,034行（11行減）、非空白676→665行（11行減）、空行削減はない。root174→171文、束縛331→330、構築401→391非空白行、別名設定73→72行。bind8行・test hooks149行は不変。旧rootへの逆変換一致、七leaf moduleとscript一覧不変、新しい未束縛参照なしを照合した。全体目標200〜500行は未完了。
+
+構文641ファイル・全単体2,736件・関連単体145件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存七moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功はCanvas配置整理時の970d024まで。次は同じCanvas段階で共有すべき機能単位の接続と残るownerを再監査する。順序を飛ばす一括生成や巨大contextへ変えず、小さなcallbackの移動だけを目的としない。
+
+### CanvasのBrowser・モデル・session組立てを段階入口へ集約（2026-11-30）
 
 開始基準developはee2f380371f030a5ffb849b0a8a2c5c691e59cec、作業branchはcodex/canvas-feature-stages。開始週枠残量69%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

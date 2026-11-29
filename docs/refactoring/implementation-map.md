@@ -2534,3 +2534,7 @@ BasicDrawingTools.prepareが持つ既存Spline editorから、editingQueries.edi
 ## Canvas packageの段階入口
 
 CanvasFeature.prepare → createForBrowser → createForWorkspace → createOperationSessionsで必要なroleをそろえる。WorkspaceのcreateContextMenu、session段階のprepareRendering／createDisplayが既存native生成へ接続する。Browser／DocumentWorkspace／readServices／interaction／sessions／presentationを共有し、rootがCanvas内部の配線を繰り返さない。各開始はrootに残し、実状態・公開・bind／startは既存ownerが所有する。
+
+### Canvas描画計測・scheduler・Viewport・寸法入力の段階組立て（2026-11-30）
+
+CanvasFeatureのprepareRenderingForScene → prepareView → createViewport → createWorkspaceが、実RenderProbe・描画関数・session scheduler・Viewport・寸法入力の接続を各段階で共有する。rootは各段階と途中の他機能を元の順に開始する。raw APIと既存leaf owner、状態・UI・保存v26を維持し、app.jsは1,034行／非空白665行。
