@@ -286,3 +286,16 @@ test('Canvas frame preparation retains its own scene roles across later scenes a
  f.scheduler.recordDraw=function(){assert.equal(this,f.scheduler);throw f.marker;};assert.throws(()=>firstFrame.options.recordDraw(),error=>error===f.marker);
  f.scheduler.recordDraw=()=>17;assert.equal(secondFrame.options.recordDraw(),17);assert.equal(first.createHitScene(()=>f.scene,{}),f.scene);
 });
+
+test('Canvas scene publishes only readonly view references over the same native actors without querying a model or acquiring a second context',()=>{
+ const f=sceneFixture(),layout=Object.freeze({resizeCanvas(){}});f.modelWorkspace.layout=layout;f.controls.state={showHiddenElements:false};
+ const feature=f.viewport.createSceneWorkspace({},{}).createScene(f.roles),view=feature.view;
+ assert.ok(Object.isFrozen(view));assert.ok(Object.isFrozen(feature));
+ const expected={document:f.document,canvas:f.canvas,ctx:f.ctx,viewport:f.viewport.viewport,interaction:f.interaction,controls:f.controls,scheduler:f.scheduler,
+  layout,dimensions:f.modelWorkspace.dimensions,draw:f.options.presentation.draw};
+ assert.deepEqual(Object.keys(view),Object.keys(expected));for(const [key,value]of Object.entries(expected))assert.equal(view[key],value,key);
+ assert.equal(f.trace.filter(x=>x==='context').length,1);assert.deepEqual(f.trace.slice(-2),['workspace','scene']);assert.equal(f.state.publishedScene,feature.scene);
+ f.controls.state.showHiddenElements=true;assert.equal(view.controls.state.showHiddenElements,true);assert.throws(()=>{view.ctx={};},TypeError);
+ for(const name of ['CanvasTestDriver','AnnotationTestDriver','DimensionTestDriver'])assert.equal(Object.hasOwn(f.w,name),false);
+ f.state.scene={geometry:{}};const next=f.viewport.createSceneWorkspace({},{}).createScene(f.roles);assert.notEqual(next.scene,feature.scene);assert.equal(feature.scene,f.scene);assert.equal(view.ctx,next.view.ctx);assert.equal(view.dimensions,next.view.dimensions);
+});

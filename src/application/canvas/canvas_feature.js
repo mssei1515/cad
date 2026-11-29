@@ -1,7 +1,7 @@
 /* Compose Canvas browser, model and session stages over the existing owners. */
 (() => {
   "use strict";
-  function prepareScenes(workspace, { annotations, drawing, prepareHatchFrame, browserView }) {
+  function prepareScenes(workspace, { annotations, drawing, prepareHatchFrame, browserView, controls }) {
     const { createSceneWithAppearance, createSceneLayersForEditing, createDimensionTraversal } = workspace;
     function createScene({ solveState, analysis, instances, projection, operands, selection, navigation, dragging }) {
       const scene = createSceneWithAppearance({
@@ -11,6 +11,9 @@
         sameArcEndpoint: operands.candidates.sameArcEndpoint, arcEndpointPoint: window.GeometryKernel.arcEndpointPoint, fixedState: selection.fixedState,
         editingQueries: { ...dragging.queries, editedSpline: drawing.editingQueries.editedSpline }, annotationBounds: annotations.annotationBounds,
       });
+      const view = Object.freeze({ document: browserView.document, canvas: browserView.canvas, ctx: browserView.ctx,
+        viewport: browserView.viewport, interaction: browserView.interaction, controls, scheduler: browserView.scheduler,
+        layout: workspace.layout, dimensions: workspace.dimensions, draw: browserView.presentation.draw });
       function createLayers(options) {
         return createSceneLayersForEditing({ ...options, scene, prepareHatchFrame, geometryInstanceCommand: instances.command });
       }
@@ -62,7 +65,7 @@
         return bindInput(create, { ...options, topmostDrawingOrderOwner: contextScene.drawingOrder.topmostOwner,
           drawingOrderOwner: window.DrawingOrder.drawingOrderOwner }, readGestureOptions, bindingOptions);
       }
-      return Object.freeze({ scene, createLayers, createHitScene, createSelectionFrame, createOffsetForAuthoring, createCenterlineWithPreview, createStartup, createAnnotationEditor, startContextInteraction, bindInput, startContextScene, bindSceneInput });
+      return Object.freeze({ scene, view, createLayers, createHitScene, createSelectionFrame, createOffsetForAuthoring, createCenterlineWithPreview, createStartup, createAnnotationEditor, startContextInteraction, bindInput, startContextScene, bindSceneInput });
     }
     return Object.freeze({ workspace, createScene });
   }
@@ -123,7 +126,7 @@
                 }
                 function createSceneWorkspace(panel, options) {
                   const workspace = createWorkspace(panel, options);
-                  return prepareScenes(workspace, { annotations, drawing, prepareHatchFrame,
+                  return prepareScenes(workspace, { annotations, drawing, prepareHatchFrame, controls,
                     browserView: Object.freeze({ document, canvas, ctx, presentation, navigation, scheduler, flush, pngExport, viewport, interaction, fitVisibleGeometryToViewport }) });
                 }
                 return Object.freeze({ viewport, navigation, fitVisibleGeometryToViewport, createWorkspace, createSceneWorkspace });

@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のSelection・Parameter求解依存単位ではapp.jsは659行、非空白610行（八つの段階コメントを含む）。AST監査ではroot171文・319束縛、構築340非空白行とbind8行、別名・設定72行、条件付きtest hooks139行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
+2026-11-30のCanvas test view単位ではapp.jsは653行、非空白604行（八つの段階コメントを含む）。AST監査ではroot171文・318束縛、構築340非空白行とbind8行、別名・設定72行、条件付きtest hooks133行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### Canvasのviewを既存三driverへ接続（2026-11-30）
+
+開始基準developは8a4f331d962514723896c0a3042f33da0b79f96f、作業branchはcodex/canvas-test-view。開始週枠残量61%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階は、実sceneとreadonlyなviewを返す。viewの十参照はdocument・canvas・ctx・Viewport・interaction・controls・scheduler・layout・dimensions・drawに限定し、同じCanvasの既存actorとcallbackを保持する。model値・scope・Selection・表示stateのsnapshotを作らず、各actorの操作時queryを使う。recordだけをfreezeし、ctxやcontrols等のstateは既存ownerが更新する。Solver・DocumentWorkspace・Parameter・履歴・ファイル・test registryをviewへ加えない。既存CanvasDisplayの生成・公開・guardとraw APIを維持し、test moduleをproduct側から参照しない。CanvasTestDriverのsession段階createSceneForCanvas、AnnotationTestDriver.createForCanvas、DimensionTestDriver.createBrowserSupportForCanvasが、実sceneとviewを既存factoryへ接続する。native actor・receiver・引数数・実返値・元例外とdriver生成順を維持する。Canvas driverは同じprepared APIのmemberとしてraw createSceneを呼び、注記／寸法は元のnamespaceのmemberとしてraw入口を呼ぶ。driver選択と固有のmodel操作・command・layerは条件付きrootに残し、全driver registryや巨大なcontextは追加しない。
+
+rootのctx二箇所とdimension label別名、DOM／Viewport／寸法表示と入力／描画更新／schedulerの個別対応付けを除き、三つの支援に同じCanvas scene featureを渡す。普通の描画・編集は既存ownerのまま。public viewによるAPI面は増えるが、Canvas内のobserverやview拡張が使える実actorに限定し、private browserViewへ別用途の参照は加えない。controlsは既存の表示段階から同じ参照を渡す。配置はproduct側をapplication/canvas、支援側をtestingの既存fileとし、新しいfileやloaderを導入しない。
+
+app.jsは659→653行（6行減）、非空白610→604行（6行減）、空行削減はない。root171文は不変、束縛319→318。構築340非空白行・別名設定72行・bind8行・startup12行は不変、条件付きtest hooks139→133行。root可変参照・代入はゼロ。旧root／CanvasFeature／三driver本体への逆変換一致、raw display・render支援・test publicationとscript一覧不変を照合する。旧／新rootの実browserでnative product／render factory十回とtest driver十九回の実引数の型・別名関係、公開API204項目の順序・descriptor・関数名／引数数が一致。200〜500行の全体目標は未完了。
+
+viewが同じ十actorだけを保持し、modelを読まずCanvas contextを再取得しないこと、controls stateの更新を同じ参照で観測すること、別scene生成後も先のsceneが保持されることを確認する。既存三driverのcold construction・live scope・描画／寸法／注記結果・元例外の検証へCanvas経路を加える。既存期待値・性能上限・timeoutは変えない。
+
+構文641ファイル・全単体2,761件・関連単体55件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E342件（22file、4.9m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変、native factory29回の引数・公開test API204項目の旧／新一致を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）までで、この変更後の関連検証と区別する。次もテスト支援の依存を実featureの境界で整理し、全体contextへの単なる移動を避ける。
+
 
 ### Selection編集・Parameter適用へ求解編集依存を接続（2026-11-30）
 
