@@ -149,7 +149,19 @@
           const drawingToolBinding = workspace.createDrawingBinding();
           drawingToolBinding.bind();
         }
-        const workspace = Object.freeze({ ...controls, createDrawingBinding: createWorkspaceDrawingBinding, startWithDrawingTools });
+        function startBrowserControls({ files, readExports, images, tree, createSketch, createFixedSelection, readFixedSelection, bindConstraints }) {
+          workspace.startWithDrawingTools();
+          const { png: { command }, start } = files.prepareExportControls(readExports());
+          start();
+          images.bindControls();
+          tree.bindCreation(createSketch);
+          window.SidebarController.create({ document, setHint }).bind();
+          createFixedSelection(readFixedSelection());
+          bindConstraints();
+          layout.bindWindow();
+          return command;
+        }
+        const workspace = Object.freeze({ ...controls, createDrawingBinding: createWorkspaceDrawingBinding, startWithDrawingTools, startBrowserControls });
         return workspace;
       }
       toolbar = Object.freeze({ updateHistory: history.update, createIcons, createControls, prepareControls, createEditingBinding, createDrawingBinding, prepareWorkspace, update, updateStatus });

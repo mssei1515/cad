@@ -964,32 +964,20 @@
       blockCreation: blockDefinitionCommand, offset: offsetCommand, spline: splineCommand, hatch: hatchCommand },
   });
   const { close: closeAppMenus } = workspaceControls;
-  workspaceControls.startWithDrawingTools();
 
 
-  const { png: { command: pngExportCommand }, start: startFileExportControls } = documentFileFeature.prepareExportControls({
-    createPngExport, referenceImage: referenceImageFeature, drawingSnap, pngExport: pngExportLifecycle,
-    dxfImport: dxfImportFeature, flushPointerMove: flushScheduledCanvasPointerMove,
+  const pngExportCommand = workspaceControls.startBrowserControls({
+    files: documentFileFeature, readExports: () => ({
+      createPngExport, referenceImage: referenceImageFeature, drawingSnap, pngExport: pngExportLifecycle,
+      dxfImport: dxfImportFeature, flushPointerMove: flushScheduledCanvasPointerMove,
+    }),
+    images: referenceImageInput, tree: sketchTreeView, createSketch,
+    createFixedSelection, readFixedSelection: () => ({
+      checkpoint: editingCheckpoint, insertion: constraintInsertion, solving: sketchSolving,
+      acceptError: CONSTRAINT_ACCEPT_ERROR, refreshConstraintAnalysis, recordHistory,
+    }),
+    bindConstraints: bindConstraintControls,
   });
-  startFileExportControls();
-  referenceImageInput.bindControls();
-  sketchTreeView.bindCreation(createSketch);
-
-  window.SidebarController.create({ document, setHint }).bind();
-
-
-
-  createFixedSelection({
-    checkpoint: editingCheckpoint, insertion: constraintInsertion, solving: sketchSolving,
-    acceptError: CONSTRAINT_ACCEPT_ERROR, refreshConstraintAnalysis, recordHistory,
-  });
-
-  bindConstraintControls();
-
-
-
-  canvasWorkspaceLayout.bindWindow();
-
   function createTestApi() {
     const documentTestSupport = window.DocumentTestDriver.createBrowserSupportForWorkspace({
       documentWorkspace, geometry: geometryCreation, presentation, document, history: historyFeature, blocks: blockEditingFeature,

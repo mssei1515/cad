@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のSketchツリー削除単位ではapp.jsは1,162行、非空白729行。AST監査ではroot195文・358束縛、構築419非空白行とbind35行、別名・設定73行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のWorkspace controls開始単位ではapp.jsは1,150行、非空白726行。AST監査ではroot187文・357束縛、構築427非空白行とbind30行、別名・設定73行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,27 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Sketch削除とブラウザツリーの結線を同じownerへ集約（2026-11-29）
+### 最新：Workspaceブラウザcontrolsの開始順をPresentationへ集約（2026-11-29）
+
+開始基準developは89490ec0ee3b2f03f452cb8a6bcb2a34bf8d7684、作業branchはcodex/workspace-browser-controls-startup。開始週枠残量85%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+PresentationFeatureのToolbar WorkspaceにstartBrowserControlsを加え、通常UIの開始順を同じownerで調整する。既存startWithDrawingTools→ファイル出力準備／開始→参照画像controls→Sketch作成binding→Sidebar生成／bind→固定選択生成→拘束controls→layout.bindWindowの順を保つ。編集モデル・履歴・保存の処理本体は既存ownerに残し、新しいglobal・可変状態・registry・アプリ全体contextは追加しない。
+
+ファイル出力のoptions readerはメニュー／描画tools開始後、固定選択のreaderはSidebar binding後にbare・ゼロ引数で呼ぶ。prepareExportControlsのreceiver・一引数、png→command→start取得の順とstartのbare・ゼロ引数呼出し、各native ownerのmember呼出し、fixed factoryのbare・一引数と拘束bindingのbare・ゼロ引数を保つ。戻り値は同じ実PNG commandであり、PNGやSidebar等の状態を複製・cacheしない。
+
+closeAppMenusのroot公開は開始前のまま。PNG commandのroot別名は開始完了後になるが、ASTで唯一の読取りがさらに後段のcreateCommandPanelsForEditingと確認した。早期のPNG操作は従来どおりPngExport ownerの完成参照を使い、root別名の公開を待つ必要がない。途中例外では元例外を伝え、後続生成・bindingを実行しない。既に完了したstart／listener登録を新たにrollbackせず、既存の部分状態を維持する。旧の単独start／prepare APIも不変。
+
+Sidebarの生成はrootから同じPresentationのdocument／setHintを使う箇所へ移すだけで、静的な既存module参照と実Sidebarのbindを維持する。フォルダ配置は既存application ownerに合致するため変更しない。ソース逆変換で旧Presentation本体とrootの開始段階以外は不変。UI・操作・履歴・保存形式v26を変更しない。
+
+app.jsは1,162→1,150行（12行減）、非空白729→726行（3行減）。9行は変更したoptionsブロック内の空行整形であり、責務分離の成果と区別する。root195→187文・358→357束縛。AST分類は構築108文・419→427行、bind11→6文・35→30行、その他call10→9文・30→26行、start5→3文・16→14行、別名73行・test hooks151行。構築分類には新しい開始factoryの引数配線も含まれ、実constructor数の増加を意味しない。新たな未束縛参照なし。200〜500行の全体目標は未完了。
+
+関連単体48件が成功。native menu／Toolbar／Sidebarを使い、従来の明示呼出しと同じ起動・getter順、実PNG identity、Sidebar折畳みと既存label、Sketch作成・Tool操作を確認した。20段階の失敗で元例外・後続停止と、それ以前のlistenerや部分状態が同じであることを照合した。直前のframe／Sketch単位の文書に転記された単体総数も、実ログの2,670／2,672件へ訂正した。過去のテスト結果・期待値を変更していない。
+
+構文639ファイル・全単体2,674件・関連単体48件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E185件（8file、2.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+次は残るroot構築・UI生成とtest hooks151行の境界を確認する。個々のfactoryの引数削除だけでなく、同じownerのライフサイクルをrootが複数箇所で管理している部分を選ぶ。通常ownerにテスト専用依存を持ち込まず、全test driver registryや巨大contextは作らない。scope・完成公開・bind／start・保存互換性と全体の数百行目標を維持する。
+
+### Sketch削除とブラウザツリーの結線を同じownerへ集約（2026-11-29）
 
 開始基準developは78dcb5a3cf60d401a459f51fd488faedcb4d2a64、作業branchはcodex/sketch-tree-deletion-assembly。開始週枠残量87%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 
@@ -114,7 +134,7 @@ app.jsは1,164→1,162行（2行減）、非空白731→729行。root197→195�
 
 関連単体35件が成功。native削除command／Treeを使い、表示scopeの分離、coldな生成、同一remove、確認キャンセルの無変更、確定時の実Geometry削除と履歴一回を確認した。削除生成／remove getter／icons／固定options／固定command／Tree options／native Treeの失敗順と、前のmenu保持・部分公開も検証した。
 
-構文639ファイル・全単体2,668件・関連単体35件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E193件（7file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+構文639ファイル・全単体2,672件・関連単体35件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E193件（7file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
 
 次は残る構築419行・108文とtest hooks151行について、実ownerのまとまりを複数箇所でrootが管理している接続を再評価する。UIの生成・公開とbind／start、編集scopeの取得時機を分けて確認する。単一field省略や他の巨大bootstrapへの移動だけで数百行を達成したと扱わず、関連する実actorの組立てを同じownerへまとめる。既存のreset・履歴・保存の操作境界を壊さない。
 
@@ -134,7 +154,7 @@ app.jsは1,166→1,164行（2行減）、非空白733→731行。root198→197�
 
 関連単体74件が成功。実DrawingStackとPlacementPreviewRendererを使い、coldな生成順・options取得時機・bare呼出し・実actor同一性・同じHatch描画・投影の遅延と最終frame公開を確認した。stack／options reader／annotations getter／renderer／layerの途中失敗が元例外を伝え、後続生成を行わず、以前の完成frameを保持することも検証した。
 
-構文639ファイル・全単体2,668件・関連単体74件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E208件（7file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+構文639ファイル・全単体2,670件・関連単体74件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E208件（7file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
 
 次は残る構築420行・109文とtest hooks151行について、同じownerに属する生成・利用が複数に分かれている箇所を再監査する。今回のように実actorのまとまりと初期化時機を保って集約し、少数field省略や別名置換だけを全体目標の代替にしない。寸法TraversalとRectangle選択の集約では、DimensionLayerの公開時機と後段の診断参照を実ソース・テストで確認し、元より公開を遅らせない。巨大context・全test registry・余白削除は行わない。
 
