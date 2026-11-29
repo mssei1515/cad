@@ -7,7 +7,7 @@ vm.createContext(sandbox);
 for (const file of ['src/geometry/geometry_kernel.js', 'src/geometry/spline_geometry.js', 'src/solver/constraint_solver.js',
   'src/geometry/bounds.js', 'src/geometry/hatch_region.js', 'src/geometry/reference_image_geometry.js',
   'src/editing/selection.js', 'src/editing/rectangle_selection_query.js', 'src/editing/canvas_selection_interaction.js',
-  'src/editing/instance_command_input.js', 'src/commands/selection_rectangle.js', 'src/application/rectangle_selection_feature.js']) {
+  'src/editing/instance_command_input.js', 'src/commands/selection_rectangle.js', 'src/application/canvas/rectangle_selection_feature.js']) {
   vm.runInContext(fs.readFileSync(file, 'utf8'), sandbox, { filename: file });
 }
 function fixture() {

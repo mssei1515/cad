@@ -9,6 +9,16 @@
 
 
 
+## Canvasのapplication組立てを責務別フォルダへ配置（2026-11-30）
+
+Canvas表示・hit照会・interaction session・command inputs・context menu・Selection・矩形選択を組み立てる七つの既存モジュールをsrc/application/canvas/へ配置した。application層の45 JavaScriptは親38・Canvas配下7となる。DOM部品はui、描画器はrendering、モデルとsessionはediting等の既存ownerに残し、アプリ共通shortcutを持つKeyboardInputやSketch／Block／Document等の組立ては親に残す。READMEに各責務と層の境界を明記した。
+
+各モジュールのGit blobとnamespaceは移動前と同一。index.html、構文一覧、ソースを直接読む既存単体二file、unified-uiの読込期待をパスだけ更新した。340件のscript一覧は移動先のパスに対応する一対一の置換だけで、実行順と起動ごとのcache queryを変更しない。対象以外のsource／test本体は不変。過去の監査・検証記録は旧基準のsnapshotとして保ち、現在のimplementation mapと正式specの配置参照を更新した。
+
+app.jsは1,052→1,052行（増減0）、非空白683行。root172文・337束縛、構築411行・別名設定70行・bind8行・test hooks149行は不変。これは既存の責務が明確になった後の配置整理であり、新たな責務分離や行数削減の成果とは扱わない。namespaceや状態、生成・公開・bind順、UI、保存形式v26は不変。ES Modules化・新loader・互換shimは加えず、従来のclassic script方式を維持する。
+
+構文639ファイル・全単体2,726件・関連単体171件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。全E2E589件（50file、22.8m、exit 0）が成功。711入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、七つの移動モジュールのGit blobと340script読込順の保持を照合した。
+
 ## Canvas pointerの生成と入力bindを同じWorkspaceで接続（2026-11-30）
 
 CanvasInteractionFeatureのoperation sessionsにcreatePointerWorkspaceForEditing(preparation, options)を追加した。実GeometryDragFeatureのcreatePointerEntriesForWorkspaceを従来と同じ段階で呼び、そのGeometry／寸法／Block dragとConstraint inputを、後段のcreateBoundInputForWorkspaceへ接続する。二つの段階の間にあるTrim生成とCanvas context menuの接続・startはrootに残し、初期化順を変えない。
