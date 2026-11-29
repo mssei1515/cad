@@ -24,7 +24,6 @@
   });
   const { profiler: interactionProfiler,
     log, updateUI, updateGeometrySelectionUI, updateToolbar, updateStatusUI, updateHistoryButtons } = presentation;
-  const { work: profileInteractionWork } = interactionProfiler;
   const { applicationText } = presentation.settings;
   const authoringFeedback = presentation.createAuthoringFeedback();
   const documentWorkspace = createDocumentWorkspace({
@@ -46,7 +45,7 @@
   const { services: geometryReadServices, createEditingScope, createPersistenceForWorkspace, createRebinding,
     persistence: documentPersistence } = createReadContext({
     showHiddenElements: () => viewState.showHiddenElements, viewportScale: () => viewport.scale,
-    profileRead: read => interactionProfiler.active ? profileInteractionWork("geometryReads", read) : read(),
+    profileRead: interactionProfiler.forCategory("geometryReads"),
   });
   const { serializeConstraint, decorateSerializedConstraint, serializeModel,
     loadModelData, normalizeGeometryInstance } = documentPersistence;
