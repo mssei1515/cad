@@ -170,5 +170,34 @@
     function createScene(options) { return createAnnotatedWorkspaceScene({ ...options, ...shared }, publishRegions); }
     return Object.freeze({ hitReferenceImageAt, createScene });
   }
-  window.CanvasHitInteraction = Object.freeze({ create, createScene, createSceneForWorkspace, createSceneWithAnnotationsForWorkspace, prepareSceneWithAnnotationsForWorkspace });
+  function prepareAuthoringSceneForWorkspace(shared = {}) {
+    let completedGeometry;
+    function readGeometry(binding) {
+      if (completedGeometry === undefined) throw new ReferenceError(`Cannot access '${binding}' before initialization`);
+      return completedGeometry.value;
+    }
+    function hitPoint(x, y) { const { hitPoint } = readGeometry("hitPoint"); return hitPoint(x, y); }
+    function hitLine(x, y) { const { hitLine } = readGeometry("hitLine"); return hitLine(x, y); }
+    function hitCircle(x, y) { const { hitCircle } = readGeometry("hitCircle"); return hitCircle(x, y); }
+    function hitArc(x, y) { const { hitArc } = readGeometry("hitArc"); return hitArc(x, y); }
+    function hitEndpointPoint(x, y) { const { hitEndpointPoint } = readGeometry("hitEndpointPoint"); return hitEndpointPoint(x, y); }
+    function hitExplicitPoint(x, y) { const { hitExplicitPoint } = readGeometry("hitExplicitPoint"); return hitExplicitPoint(x, y); }
+    function forSessions(sessions) {
+      const preparation = prepareSceneWithAnnotationsForWorkspace({ ...shared, sessions });
+      function createScene(options) {
+        const scene = preparation.createScene(options);
+        function createQueries() {
+          const queries = scene.createQueries();
+          const { hitPoint, hitLine, hitCircle, hitArc, hitEndpointPoint, hitExplicitPoint } = queries.geometry;
+          completedGeometry = { value: { hitPoint, hitLine, hitCircle, hitArc, hitEndpointPoint, hitExplicitPoint } };
+          return queries;
+        }
+        return Object.freeze({ ...scene, createQueries });
+      }
+      return Object.freeze({ ...preparation, createScene });
+    }
+    return Object.freeze({ previewHits: Object.freeze({ hitPoint, hitLine, hitCircle, hitArc }),
+      endpointHits: Object.freeze({ hitEndpointPoint, hitExplicitPoint }), forSessions });
+  }
+  window.CanvasHitInteraction = Object.freeze({ prepareAuthoringSceneForWorkspace, create, createScene, createSceneForWorkspace, createSceneWithAnnotationsForWorkspace, prepareSceneWithAnnotationsForWorkspace });
 })();

@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のCanvasテスト支援組立て単位ではapp.jsは1,063行、非空白685行。AST監査ではroot172文・345束縛、構築413非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30の作図hit照会公開単位ではapp.jsは1,061行、非空白683行。AST監査ではroot172文・339束縛、構築411非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,25 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Canvasの段階的なブラウザテスト支援を既存ownerへ集約（2026-11-29）
+### 最新：作図用hit照会の遅延参照と公開をCanvas ownerへ移管（2026-11-30）
+
+開始基準developはf305e59df831bdfdfa2be92a1e25c07907daff21、作業branchはcodex/authoring-hit-publication。開始週枠残量71%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasHitInteraction.prepareAuthoringSceneForWorkspaceを追加した。preview用四照会とendpoint用二照会をfrozen recordで準備し、sceneの実クエリ群の生成完了後に、その六関数だけを同じowner内へ公開する。生成前は旧rootと同じbinding名のReferenceError、生成後はbare call・二引数・返却値・原例外を保持する。照会自体のモデル、scope、可視性、編集権限、求解規則は既存GeometryHitQueryが持つ。
+
+CanvasInteractionFeature.createOperationSessionsWithSceneForAuthoringはこの準備を同じ実interaction／readServicesで生成し、実DrawingPreviewへ四照会を渡す。session生成後にendpoint用authoringHitsを公開する。Canvas mediaの既存prepareSceneWithAnnotationsの段階で同じ準備へ実sessionを渡し、Annotation／Region／Geometryクエリを従来と同じ後段で構築する。通常のraw生成入口と既存のregion公開本体は維持する。明示されたpreview hitsも維持する。
+
+rootの六つのlate callbackとhitPoint／hitLine／hitCircle／hitArc／hitEndpointPoint／hitExplicitPointの別名を除いた。GeometryCreationには同じendpoint用recordを渡し、endpointの生成・照会規則を再実装しない。公開slotはCanvas hit owner内の六関数参照だけで、モデル複製や任意のapp contextはない。クエリ生成失敗時は以前の公開を保持する。新入口の再生成では完成した新しいクエリ群を公開し、独立した準備の状態は共有しない。
+
+app.jsは1,063→1,061行（2行減）、非空白685→683行（2行減）。空行削減はない。root172文は不変、束縛345→339、構築413→411非空白行。別名・設定70行、bind8行、条件付きtest hooks149行は不変。主な成果は六つの初期化後方参照をrootから除いて照会のownerへ集めたこと。追加のstageと公開slotが必要になる不利も明記し、単なる行数達成とは扱わない。200〜500行の全体目標は未完了。
+
+旧rootへの逆変換、既存のscene／query生成本体の不変、旧session生成経路の逆変換一致、新しい未束縛参照なし、六callbackと六束縛の除去を照合した。既存annotation policy・model identity・失敗比較へ新経路を加え、実GeometryHitQueryのlive scopeと返却Object、bare二引数呼出し、初期化前guard、五段階の生成失敗後の以前の公開、再生成と独立性を確認した。実DrawingPreview／PendingCommandSession等の冷たい構築・明示override・共有actor／実sessionと失敗後の以前のpending公開も検証した。既存application配置を使い、フォルダと保存形式v26・UIは変えない。
+
+構文639ファイル・全単体2,724件・関連単体79件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E229件（10file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+次は、通常構築411非空白行で同じownerへ集約できる生成段階を再検討する。rootの後段定数を読むcallbackはまだ残る。公開時機の変更だけで循環依存がすべて解消したとは扱わず、実機能のownerと初期化・bind順を確認する。
+
+### Canvasの段階的なブラウザテスト支援を既存ownerへ集約（2026-11-29）
 
 開始基準developはebce0424d61b42cf2a7d62fb4cb5c9351a952b5f、作業branchはcodex/canvas-test-workspace。開始週枠残量72%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

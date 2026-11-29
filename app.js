@@ -78,7 +78,7 @@
     updateGeometrySelectionUI, draw,
   });
   const { lifecycle: drawOperationLifecycle, selectionFeature, selection: canvasSelection, clearSelection, isGeometryMode, resetBlankCandidate,
-    pointUsage, cancelPendingCommand, createOperationSessionsForAuthoring: createOperationSessions } = canvasInteraction;
+    pointUsage, cancelPendingCommand, createOperationSessionsWithSceneForAuthoring: createOperationSessions } = canvasInteraction;
   presentation.bindWorkspaceUI({
     annotations: annotationPreparation, properties: propertiesPreparation, navigation: sketchNavigation, readSketchTree: () => sketchTreeView,
     prepareParameterNamespace, refreshConstraintAnalysis, updateDocumentName: () => updateDocumentNameUI(), updateBlockUI,
@@ -114,8 +114,6 @@
     resetSplineEditing, preview: authoringPreview } = window.BasicDrawingTools.prepare();
   const operationSessions = createOperationSessions({
     authoringPreview, readOffsetSelection: () => offsetSelection,
-    hits: { hitPoint: (x, y) => hitPoint(x, y), hitLine: (x, y) => hitLine(x, y),
-      hitCircle: (x, y) => hitCircle(x, y), hitArc: (x, y) => hitArc(x, y) },
     clearPlacement: () => geometryInstanceCommand.clearPlacement(), cancelAnnotation: () => annotationCommand.cancel(),
     cancelPngExport: pngExportLifecycle.cancel, resetOffset: () => offsetSelection.reset(),
     hideInput: hideDimensionValueInput, updateToolbar, updateConstraintButtons,
@@ -248,7 +246,7 @@
   const { renderer: referenceImageRenderer, interaction: referenceImageInteraction, input: referenceImageInput } = referenceImageFeature;
   const { geometry: geometryCreation, authoring: authoringTools, projectionEditing: sketchProjectionEditing } = createDrawingAuthoring({
     documentWorkspace, interaction: canvasInteraction, construction: constructionCommand,
-    hitEndpointPoint: (x, y) => hitEndpointPoint(x, y), hitExplicitPoint: (x, y) => hitExplicitPoint(x, y),
+    ...operationSessions.authoringHits,
   }, () => ({
     projectionFeature: sketchProjectionFeature, references: constraintReferences,
     readServices: geometryReadServices, sessions: operationSessions, presentation, viewport,
@@ -487,7 +485,7 @@
 
   const sceneHitQueries = sceneHitInteraction.createQueries();
   const { hitDimension, hitBlockInstance, hitConstraintOperand } = sceneHitQueries;
-  const { hitSketchIdentityElement, hitEndpointPoint, hitExplicitPoint, hitPoint, hitLine, hitCircle, hitArc } = sceneHitQueries.geometry;
+  const { hitSketchIdentityElement } = sceneHitQueries.geometry;
 
 
 
