@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のSketch Workspace UI接続単位ではapp.jsは1,074行、非空白695行。AST監査ではroot175文・348束縛、構築407非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の派生編集commit公開単位ではapp.jsは1,073行、非空白694行。AST監査ではroot175文・348束縛、構築406非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Sketch Workspaceの重複UI配線を整理（2026-11-29）
+### 最新：派生Instanceのdraft commitと編集公開を生成ownerへ移管（2026-11-29）
+
+開始基準developは8f4fd7693cb80577e8458c7f821765145e3534b4、作業branchはcodex/derived-editing-lifecycle。開始週枠残量77%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+DerivedInstanceFeature.createForEditingのcreateCommandsが、後段の編集API公開とdraft commit先を所有する。commitDraftが省略された場合は同じcommand組の完了済みediting.commitへ全引数・返却値・原例外をそのまま転送する。Instance編集とtransformの両constructorと戻り値recordのfreezeが完了した後に、返された実editingだけをprivateな完了holderへ保存する。未公開時は従来のsynchronizedInstanceEditingのReferenceErrorを保ち、再生成が失敗した場合は以前のeditingを使う。command組ごとに独立し、新たなglobal・app contextは作らない。
+
+cancelPendingCommand／clearSelectionは同じinteraction、updateToolbarは同じPresentationから、propertyが存在しない場合だけ補う。createCommandsは従来destructureで継承propertyも読んでいたためin判定を用い、四項目のown／inheritedなundefined・null・関数をすべて保持する。明示的commitDraftを使う既存callerとstandalone createの経路は変更しない。rootは三つの重複UI指定と、後段constを読むcommit矢印を除いた。
+
+app.jsは1,074→1,073行（1行減）、非空白695→694行（1行減）。空行削減はない。root175文・348束縛は不変、構築407→406非空白行。別名71行・bind21行・test hooks151行は不変。rootのsynchronizedInstanceEditing先行readerは一つからゼロになった。他の生成・model操作本体とrootは逆変換で一致し、新たな未束縛参照はない。完了holderがcreateCommandsごとにあり、transform／freeze後だけ公開することをASTでも照合した。200〜500行の全体目標は未完了。
+
+native placement／source／editing／transformを用い、draft確定の成功・求解拒否／復元・履歴一回、元model参照の保持を旧root矢印と比較した。最初のtransform完了前のguard、実editing receiver・可変長引数・返却値・原例外、editing／transform生成失敗時の以前の公開先、次世代公開、command間の独立性を確認した。未公開と、公開済みのundefined／nullな編集結果も区別する。明示的・継承portとowner getter回避も検証した。既存applicationの派生編集ownerへ集約するためフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,705件・関連単体31件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E204件（6file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### Sketch Workspaceの重複UI配線を整理（2026-11-29）
 
 開始基準developは7d35a9c12c60af396e43594eba65eb799f099e27、作業branchはcodex/sketch-workspace-ui。開始週枠残量78%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

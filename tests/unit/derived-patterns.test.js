@@ -176,15 +176,15 @@ function featureFixture(success = true, buildFeature = (placement, source) => {
       previewFreeId:()=> 'preview',nextInstanceId:()=> 'next',activeSketchId:()=> 'S1',getMode:()=>shared.mode,setMode:value=>{shared.mode=value;},
       updateToolbar() {},applicationText:ja=>ja,Line:G.Line,lineHasDirection:ctx.window.GeometryKernel.lineHasDirection,elementSketchId:item=>item.sketchId,
       createGeometryInstanceBundle:instance=>options.geometryInstanceBundlesForScope({...options.currentScope(),geometryInstances:[instance]},[])[0],
-      commitDraft:(...args)=>editing.commit(...args)};
+      commitDraft:(...args)=>synchronizedInstanceEditing.commit(...args)};
     const source={guardSketchEdit:()=>true,exitDrawMode(){},updatePropertiesUI(){},
       sketchProjectionEntryFromItem(){},sketchProjectionSourceIsCovered:()=>false,
       geometryInstanceBundlesForScope:options.geometryInstanceBundlesForScope,blockProjectionBundles:options.blockProjectionBundles,
       geometryElementKey:item=>item.id,geometryInstanceBundle:options.geometryInstanceBundle,constraintGraphNodes:()=>[],
       guardDimensionSymbolDeletion:()=>true,annotationReferencesRemovedGeometry:()=>false,clearSketchSolveState(){}};
     const built=buildFeature(placement,source,{shared,selection,options,geometry}),{feature,sources}=built;
-    const {editing,changeProperty,transform}=built.createEditing ? built.createEditing(options) : feature.createEditing(options);
-    api={...built,feature,command:feature.command,sources,changeProperty,transform};return editing;
+    const {editing:synchronizedInstanceEditing,changeProperty,transform}=built.createEditing ? built.createEditing(options) : feature.createEditing(options);
+    api={...built,feature,command:feature.command,sources,changeProperty,transform};return synchronizedInstanceEditing;
   });
   assert.equal(shared.scopeReads,0);shared.ready=true;
   return{...f,...api,shared,selection};
@@ -267,9 +267,16 @@ function stagedFeatureFixture(composed, success = true, probe = {}) {
         normalizeGeometryInstance: placement.normalizeGeometryInstance, commitDraft: placement.commitDraft, updateToolbar: placement.updateToolbar, recordHistory: placement.recordHistory,
         projectionSources: { sketchProjectionEntryFromItem: source.sketchProjectionEntryFromItem, sketchProjectionSourceIsCovered: source.sketchProjectionSourceIsCovered },
         guardDimensionSymbolDeletion: source.guardDimensionSymbolDeletion, solveState: { clearSketchSolveState: source.clearSketchSolveState } };
+      if (probe.ownedCommit) {
+        Object.assign(owners.interaction, { cancelPendingCommand: placement.cancelPendingCommand, clearSelection: placement.clearSelection });
+        owners.presentation.updateToolbar = placement.updateToolbar;
+        for (const key of ['cancelPendingCommand','clearSelection','updateToolbar','commitDraft']) delete commandOptions[key];
+      }
+      probe.commandOptions = commandOptions;
       let feature, sources;
       if (composed) { feature = stage.createCommands(commandOptions); sources = feature.sources; }
       else { feature = w.DerivedInstanceFeature.create(placement); sources = feature.createSourceCommand(source); }
+      if (probe.beforeEditing) probe.beforeEditing();
       function createEditing(options) {
         if (!probe.transforms) return feature.createEditing(options);
         const events = shared.transformEvents = [], block = shared.block = { id: 'B1', definitionId: 'D1', sketchId: 'S1', x: 10, y: 20, rotation: 0, rotationLocked: true };
@@ -454,4 +461,73 @@ test('explicit derived rebinding callbacks and null keep precedence over the sup
     if (rebindOverride) assert.equal(probe.ports.editing.rebind(), 'explicit');
     assert.deepEqual(f.shared.queryEvents, []); assert.equal(f.histories(), 0);
   }
+});
+
+
+test('owned derived draft commit preserves native acceptance/rollback and the original initialization guard with shared UI owners',()=>{
+ for(const success of [true,false]){
+  const results=[];
+  for(const ownedCommit of [false,true]){
+   const probe={transforms:true,ownedCommit};
+   probe.beforeEditing=()=>assert.throws(()=>probe.ports.placement.commitDraft(),e=>e.name==='ReferenceError'&&e.message==="Cannot access 'synchronizedInstanceEditing' before initialization");
+   const f=stagedFeatureFixture(true,success,probe),before=JSON.stringify(f.instance);
+   assert.deepEqual(probe.order,['drag','selection','placement','source','editing','transform']);
+   if(ownedCommit){assert.equal(probe.ports.placement.cancelPendingCommand,f.owners.interaction.cancelPendingCommand);
+    assert.equal(probe.ports.placement.clearSelection,f.owners.interaction.clearSelection);assert.equal(probe.ports.placement.updateToolbar,f.owners.presentation.updateToolbar);}
+   assert.equal(probe.ports.source.cancelPendingCommand,probe.ports.placement.cancelPendingCommand);
+   assert.equal(probe.ports.source.clearSelection,probe.ports.placement.clearSelection);assert.equal(probe.ports.source.updateToolbar,probe.ports.placement.updateToolbar);
+   f.sources.startForInstance(f.instance);const draft=f.command.pending;assert.equal(f.changeProperty(draft,'count',4),true);
+   assert.equal(f.command.finish(),success);assert.equal(f.scope.geometryInstances[0],f.instance);
+   assert.equal(f.histories(),success?1:0);if(!success)assert.equal(JSON.stringify(f.instance),before);
+   results.push({instance:JSON.stringify(f.instance),history:f.histories(),restored:f.restored(),pending:f.command.pending===null});
+  }
+  assert.deepEqual(results[1],results[0]);
+ }
+});
+
+test('owned derived commit publishes only after transforms and keeps the actual editing receiver, variadic results/errors and prior completed owner',()=>{
+ const w=ctx.window,originals={editing:w.DerivedInstanceEditing,transform:w.InstanceTransformCommand},calls=[],state={value:{},error:null},marker=new Error('construction');
+ let probe;
+ w.DerivedInstanceEditing={...originals.editing,create(options){const native=originals.editing.create(options);let owner;
+  owner=Object.freeze({...native,commit(...args){assert.equal(this,owner);calls.push({owner,args});if(state.error)throw state.error;return state.value;}});return owner;}};
+ w.InstanceTransformCommand={...originals.transform,create(options){assert.throws(()=>probe.ports.placement.commitDraft(),e=>e.name==='ReferenceError'&&e.message==="Cannot access 'synchronizedInstanceEditing' before initialization");return originals.transform.create(options);}};
+ try{
+  probe={transforms:true,ownedCommit:true};const f=stagedFeatureFixture(true,true,probe),commit=probe.ports.placement.commitDraft,args=[undefined,null,{},'extra'];
+  assert.equal(commit(...args),state.value);assert.equal(calls.at(-1).owner,f.editing);assert.deepEqual(calls.at(-1).args,args);
+  const actionError=new Error('commit');state.error=actionError;assert.throws(()=>commit(...args),e=>e===actionError);state.error=null;
+  for(const name of ['DerivedInstanceEditing','InstanceTransformCommand']){
+   const original=w[name];w[name]={...original,create(){throw marker;}};
+   try{assert.throws(()=>f.feature.createEditingWithTransforms(probe.editingInput),e=>e===marker);assert.equal(commit('retained'),state.value);assert.equal(calls.at(-1).owner,f.editing);}
+   finally{w[name]=original;}
+  }
+  w.InstanceTransformCommand=originals.transform;
+  const next=f.feature.createEditingWithTransforms(probe.editingInput);assert.notEqual(next.editing,f.editing);
+  assert.equal(commit('next'),state.value);assert.equal(calls.at(-1).owner,next.editing);
+  const placement=w.GeometryInstanceCommand;let independentCommit;
+  w.GeometryInstanceCommand={...placement,create(options){independentCommit=options.commitDraft;return placement.create(options);}};
+  try{f.stage.createCommands(probe.commandOptions);}finally{w.GeometryInstanceCommand=placement;}
+  assert.throws(independentCommit,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'synchronizedInstanceEditing' before initialization");
+  for(const invalid of [undefined,null]){
+   w.DerivedInstanceEditing={...originals.editing,create(){return invalid;}};
+   const completed=f.feature.createEditingWithTransforms(probe.editingInput);assert.equal(completed.editing,invalid);
+   assert.throws(commit,e=>e.name==='TypeError');
+  }
+ }finally{w.DerivedInstanceEditing=originals.editing;w.InstanceTransformCommand=originals.transform;}
+});
+
+test('derived command defaults preserve own/inherited overrides and skip owner getters for explicit values',()=>{
+ const w=ctx.window,probe={transforms:true,ownedCommit:true},f=stagedFeatureFixture(true,true,probe),original=w.GeometryInstanceCommand,marker=new Error('owner getter');let ports,creates=0;
+ w.GeometryInstanceCommand={...original,create(options){creates++;ports=options;return original.create(options);}};
+ try{
+  for(const inherited of [false,true])for(const key of ['cancelPendingCommand','clearSelection','updateToolbar','commitDraft'])for(const value of [undefined,null,()=>true]){
+   const input={...probe.commandOptions};if(inherited)Object.setPrototypeOf(input,{[key]:value});else input[key]=value;
+   f.stage.createCommands(input);assert.equal(ports[key],value);
+  }
+  for(const[owner,key]of [[f.owners.interaction,'cancelPendingCommand'],[f.owners.interaction,'clearSelection'],[f.owners.presentation,'updateToolbar']]){
+   const descriptor=Object.getOwnPropertyDescriptor(owner,key);Object.defineProperty(owner,key,{configurable:true,get(){throw marker;}});
+   try{creates=0;assert.throws(()=>f.stage.createCommands(probe.commandOptions),e=>e===marker);assert.equal(creates,0);
+    f.stage.createCommands({...probe.commandOptions,[key]:descriptor.value});assert.equal(ports[key],descriptor.value);
+   }finally{Object.defineProperty(owner,key,descriptor);}
+  }
+ }finally{w.GeometryInstanceCommand=original;}
 });

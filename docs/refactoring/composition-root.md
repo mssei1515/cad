@@ -9,6 +9,18 @@
 
 
 
+## 派生Instanceのdraft commitと編集公開を生成ownerへ移管（2026-11-29）
+
+DerivedInstanceFeature.createForEditingのcreateCommandsが、後段の編集API公開とdraft commit先を所有する。commitDraftが省略された場合は同じcommand組の完了済みediting.commitへ全引数・返却値・原例外をそのまま転送する。Instance編集とtransformの両constructorと戻り値recordのfreezeが完了した後に、返された実editingだけをprivateな完了holderへ保存する。未公開時は従来のsynchronizedInstanceEditingのReferenceErrorを保ち、再生成が失敗した場合は以前のeditingを使う。command組ごとに独立し、新たなglobal・app contextは作らない。
+
+cancelPendingCommand／clearSelectionは同じinteraction、updateToolbarは同じPresentationから、propertyが存在しない場合だけ補う。createCommandsは従来destructureで継承propertyも読んでいたためin判定を用い、四項目のown／inheritedなundefined・null・関数をすべて保持する。明示的commitDraftを使う既存callerとstandalone createの経路は変更しない。rootは三つの重複UI指定と、後段constを読むcommit矢印を除いた。
+
+app.jsは1,074→1,073行（1行減）、非空白695→694行（1行減）。空行削減はない。root175文・348束縛は不変、構築407→406非空白行。別名71行・bind21行・test hooks151行は不変。rootのsynchronizedInstanceEditing先行readerは一つからゼロになった。他の生成・model操作本体とrootは逆変換で一致し、新たな未束縛参照はない。完了holderがcreateCommandsごとにあり、transform／freeze後だけ公開することをASTでも照合した。200〜500行の全体目標は未完了。
+
+native placement／source／editing／transformを用い、draft確定の成功・求解拒否／復元・履歴一回、元model参照の保持を旧root矢印と比較した。最初のtransform完了前のguard、実editing receiver・可変長引数・返却値・原例外、editing／transform生成失敗時の以前の公開先、次世代公開、command間の独立性を確認した。未公開と、公開済みのundefined／nullな編集結果も区別する。明示的・継承portとowner getter回避も検証した。既存applicationの派生編集ownerへ集約するためフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,705件・関連単体31件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E204件（6file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Sketch Workspaceの重複UI配線を整理（2026-11-29）
 
 SketchEditingFeature.prepareNavigationの既存createEditingで、clearSelectionを渡済みinteraction、updateToolbarを渡済みPresentationからown省略時に導出する。prepared createForInteractionとcreateForBrowserの両経路で同じ対応を使う。明示的なundefined／null／関数を優先し、継承propertyは従来のspread対象でないためown省略として扱う。rootは二つの重複指定を除き、別ownerのclearSnapは引き続き明示する。新しい委譲入口・global・model状態・公開slotは追加しない。

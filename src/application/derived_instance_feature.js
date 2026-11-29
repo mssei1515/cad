@@ -35,8 +35,17 @@
     const sourceSelection = window.InstanceProjection.createSourceSelection({ currentScope: () => editingScope.current,
       selectedGeometryItems: selection.selectedGeometryItems, canvasSelection: selection, blockProjectionBundle, geometryInstanceBundle,
       elementSketchId, activeSketchId, geometryRefForItem });
-    function createCommands({ cancelConstraintTargetCommand, cancelPendingCommand, clearSelection, normalizeGeometryInstance,
-      commitDraft, updateToolbar, recordHistory, projectionSources, guardDimensionSymbolDeletion, solveState }) {
+    function createCommands(options) {
+      const { cancelConstraintTargetCommand, cancelPendingCommand: suppliedCancel, clearSelection: suppliedClear, normalizeGeometryInstance,
+        commitDraft: suppliedCommit, updateToolbar: suppliedToolbar, recordHistory, projectionSources, guardDimensionSymbolDeletion, solveState } = options;
+      const cancelPendingCommand = "cancelPendingCommand" in options ? suppliedCancel : interaction.cancelPendingCommand;
+      const clearSelection = "clearSelection" in options ? suppliedClear : interaction.clearSelection;
+      const updateToolbar = "updateToolbar" in options ? suppliedToolbar : presentation.updateToolbar;
+      let completedEditing;
+      function commitDraft(...args) {
+        if (completedEditing === undefined) throw new ReferenceError("Cannot access 'synchronizedInstanceEditing' before initialization");
+        return completedEditing.value.commit(...args);
+      }
       const { canCreateInActiveSketch, rejectRootSketchCreation, guardSketchEdit } = access;
       const { settings: { applicationText }, updateUI, draw, setHint, updatePropertiesUI } = presentation;
       const { Line } = window.GeometrySolver, { lineHasDirection } = window.GeometryKernel, { equals: geometryRefsEqual } = window.GeometryRef;
@@ -48,7 +57,7 @@
         nextInstanceId: type => type === "mirror" ? documentIds.allocate("mirror") : documentIds.allocate("pattern"),
         activeSketchId, getMode: lifecycle.readMode, setMode: lifecycle.setMode, updateToolbar, updateUI, applicationText, setHint, draw,
         currentScope: workspace.current, canvasSelection: selection, recordHistory, Line, lineHasDirection, elementSketchId,
-        resolveGeometryRef, createGeometryInstanceBundle, commitDraft });
+        resolveGeometryRef, createGeometryInstanceBundle, commitDraft: "commitDraft" in options ? suppliedCommit : commitDraft });
       const sources = feature.createSourceCommand({ guardSketchEdit, exitDrawMode: lifecycle.exit, updatePropertiesUI,
         sketchProjectionEntryFromItem: projectionSources.sketchProjectionEntryFromItem, sketchProjectionSourceIsCovered: projectionSources.sketchProjectionSourceIsCovered,
         geometryInstanceBundlesForScope, blockProjectionBundles, geometryElementKey, geometryInstanceBundle, constraintGraphNodes,
@@ -75,7 +84,9 @@
           applicationText, setHint, recordHistory, blockDefinitionById, blockLocalGeometryBounds, blockInstanceEnabledSketchSet, blockWorldPoint,
           invalidateBlockProjectionCache, updateBlockUI, refreshConstraintAnalysis, updateUI, draw,
           snappedBlockRotation, solveSketchAndDependents: solving.solveSketchAndDependents, updatePropertiesUI });
-        return Object.freeze({ ...editing, transform });
+        const completed = Object.freeze({ ...editing, transform });
+        completedEditing = { value: completed.editing };
+        return completed;
       }
       return Object.freeze({ ...feature, sources, createEditingWithTransforms });
     }
