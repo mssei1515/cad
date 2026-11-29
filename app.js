@@ -20,15 +20,15 @@
   const annotationPreparation = window.AnnotationFeature.prepare();
   const drawing = window.BasicDrawingTools.prepare();
   const propertiesPreparation = window.PropertiesDisplay.prepare();
-  const { prepareForWorkspace: prepareCanvasDisplay, syncDimensionValueInput, hideDimensionValueInput } = window.CanvasDisplay.prepare();
+  const canvasFeature = window.CanvasFeature.prepare();
   const { createForWorkspace: createBlockEditingFeature, update: updateBlockUI } = window.BlockEditingFeature.prepareCommandsWithView();
   const { createForDrawing: createSelectionEditing, copy: copySelectionToClipboard,
     paste: pasteGeometryClipboard } = window.SelectionEditingFeature.prepare();
   const { createForWorkspace: createHistoryFeature, createBlockHistory: createBlockEditHistory, record: recordHistory } = window.HistoryController.prepare();
 
 
-  const canvas = document.getElementById("canvas");
-  const ctx = canvas.getContext("2d");
+  const canvasHost = canvasFeature.createForBrowser({ document, window });
+  const { canvas, ctx } = canvasHost;
   const pngExportLifecycle = window.PngExport.prepare();
   const presentation = window.PresentationFeature.create({
     document, storage: () => localStorage, readDuplicateCount,
@@ -73,22 +73,19 @@
 
   const { session: fileSession, createForWorkspaceFromPersistence: createDocumentFileFeature } = window.DocumentFileFeature.prepare();
 
-  const canvasInteraction = window.CanvasInteractionFeature.createGeometryWorkspace({
-    sketches: sketchContext, readServices: geometryReadServices, constraintReferencesPoint: constraintReferences.constraintReferencesPoint, editedFitPoints: drawing.editingQueries.editedFitPoints,
-    setHint, applicationText, clearSnap: () => clearSnap(), clearPointerPreview: () => drawingPreview.setPointer(null),
-    updateGeometrySelectionUI, draw,
+  const canvasWorkspace = canvasHost.createForWorkspace({
+    documentWorkspace, readServices: geometryReadServices, references: constraintReferences, drawing, presentation,
+    clearSnap: () => clearSnap(), clearPointerPreview: () => drawingPreview.setPointer(null),
   });
+  const canvasInteraction = canvasWorkspace.interaction;
   const { lifecycle: drawOperationLifecycle, selectionFeature, selection: canvasSelection, clearSelection, isGeometryMode, resetBlankCandidate,
-    pointUsage, cancelPendingCommand, createOperationSessionsWithSceneForAuthoring: createOperationSessions } = canvasInteraction;
+    pointUsage, cancelPendingCommand } = canvasInteraction;
   presentation.bindWorkspaceUI({
     annotations: annotationPreparation, properties: propertiesPreparation, navigation: sketchNavigation, readSketchTree: () => sketchTreeView,
     prepareParameterNamespace, refreshConstraintAnalysis, updateDocumentName: () => updateDocumentNameUI(), updateBlockUI,
-    updateConstraintButtons, syncDimensionInput: syncDimensionValueInput,
+    updateConstraintButtons, syncDimensionInput: canvasFeature.syncDimensionValueInput,
   });
-  const { controller: canvasContextController, element: canvasContextMenu, prepareSceneForSelection: prepareCanvasContextScene } = window.CanvasContextInteraction.createMenuForWorkspace({
-    document, window, canvas, escapeHtml, documentWorkspace, readServices: geometryReadServices,
-    interaction: canvasInteraction, presentation,
-  });
+  const { controller: canvasContextController, element: canvasContextMenu, prepareSceneForSelection: prepareCanvasContextScene } = canvasWorkspace.createContextMenu({ escapeHtml });
   const closeCanvasContextMenu = canvasContextController.close;
   const { dragSources: derivedDragQueries, createCommands: createDerivedCommands } = window.DerivedInstanceFeature.createForEditing({
     documentWorkspace, readServices: geometryReadServices, references: constraintReferences, interaction: canvasInteraction, editingScope: editingScopeBinding, presentation,
@@ -111,13 +108,14 @@
     updateToolbar, normalizeGeometryInstance, refreshConstraintAnalysis, recordHistory,
   });
   const { command: sketchProjectionCommand, sources: sketchProjectionSources } = sketchProjectionFeature;
-  const operationSessions = createOperationSessions({
+  const canvasSessions = canvasWorkspace.createOperationSessions({
     authoringPreview: drawing.preview, readOffsetSelection: () => offsetSelection,
     clearPlacement: () => geometryInstanceCommand.clearPlacement(), cancelAnnotation: () => annotationCommand.cancel(),
     cancelPngExport: pngExportLifecycle.cancel, resetOffset: () => offsetSelection.reset(),
-    hideInput: hideDimensionValueInput, updateToolbar, updateConstraintButtons,
+    hideInput: canvasFeature.hideDimensionValueInput, updateToolbar, updateConstraintButtons,
     acceptTarget: (...args) => constraintOperandValues.appendTarget(...args),
   });
+  const operationSessions = canvasSessions.sessions;
   const { preview: drawingPreview, pending: pendingCommandSession, targets: constraintTargetSession,
     pointer: pointerInteractionController, createSelectionPresentation } = operationSessions;
   const constructionCommand = operationSessions.createConstruction({
@@ -145,8 +143,7 @@
   const canvasRenderProbe = window.CanvasRenderProbe.createForScene({
     ctx, readServices: geometryReadServices, readGeometry: () => geometryDisplay, readDimensions: () => dimensionLayer,
   });
-  const { drawCanvas, prepareHatchFrame } = window.CanvasDisplay.prepareRenderingForWorkspace({
-    presentation, readServices: geometryReadServices, interaction: canvasInteraction, sessions: operationSessions,
+  const { drawCanvas, prepareHatchFrame } = canvasSessions.prepareRendering({
     annotations: annotationPreparation, pngExport: pngExportLifecycle,
   });
   const { command: geometryInstanceCommand, sources: instanceSourceCommand, createEditingWithTransforms: createInstanceEditing } = createDerivedCommands({
@@ -175,13 +172,10 @@
 
   const pointerMoveScheduler = operationSessions.createMoveSchedulerForBrowser({
     window, profilePhase: profileInteractionPhase, withGeometryReadCache: geometryReads.withGeometryReadCache,
-    syncDimensionValueInput,
+    syncDimensionValueInput: canvasFeature.syncDimensionValueInput,
   });
   const { flush: flushScheduledCanvasPointerMove } = pointerMoveScheduler;
-  const { controls: canvasViewControls, canvasThemeColor, createForBrowser: createCanvasDisplay } = prepareCanvasDisplay({
-    canvas, document, window, ctx, documentWorkspace, readServices: geometryReadServices,
-    interaction: canvasInteraction, sessions: operationSessions, presentation,
-  });
+  const { controls: canvasViewControls, canvasThemeColor, createForBrowser: createCanvasDisplay } = canvasSessions.createDisplay();
   const { state: viewState, constraintStatus: constraintStatusView } = canvasViewControls;
 
   const { acceptError: CONSTRAINT_ACCEPT_ERROR, resultIsAccepted } = window.SketchSolving.createEditingPolicy();

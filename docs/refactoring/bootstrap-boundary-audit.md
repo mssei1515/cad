@@ -9,6 +9,18 @@
 
 
 
+## CanvasのBrowser・モデル・session組立てを段階入口へ集約（2026-11-30）
+
+src/application/canvas/canvas_feature.jsにCanvasFeatureを追加し、同じCanvasDisplay準備、Browserのcanvas／ctx、DocumentWorkspace／readServices、interaction、operation sessions、presentationを各生成段階で共有する。rootがCanvasDisplay／CanvasInteractionFeature／CanvasContextInteractionへ個別に渡していた対応付けをpackage側へ集め、rootはCanvasFeatureと各段階のhandleを使う。既存七つのモジュール本体とraw APIは不変である。
+
+prepareは既存CanvasDisplay.prepareを呼び、同じsync／hide関数を公開する。createForBrowserでDOMのCanvasと2D contextを元の時点に取得し、createForWorkspaceで既存Geometry Workspaceを生成する。menuはWorkspaceが返すcreateContextMenu、操作sessionはcreateOperationSessionsで生成する。session段階が返すprepareRendering／createDisplayは同じ実sessionを使い、元の位置までnative生成を遅延する。途中の他機能の生成・UI bindingをrootに残し、同じactor・receiver・引数数・返却値・原例外と既存の部分公開を維持する。session optionsは複製・先読みせず既存factoryへそのまま渡す。
+
+新入口はreadonlyな接続recordと必要なCanvas用roleだけを保持する。新しいmutable slot、model／scopeのコピー、全体app context、全test registryは作らず、実状態とbind／startは既存ownerが所有する。各段階の開始をrootへ明示するため、rootのstatementは172→174へ二つ増える。束縛331は不変、構築97→96文／410→401非空白行、別名設定58→61文／70→73行。bind8行・test hooks149行は不変。app.jsは1,051→1,045行（6行減）、非空白682→676行（6行減）で、空行削減はない。200〜500行の全体目標は未完了。
+
+旧rootへの逆変換一致、既存七moduleのGit blob不変、新しい未束縛参照なし、新moduleにmutable変数やcatch／rollbackがないこと、341件のscriptで既存順を保ち新moduleだけをapp直前へ追加したことを照合した。protocol検証で八段階の成功／例外、共通actorと実sessionの参照、late rendering／display、session optionsの読取り委譲、再生成後の以前のcapabilityを確認した。native CanvasInteraction／Selection／Pendingと実CanvasDisplayの公開前guardも比較した。README・現在の配置表・正式specを更新し、UI・保存形式v26とscript方式を維持する。
+
+構文641ファイル・全単体2,733件・関連単体142件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存七moduleと341scriptの既存順の保持を照合した。この単位では全E2E未実施。
+
 ## Spline編集の照会を作図ownerへ集約しfeature単位で接続（2026-11-30）
 
 BasicDrawingTools.prepareの既存Spline editor公開slotを使うeditingQueriesを追加した。editedFitPoints、readSplineEditing、editedSplineは、それぞれ現在editorのfitPoints、編集中かどうか、編集Splineを読む。rootが知っていたcurrent／spline／fitPointsの階層を同じownerに集める。操作中stateやmodel／配列を複製せず、getterを毎回一度ずつ同じ順に読み、元Objectと原例外を返す。editor生成前は元と同じsplineEditing名のReferenceErrorとする。

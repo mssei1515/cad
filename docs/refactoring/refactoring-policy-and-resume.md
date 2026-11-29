@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30の作図編集照会単位ではapp.jsは1,051行、非空白682行。AST監査ではroot172文・331束縛、構築410非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30のCanvas段階組立て単位ではapp.jsは1,045行、非空白676行。AST監査ではroot174文・331束縛、構築401非空白行とbind8行、別名・設定73行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Spline編集の照会を作図ownerへ集約しfeature単位で接続（2026-11-30）
+### 最新：CanvasのBrowser・モデル・session組立てを段階入口へ集約（2026-11-30）
+
+開始基準developはee2f380371f030a5ffb849b0a8a2c5c691e59cec、作業branchはcodex/canvas-feature-stages。開始週枠残量69%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+src/application/canvas/canvas_feature.jsにCanvasFeatureを追加し、同じCanvasDisplay準備、Browserのcanvas／ctx、DocumentWorkspace／readServices、interaction、operation sessions、presentationを各生成段階で共有する。rootがCanvasDisplay／CanvasInteractionFeature／CanvasContextInteractionへ個別に渡していた対応付けをpackage側へ集め、rootはCanvasFeatureと各段階のhandleを使う。既存七つのモジュール本体とraw APIは不変である。
+
+prepareは既存CanvasDisplay.prepareを呼び、同じsync／hide関数を公開する。createForBrowserでDOMのCanvasと2D contextを元の時点に取得し、createForWorkspaceで既存Geometry Workspaceを生成する。menuはWorkspaceが返すcreateContextMenu、操作sessionはcreateOperationSessionsで生成する。session段階が返すprepareRendering／createDisplayは同じ実sessionを使い、元の位置までnative生成を遅延する。途中の他機能の生成・UI bindingをrootに残し、同じactor・receiver・引数数・返却値・原例外と既存の部分公開を維持する。session optionsは複製・先読みせず既存factoryへそのまま渡す。
+
+新入口はreadonlyな接続recordと必要なCanvas用roleだけを保持する。新しいmutable slot、model／scopeのコピー、全体app context、全test registryは作らず、実状態とbind／startは既存ownerが所有する。各段階の開始をrootへ明示するため、rootのstatementは172→174へ二つ増える。束縛331は不変、構築97→96文／410→401非空白行、別名設定58→61文／70→73行。bind8行・test hooks149行は不変。app.jsは1,051→1,045行（6行減）、非空白682→676行（6行減）で、空行削減はない。200〜500行の全体目標は未完了。
+
+旧rootへの逆変換一致、既存七moduleのGit blob不変、新しい未束縛参照なし、新moduleにmutable変数やcatch／rollbackがないこと、341件のscriptで既存順を保ち新moduleだけをapp直前へ追加したことを照合した。protocol検証で八段階の成功／例外、共通actorと実sessionの参照、late rendering／display、session optionsの読取り委譲、再生成後の以前のcapabilityを確認した。native CanvasInteraction／Selection／Pendingと実CanvasDisplayの公開前guardも比較した。README・現在の配置表・正式specを更新し、UI・保存形式v26とscript方式を維持する。
+
+構文641ファイル・全単体2,733件・関連単体142件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存七moduleと341scriptの既存順の保持を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功はCanvas配置整理時の970d024までであり、この段階入口の導入後は今回の関連検証と区別する。次はCanvas package入口で既存の公開・生成順を守ったまま共有できる責務を確認する。一括生成や多機能の巨大contextへ置き換えず、実状態を既存ownerに残す。
+
+### Spline編集の照会を作図ownerへ集約しfeature単位で接続（2026-11-30）
 
 開始基準developは970d0249604bfc4b56b77f12accfa28de4be6b97、作業branchはcodex/drawing-editing-queries。開始週枠残量69%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

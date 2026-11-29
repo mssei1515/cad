@@ -2530,3 +2530,7 @@ Canvas表示・hit照会・入力session・command input・context menu・Select
 ## 作図featureとSpline編集照会
 
 BasicDrawingTools.prepareが持つ既存Spline editorから、editingQueries.editedFitPoints／readSplineEditing／editedSplineを公開する。rootはdrawingというfeatureを保持し、PointUsage・Toolbar・Geometry displayへ同じownerのqueryを渡す。current／spline／fitPointsの読取りと初期化guardは作図ownerが持ち、modelや配列は複製しない。作図の準備はcoldな段階へ置くが、native生成・公開・bind順は変えない。
+
+## Canvas packageの段階入口
+
+CanvasFeature.prepare → createForBrowser → createForWorkspace → createOperationSessionsで必要なroleをそろえる。WorkspaceのcreateContextMenu、session段階のprepareRendering／createDisplayが既存native生成へ接続する。Browser／DocumentWorkspace／readServices／interaction／sessions／presentationを共有し、rootがCanvas内部の配線を繰り返さない。各開始はrootに残し、実状態・公開・bind／startは既存ownerが所有する。
