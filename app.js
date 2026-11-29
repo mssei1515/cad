@@ -23,14 +23,14 @@
     document, storage: () => localStorage, readDuplicateCount,
   });
   const { profiler: interactionProfiler,
-    log, setHint, updateUI, updateGeometrySelectionUI, draw, updateToolbar, updateStatusUI, updateHistoryButtons } = presentation;
+    log, updateUI, updateGeometrySelectionUI, updateToolbar, updateStatusUI, updateHistoryButtons } = presentation;
   const { work: profileInteractionWork } = interactionProfiler;
   const { applicationText } = presentation.settings;
   const authoringFeedback = presentation.createAuthoringFeedback();
   const documentWorkspace = createDocumentWorkspace({
     applicationText,
   });
-  const { workspace, parameters: parameterNamespace, sketches: sketchContext,
+  const { workspace, sketches: sketchContext,
     createReadContext } = documentWorkspace;
   const { prepareForWorkspace: prepareConstraintWorkspace, cancelConstraintTargetCommand, startDistanceValueInput,
     startDistanceResolution, updateConstraintButtons, commitNewConstraint, addConstraintIfMissing,
@@ -50,9 +50,7 @@
   });
   const { serializeConstraint, decorateSerializedConstraint, serializeModel,
     loadModelData, normalizeGeometryInstance } = documentPersistence;
-  const { projections: blockProjections, reads: geometryReads,
-    hatches: hatchGeometryQuery } = geometryReadServices;
-  const { resolveGeometryRef } = geometryReads;
+  const { hatches: hatchGeometryQuery } = geometryReadServices;
   const sketchNavigation = window.SketchEditingFeature.prepareNavigation();
   const { clearInteractionForSketchChange, toggleSketchVisibility, isSidebarHighlightedElement } = sketchNavigation;
   const { binding: editingScopeBinding, solver, dimensionQueries: dimensionModelQueries, insertion: constraintInsertion } = createEditingScope({
@@ -148,7 +146,7 @@
     updateDocumentStatus: () => updateDocumentNameUI(), isGeometryMode,
   });
 
-  const { scheduler: pointerMoveScheduler, flush: flushScheduledCanvasPointerMove, controls: canvasViewControls,
+  const { flush: flushScheduledCanvasPointerMove, controls: canvasViewControls,
     canvasThemeColor, createViewport: createCanvasViewport } = prepareCanvasView();
   const { state: viewState, constraintStatus: constraintStatusView } = canvasViewControls;
 
@@ -157,9 +155,8 @@
   const constraintOperandFeature = selectionFeature.createConstraintOperands({
     targets: constraintTargetSession, pointer: pointerInteractionController, solver, acceptError: CONSTRAINT_ACCEPT_ERROR,
   });
-  const { candidates: constraintCandidates, operands: constraintOperandValues,
+  const { operands: constraintOperandValues,
     fromSelection: constraintOperandsFromSelection } = constraintOperandFeature;
-  const { sameArcEndpoint } = constraintCandidates;
   const { operandElement } = constraintOperandValues;
   const { minimumLength: MIN_LINE_LENGTH, createForFeature: createDrawingAuthoring } = drawing.prepareGeometryForSolver(solver);
   const geometryDragPreparation = window.GeometryDragFeature.prepare();
@@ -178,7 +175,7 @@
     submitOffsetValue: () => submitOffsetValue(), submitDistanceValue: () => submitDistanceValue(),
     closeContextMenu: closeCanvasContextMenu, applySketchTreeWidth: () => applySketchTreeWidth(),
   });
-  const { exportRenderer: pngRendering, layout: canvasWorkspaceLayout,
+  const { layout: canvasWorkspaceLayout,
     createPngExport, createDimensionPreview, dragPointer,
     dimensions: { display: { placement: dimensionPlacement }, input: dimensionInput, element: dimensionValueInput } } = canvasSceneWorkspace.workspace;
   const { controller: dimensionInputController } = dimensionInput;

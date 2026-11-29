@@ -1,5 +1,22 @@
 # app.jsを起動・接続専用にする継続作業
 
+### 分離後のrootに残る未使用参照を整理（2026-11-30）
+
+開始基準developはc00107b981425a847a40a4c5c4d029eb35a6b94b、作業branchはcodex/root-dependency-pruning。開始週枠残量59%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+Canvas入力とToolbar用に共通のコマンド表を追加する案は、現在の段階では入力mapを包む構造とAPI面が増え、生成順の説明も複雑になる割に責務を明確にしないため見送る。新しい全command registryやapp contextは導入しない。
+
+分離後もrootで取り出していたsetHint・draw・parameterNamespace・blockProjections・resolveGeometryRef・pointerMoveScheduler・sameArcEndpoint・pngRenderingと、参照先の整理によって不要になる中間geometryReads・constraintCandidatesを除く。各機能が保持するpresentation、Parameter名前空間、投影／Geometry読取、scheduler、拘束候補、PNG rendererの実体と公開APIは維持する。これは新しい責務の抽出ではなく、完了した分離に合わせてrootの不要な依存を除く単位である。配置やfileは追加しない。
+
+Babelのlexical bindingで八つの参照が未使用であることと、二つの中間参照が除去対象の宣言だけから使われることを確認する。残るrootの未使用bindingはゼロ、新たな未束縛参照や代入もゼロ。164箇所の関数呼出しは引数・callback本文と順序を含め一致する。実browserで八つのreadonly recordにある十項目がown data propertyでありgetter／setterを持たないことを確認し、読取り削除による初期化・cache・例外の変化を避ける。元の生産側moduleとtest publication・script一覧は変更しない。
+
+app.jsは638→635行（3行減）、非空白590→587行（3行減）、空行削減はない。root167→165文、束縛315→305、別名設定70→67非空白行。構築339行・bind8行・startup12行・条件付きtest hooks127行とroot可変参照／代入ゼロは不変。200〜500行の全体目標は未完了。既存テストの期待値や性能上限は変えず、この単位ではテストfileを変更しない。
+
+構文641ファイル・全単体2,764件・関連単体22件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。native factory39回の引数と公開test API204項目が旧／新一致。八つの実readonly recordの十項目がown data propertyであること、164関数呼出しの順序・引数・callbackが不変、未使用bindingゼロ、新たな未束縛参照ゼロを照合した。既存moduleとテストfileは不変。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）まで。この単位の関連検証と区別する。次も実featureの状態とscope・初期化順を優先し、目標行数のためだけに中間objectやAPIを増やさない。
+
+
 ### Blockレイアウトの生成とコマンド接続を所有者へ統合（2026-11-30）
 
 開始基準developは642dada66499328beb4ccc90983b6740e83088f9、作業branchはcodex/block-layout-ownership。開始週枠残量59%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
