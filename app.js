@@ -844,7 +844,7 @@
 
 
   const { geometry: geometryDragFeature, command: geometryDrag,
-    input: constraintInputFeature, dragging: dimensionDragFeature } = geometryDragPreparation.createWithConstraintInputForWorkspace({
+    input: constraintInputFeature, dragging: dimensionDragFeature, dimensionCommand: dimensionDrag, blockDragging } = geometryDragPreparation.createPointerEntriesForWorkspace({
     documentWorkspace, interaction: canvasInteraction, presentation, sourceQueries: derivedDragQueries, projection: sketchProjectionFeature,
     solver, scopeQuery: solveScopeQuery, solving: sketchSolving,
     checkpoint: editingCheckpoint, geometry: geometryCreation, readServices: geometryReadServices,
@@ -853,7 +853,6 @@
     stabilizeActiveParameterNamespace, refreshConstraintAnalysis, recordHistory, clearSelection,
     createConstraintInput: createConstraintInputWithDragging, clearSnap,
   });
-  const { command: dimensionDrag } = dimensionDragFeature;
 
 
 
@@ -861,7 +860,6 @@
 
 
 
-  const blockDragging = geometryDragFeature.createBlockEntry();
 
 
 

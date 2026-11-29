@@ -21,6 +21,12 @@
       const { input, dragging } = createConstraintInput({ pointer: options.pointer, clearSnap, recordHistory: options.recordHistory });
       return Object.freeze({ geometry, command, input, dragging });
     }
+    function createPointerEntriesForWorkspace(options) {
+      const feature = createWithConstraintInputForWorkspace(options);
+      const { command: dimensionCommand } = feature.dragging;
+      const blockDragging = feature.geometry.createBlockEntry();
+      return Object.freeze({ ...feature, dimensionCommand, blockDragging });
+    }
     function build(...args) {
       const { build } = requireFeature("buildDragSession");
       return build(...args);
@@ -33,7 +39,7 @@
       isDraggingCenter(point) { return requireFeature("geometryDrag").command.isCenter(point); },
     });
     return Object.freeze({ createForWorkspace: createPreparedWorkspace, createForWorkspaceWithProjection: createWorkspaceWithProjection,
-      createWithConstraintInputForWorkspace, build, begin, reset, queries });
+      createWithConstraintInputForWorkspace, createPointerEntriesForWorkspace, build, begin, reset, queries });
   }
   function create({ solver, currentScope, activeSketchId, sketchSolveVariables, sketchSolveConstraints, solveSketchById,
     viewScale, arcEndpointPoint, acceptError, previewMaxModelError,

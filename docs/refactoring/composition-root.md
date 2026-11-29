@@ -9,6 +9,20 @@
 
 
 
+## Geometry・寸法・Blockのドラッグ入口生成を集約（2026-11-29）
+
+GeometryDragFeatureのprepared APIにcreatePointerEntriesForWorkspaceを加え、Geometryと拘束入力／寸法drag生成、寸法command取得、Block drag入口の生成を同じ機能でまとめた。rootは返された実Geometry feature／command・拘束input・Dimension feature／command・Block入口を接続する。新しいdrag状態やcontextを持たず、元のcreateWithConstraintInputForWorkspaceと単独createBlockEntryも維持する。
+
+生成順は投影drag inputs→Geometryの完成公開→拘束input factory→input／dragging取得→dragging.command取得→Block入口のまま。拘束input factoryのbare・一引数、同じpointer／clearSnap／recordHistoryの接続、Geometry featureのmember・ゼロ引数createBlockEntryを保つ。返却するdimensionCommandとblockDraggingは既存実体で、各drag sessionやGeometry plan／数値処理は既存ownerに残す。
+
+rootの各別名公開はBlock入口の生成後になる。Babel scopeで先行する参照はdimensionDragを読む既存arrow callback四か所だけ、他は全て生成より後と確認した。native Block入口生成はmodel・scope・pointerを読まない。Geometry生成失敗では以前のprepared ownerを保持し、Geometry成功後のinput／getter／Block生成失敗では完成済みGeometryの公開を維持する。以前のactive sessionを新たにrollbackしない。
+
+app.jsは1,120→1,118行（2行減）、非空白724→722行（2行減）。空行整理はない。root184→182文、束縛353個は不変、構築105→104文・425→424行、別名73→72行。bind30行・test hooks151行は不変。旧GeometryDragFeature本体の逆変換一致と新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native Geometry／Dimension／Block entryでpointer取得・解放と履歴、独立したdrag session、寸法display保持、固定Block拒否を旧順と比較した。Geometry・input factory・input／dragging／command getter・Block入口の六失敗段階でも原例外と公開／以前のsessionを比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,680件・関連単体23件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E166件（6file、4.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## 作図Geometryと投影・authoringの生成を集約（2026-11-29）
 
 BasicDrawingToolsのsolver長さpolicyにcreateForWorkspaceを加え、Geometry／端点resolverと、そのGeometryを使う投影編集・Snap・Spline・基本作図コマンドの生成をまとめた。Workspace.current、Geometry IDs、Sketch所属付与、Construction.enabledを既存ownerから接続する。rootの中間authoring factoryと未使用になったGeometry IDs別名を除き、同じ実Geometry・authoring・projectionEditingを返す。

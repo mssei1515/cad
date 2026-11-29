@@ -2430,3 +2430,7 @@ CanvasContextInteraction.createMenuForWorkspace().prepareSceneForSelectionは候
 ### 作図Geometryとauthoringの共有
 
 BasicDrawingTools.prepare().prepareGeometryForSolverのcreateForWorkspaceはWorkspace.current／Geometry IDs／Sketch所属／Constructionを接続し、実Geometry・端点resolver・投影編集・Snapと作図群を順に生成する。readerはGeometry完成後にだけ呼ぶ。返却geometry／authoring／projectionEditingは既存の実ownerと同一で、新しいmodel状態は持たない。生のcreateGeometryと各authoring APIは引き続き使用できる。
+
+### Drag pointer入口の生成
+
+GeometryDragFeature.prepare().createPointerEntriesForWorkspaceは既存Geometry／constraint input生成後にDimension commandを取得し、同じGeometry featureのBlock入口を生成する。dimensionCommandとblockDraggingは実ownerの同一参照であり、新しいdrag sessionは持たない。Geometry成功時のprepared公開をinput／getter／Blockの後続失敗で取り消さず、古いactive sessionも新たにrollbackしない。単独の生成APIも維持する。
