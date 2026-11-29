@@ -4,11 +4,11 @@ const source=fs.readFileSync('src/application/canvas/canvas_feature.js','utf8');
 function fixture(){
  const trace=[],calls={},state={fail:null},marker=new Error('Canvas stage'),step=name=>{trace.push(name);if(state.fail===name)throw marker;};
  const session={},menu=Object.freeze({controller:{},element:{}}),render=Object.freeze({drawCanvas(){},prepareHatchFrame(){}}),display=Object.freeze({controls:{}}),ctx={};
- state.session=session;
+ state.session=session;state.display=display;
  const canvas={getContext(kind){assert.equal(this,canvas);assert.equal(arguments.length,1);assert.equal(kind,'2d');step('context');return ctx;}};
  const document={getElementById(id){assert.equal(this,document);assert.equal(arguments.length,1);assert.equal(id,'canvas');step('canvas');return canvas;}},browser=Object.freeze({browser:true});
  const sync=function(){assert.equal(this,undefined);step('sync');return marker;},hide=function(){assert.equal(this,undefined);step('hide');return marker;};
- const prepareDisplay=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('display');calls.display=options;return display;};
+ const prepareDisplay=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('display');calls.display=options;return state.display;};
  const buildSessions=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('sessions');calls.sessionOptions=options;return state.session;};
  const interaction=Object.freeze({createOperationSessionsWithSceneForAuthoring:buildSessions});
  const w={CanvasDisplay:{prepare(){assert.equal(this,w.CanvasDisplay);step('prepare');return Object.freeze({prepareForWorkspace:prepareDisplay,syncDimensionValueInput:sync,hideDimensionValueInput:hide});},
@@ -19,7 +19,7 @@ function fixture(){
  const options={documentWorkspace:{sketches:{}},readServices:{},references:{constraintReferencesPoint(){}},drawing:{editingQueries:{editedFitPoints(){}}},
   presentation:{settings:{applicationText(){}},setHint(){},updateGeometrySelectionUI(){},draw(){}},clearSnap(){},clearPointerPreview(){}};
  Object.defineProperty(options.documentWorkspace,'document',{get(){assert.fail('no eager model access');}});
- return{w,trace,calls,state,marker,canvas,ctx,document,browser,options,interaction,session,menu,render,display,sync,hide};
+ return{w,trace,calls,state,step,marker,canvas,ctx,document,browser,options,interaction,session,menu,render,display,sync,hide};
 }
 function assemble(f){const prepared=f.w.CanvasFeature.prepare();assert.deepEqual(f.trace,['prepare']);const browser=prepared.createForBrowser({document:f.document,window:f.browser});
  const workspace=browser.createForWorkspace(f.options);return{prepared,browser,workspace};}
@@ -64,4 +64,49 @@ test('Canvas feature does not evaluate session option getters before delegating 
  const f=fixture(),{workspace}=assemble(f),options=new Proxy({},{get(){assert.fail('session factory owns option reads');},ownKeys(){assert.fail('session factory owns option enumeration');}});
  assert.equal(workspace.createOperationSessions(options).sessions,f.session);assert.equal(f.calls.sessionOptions,options);
  assert.deepEqual(f.trace,['prepare','canvas','context','interaction','sessions']);
+});
+
+function viewFixture(){
+ const f=fixture(),{calls,state,step}=f;f.options.presentation.profiler={phase(){}};f.options.readServices.reads={withGeometryReadCache(){}};
+ const probe={captureExpressionMark(){}},controls={},theme=()=>'',viewport={},navigation={},fit=()=>{},modelWorkspace={dimensions:{input:{controller:{}}}};
+ const scheduler={flush(){},recordDraw(){}};state.probe=probe;state.scheduler=scheduler;state.modelWorkspace=modelWorkspace;
+ f.w.CanvasRenderProbe={createForScene(options){assert.equal(this,f.w.CanvasRenderProbe);assert.equal(arguments.length,1);step('probe');calls.probe=options;return state.probe;}};
+ f.session.createMoveSchedulerForBrowser=function(options){assert.equal(this,f.session);assert.equal(arguments.length,1);step('scheduler');calls.scheduler=options;return state.scheduler;};
+ const createWorkspaceForPanel=function(panel,options){assert.equal(this,undefined);assert.equal(arguments.length,2);step('workspace');calls.panel=panel;calls.workspace=options;return state.modelWorkspace;};
+ const createViewport=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('viewport');calls.viewport=options;return {viewport,navigation,createWorkspaceForPanel,fitVisibleGeometryToViewport:fit};};
+ state.display={controls,canvasThemeColor:theme,createForBrowser:createViewport};
+ return Object.assign(f,{probe,scheduler,controls,theme,viewport,navigation,fit,modelWorkspace});
+}
+function assembleView(f){f.trace.length=0;const {workspace}=assemble(f);return workspace.createOperationSessions({}).prepareRenderingForScene({annotations:{},pngExport:{},readGeometry:()=>{assert.fail('geometry must stay deferred');},readDimensions:()=>{assert.fail('dimensions must stay deferred');}});}
+
+test('Canvas view composition stages share the native scheduler, render probe, viewport and dimension input callbacks',()=>{
+ const f=viewFixture(),render=assembleView(f);assert.ok(Object.isFrozen(render));assert.equal(render.probe,f.probe);assert.equal(render.drawCanvas,f.render.drawCanvas);assert.equal(render.prepareHatchFrame,f.render.prepareHatchFrame);
+ assert.deepEqual(f.trace,['prepare','canvas','context','interaction','sessions','probe','render']);assert.equal(f.calls.probe.ctx,f.ctx);assert.equal(f.calls.probe.readServices,f.options.readServices);
+ const view=render.prepareView();assert.ok(Object.isFrozen(view));assert.equal(view.scheduler,f.scheduler);assert.equal(view.flush,f.scheduler.flush);assert.equal(view.controls,f.controls);assert.equal(view.canvasThemeColor,f.theme);
+ assert.equal(f.calls.scheduler.window,f.browser);assert.equal(f.calls.scheduler.profilePhase,f.options.presentation.profiler.phase);assert.equal(f.calls.scheduler.withGeometryReadCache,f.options.readServices.reads.withGeometryReadCache);assert.equal(f.calls.scheduler.syncDimensionValueInput,f.sync);
+ const originalFlush=view.flush,nextFlush=()=>{};f.scheduler.flush=nextFlush;const display=view.createViewport({minimumLength:0.125});assert.ok(Object.isFrozen(display));assert.equal(f.calls.viewport.minLength,0.125);assert.equal(f.calls.viewport.flushPointerMoves,nextFlush);assert.equal(view.flush,originalFlush);
+ assert.equal(display.viewport,f.viewport);assert.equal(display.navigation,f.navigation);assert.equal(display.fitVisibleGeometryToViewport,f.fit);
+ const events=[],input={syncHighlight:()=>events.push('sync'),startDistanceValueInput:()=>events.push('start'),submitOffsetValue:()=>events.push('offset'),submitDistanceValue:()=>events.push('distance'),closeContextMenu:()=>events.push('close'),applySketchTreeWidth:()=>events.push('width')},panel={};
+ assert.equal(display.createWorkspace(panel,input),f.modelWorkspace);assert.equal(f.calls.panel,panel);assert.equal(f.calls.workspace.dimensionScene.onExpressionMark,f.probe.captureExpressionMark);assert.equal(f.calls.workspace.drawCanvas,f.render.drawCanvas);
+ for(const name of ['syncHighlight','startDistanceValueInput','submitOffsetValue','submitDistanceValue'])assert.equal(f.calls.workspace.dimensionInput[name],input[name]);for(const name of ['closeContextMenu','applySketchTreeWidth'])assert.equal(f.calls.workspace[name],input[name]);
+ assert.deepEqual(events,[]);f.calls.workspace.dimensionInput.submitOffsetValue();assert.deepEqual(events,['offset']);
+ assert.deepEqual(f.trace,['prepare','canvas','context','interaction','sessions','probe','render','scheduler','display','viewport','workspace']);
+});
+
+test('Canvas view composition preserves native failure prefixes without rolling back prior published owners',()=>{
+ const order=['prepare','canvas','context','interaction','sessions','probe','render','scheduler','display','viewport','workspace'];
+ for(const name of ['probe','render','scheduler','display','viewport','workspace']){const f=viewFixture();f.state.fail=name;
+  assert.throws(()=>assembleView(f).prepareView().createViewport({minimumLength:1}).createWorkspace({},{}),error=>error===f.marker);
+  assert.deepEqual(f.trace,order.slice(0,order.indexOf(name)+1),name);assert.equal(f.state.session,f.session);
+ }
+});
+
+test('Canvas view composition keeps earlier view capabilities attached to their own probe and scheduler',()=>{
+ const f=viewFixture(),firstRender=assembleView(f),firstView=firstRender.prepareView(),first=firstView.createViewport({minimumLength:1});
+ const secondProbe={captureExpressionMark(){}},secondScheduler={flush(){}};f.state.probe=secondProbe;f.state.scheduler=secondScheduler;
+ const secondRender=assembleView(f),secondView=secondRender.prepareView(),second=secondView.createViewport({minimumLength:2});
+ first.createWorkspace({},{});assert.equal(f.calls.workspace.dimensionScene.onExpressionMark,f.probe.captureExpressionMark);second.createWorkspace({},{});assert.equal(f.calls.workspace.dimensionScene.onExpressionMark,secondProbe.captureExpressionMark);
+ assert.equal(firstView.scheduler,f.scheduler);assert.equal(secondView.scheduler,secondScheduler);assert.notEqual(firstRender,secondRender);
+ f.state.fail='workspace';assert.throws(()=>first.createWorkspace({},{}),error=>error===f.marker);f.state.fail=null;assert.equal(second.createWorkspace({},{}),f.modelWorkspace);
+ const independent=viewFixture();assert.deepEqual(independent.trace,[]);assert.notEqual(independent.session,f.session);
 });

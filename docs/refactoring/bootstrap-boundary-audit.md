@@ -1,5 +1,20 @@
 # Composition rootの残存責務と依存監査
 
+### Canvas描画計測・scheduler・Viewport・寸法入力の段階組立て（2026-11-30）
+
+開始基準developはaeca1e260a972914433ed6a516871e1c21998292、作業branchはcodex/canvas-view-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのsession段階にprepareRenderingForSceneを追加した。同じctx／readServicesで既存CanvasRenderProbeを生成した直後、元の描画準備を行う。返すprepareViewは同じsessionのpointer schedulerを生成し、flushを元の位置で取得してから表示準備を行う。createViewportでは同じschedulerの現在flushと最小長を渡し、createWorkspaceでは同じprobeの寸法計測と同じdrawCanvasを入力・表示へ接続する。rootは各段階の開始と他機能の生成を引き続き明示する。
+
+既存のprepareRendering／createDisplayと七つのleaf moduleを維持する。各native constructorの順、実scheduler・Viewport・Workspace、receiver・引数数・返値・原例外・部分公開を保つ。early flush別名とViewport生成時のflush読取りを区別し、Geometry／寸法参照と入力callbackは元と同じ時点まで遅延する。profiler.phaseは既存frozen recordの同じ関数を使う。新しいmodel state、mutable slot、全体context、global、rollbackは導入しない。段階ごとのreadonlyな接続recordは増えるが、rootでの重複した対応付けをCanvas入口が持ち、状態は既存ownerが持つ。
+
+app.jsは1,045→1,034行（11行減）、非空白676→665行（11行減）、空行削減はない。root174→171文、束縛331→330、構築401→391非空白行、別名設定73→72行。bind8行・test hooks149行は不変。旧rootへの逆変換一致、七leaf moduleとscript一覧不変、新しい未束縛参照なしを照合した。全体目標200〜500行は未完了。
+
+構文641ファイル・全単体2,736件・関連単体145件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存七moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功はCanvas配置整理時の970d024まで。次は同じCanvas段階で共有すべき機能単位の接続と残るownerを再監査する。順序を飛ばす一括生成や巨大contextへ変えず、小さなcallbackの移動だけを目的としない。
+
+
 
 
 

@@ -26,7 +26,34 @@
           function createDisplay() {
             return prepareDisplay({ canvas, document, window: browserWindow, ctx, documentWorkspace, readServices, interaction, sessions, presentation });
           }
-          return Object.freeze({ sessions, prepareRendering, createDisplay });
+          function prepareRenderingForScene({ annotations, pngExport, readGeometry, readDimensions }) {
+            const probe = window.CanvasRenderProbe.createForScene({ ctx, readServices, readGeometry, readDimensions });
+            const { drawCanvas, prepareHatchFrame } = prepareRendering({ annotations, pngExport });
+            function prepareView() {
+              const scheduler = sessions.createMoveSchedulerForBrowser({
+                window: browserWindow, profilePhase: presentation.profiler.phase,
+                withGeometryReadCache: readServices.reads.withGeometryReadCache, syncDimensionValueInput,
+              });
+              const { flush } = scheduler;
+              const { controls, canvasThemeColor, createForBrowser: createViewport } = createDisplay();
+              function createViewportForEditing({ minimumLength }) {
+                const { viewport, navigation, createWorkspaceForPanel, fitVisibleGeometryToViewport } = createViewport({
+                  minLength: minimumLength, flushPointerMoves: scheduler.flush,
+                });
+                function createWorkspace(panel, { syncHighlight, startDistanceValueInput, submitOffsetValue, submitDistanceValue, closeContextMenu, applySketchTreeWidth }) {
+                  return createWorkspaceForPanel(panel, {
+                    dimensionScene: { onExpressionMark: probe.captureExpressionMark },
+                    dimensionInput: { syncHighlight, startDistanceValueInput, submitOffsetValue, submitDistanceValue },
+                    drawCanvas, closeContextMenu, applySketchTreeWidth,
+                  });
+                }
+                return Object.freeze({ viewport, navigation, fitVisibleGeometryToViewport, createWorkspace });
+              }
+              return Object.freeze({ scheduler, flush, controls, canvasThemeColor, createViewport: createViewportForEditing });
+            }
+            return Object.freeze({ probe, drawCanvas, prepareHatchFrame, prepareView });
+          }
+          return Object.freeze({ sessions, prepareRendering, createDisplay, prepareRenderingForScene });
         }
         return Object.freeze({ interaction, createContextMenu, createOperationSessions });
       }
