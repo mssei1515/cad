@@ -191,7 +191,7 @@
   });
   const canvasScene = canvasSceneFeature.scene;
   const { geometry: geometryDisplay } = canvasScene;
-  const { createDimensionValues, createEditing: createConstraintEditing } = prepareConstraintWorkspace({
+  const { createDimensionValuesWithSolving: createDimensionValues, createEditing: createConstraintEditing } = prepareConstraintWorkspace({
     documentWorkspace, interaction: canvasInteraction, sessions: operationSessions, presentation, viewport,
     placement: dimensionPlacement, valueInput: dimensionInputController, bounds: canvasScene.bounds, minimumLineLength: MIN_LINE_LENGTH,
   });
@@ -246,11 +246,9 @@
     serializeModel, addPointSnapConstraints, rebinding: constraintRebinding, blockLayout, updateBlockUI, refreshConstraintAnalysis,
   });
   const { setBlockInstanceRotationLocked } = instanceTransformCommand;
-  const { command: dimensionValueCommand, solvePreparation: constraintSolvePreparation } = createDimensionValues({
-    solver, offsetChainDraft, checkpoint: editingCheckpoint, annotationFeature,
-    modelQueries: dimensionModelQueries, stabilization: parameterStabilization,
-    synchronizedInstanceEditing,
-    acceptError: CONSTRAINT_ACCEPT_ERROR, recordHistory, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag,
+  const { command: dimensionValueCommand, solvePreparation: constraintSolvePreparation } = createDimensionValues(solvingWorkspace, {
+    offsetChainDraft, annotationFeature, modelQueries: dimensionModelQueries, synchronizedInstanceEditing,
+    recordHistory, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag,
   });
   const { submit: submitDistanceValue, startEdit: startDimensionEditInput } = dimensionValueCommand;
   const { stabilizeDocument: stabilizeDocumentParameters } = createParameterApplication({
@@ -357,7 +355,7 @@
   createToolbarControls({ selection: propertiesSelection, sketches: sketchContext });
 
   const { selectionQuery: constraintSelectionQuery, targets: constraintTargetCommand, dimensions: dimensionPlacementCommand,
-    createCommitWithIntentForWorkspace: createConstraintCommit, createFixedFromCommitForWorkspace: createFixedForWorkspace, constraintTargetHint, readOnlyDimensions,
+    createCommitWithSolving: createConstraintCommit, createFixedFromCommitForWorkspace: createFixedForWorkspace, constraintTargetHint, readOnlyDimensions,
     input: { updateHover: updatePendingDistanceRetargetHover, createWithDraggingForWorkspace: createConstraintInputWithDragging },
     controls: { bindForEditing: bindConstraintControls } } = createConstraintEditing({
     document, controls: toolbarControls, readServices: geometryReadServices,
@@ -417,11 +415,9 @@
     dimensionValues: dimensionValueCommand, dimensions: dimensionPlacementCommand, referenceImages: referenceImageInteraction, hatch: hatchCommand, splineEditing,
   }));
 
-  const { command: constraintCommitCommand, intentResolver: { resolve: resolveConstraintIntent } } = createConstraintCommit({
-    checkpoint: editingCheckpoint, insertion: constraintInsertion, redundancy: constraintRedundancy,
-    solving: sketchSolving, stabilization: parameterStabilization, referenceState: referenceConstraintState,
-    solvePreparation: constraintSolvePreparation, lineCollapseQuery, acceptError: CONSTRAINT_ACCEPT_ERROR,
-    refreshConstraintAnalysis, recordHistory, now: () => performance.now(),
+  const { command: constraintCommitCommand, intentResolver: { resolve: resolveConstraintIntent } } = createConstraintCommit(solvingWorkspace, {
+    insertion: constraintInsertion, redundancy: constraintRedundancy, referenceState: referenceConstraintState,
+    solvePreparation: constraintSolvePreparation, lineCollapseQuery, refreshConstraintAnalysis, recordHistory, now: () => performance.now(),
   });
   const { markReference: markReferenceConstraint } = constraintCommitCommand;
 

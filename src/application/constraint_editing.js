@@ -20,6 +20,9 @@
         return values.createForEditing({ ...options, parameters: documentWorkspace.parameters, interaction, pending: sessions.pending,
           presentation, viewport, placement, valueInput, addDistanceConstraintFromTarget });
       }
+      function createDimensionValuesWithSolving({ solver, checkpoint, parameters: stabilization, acceptError }, options) {
+        return createDimensionValues({ ...options, solver, checkpoint, stabilization, acceptError });
+      }
       function createEditing(options) {
         const defaults = {};
         if (!Object.hasOwn(options, "isGeometryMode")) defaults.isGeometryMode = interaction.isGeometryMode;
@@ -28,7 +31,7 @@
         if (!Object.hasOwn(options, "updateConstraintButtons")) defaults.updateConstraintButtons = updateConstraintButtons;
         return createPreparedWorkspace({ ...defaults, ...options, documentWorkspace, interaction, sessions, presentation, viewport, placement, valueInput });
       }
-      return Object.freeze({ createDimensionValues, createEditing });
+      return Object.freeze({ createDimensionValues, createDimensionValuesWithSolving, createEditing });
     }
     function cancelConstraintTargetCommand(message) { return requireFeature("constraintTargetCommand").targets.cancel(message); }
     function startDistanceValueInput(pointer) { return requireFeature("dimensionPlacementCommand").dimensions.startDistanceValueInput(pointer); }
@@ -253,6 +256,9 @@
       commit = Object.freeze({ result, inputs });
       return result;
     }
+    function createCommitWithSolving({ checkpoint, solving, parameters: stabilization, acceptError }, options) {
+      return createCommitWithIntentForWorkspace({ ...options, checkpoint, solving, stabilization, acceptError });
+    }
     function createFixedEditing(input) {
       const result = createFixed(input);
       fixedOperand = result.operand;
@@ -292,7 +298,7 @@
     return Object.freeze({ selectionQuery: editing.selectionQuery, targets: editing.targets, dimensions: editing.dimensions,
       createControls: editing.createControls, createCommandInput: editing.createCommandInput,
       constraintTargetHint: editing.constraintTargetHint, input: Object.freeze({ ...editing.input, createWithDraggingForWorkspace }), controls: editing.controls,
-      createCommitWithIntentForWorkspace, createFixedEditing, createFixedForWorkspace, createFixedFromCommitForWorkspace, readOnlyDimensions,
+      createCommitWithIntentForWorkspace, createCommitWithSolving, createFixedEditing, createFixedForWorkspace, createFixedFromCommitForWorkspace, readOnlyDimensions,
       get commitCommand() {
         if (commit === undefined) throw new ReferenceError("Cannot access 'constraintCommitCommand' before initialization");
         return readCommit().command;
