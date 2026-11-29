@@ -72,7 +72,7 @@
     clearSnap: () => clearSnap(), clearPointerPreview: () => drawingPreview.setPointer(null),
   });
   const canvasInteraction = canvasWorkspace.interaction;
-  const { lifecycle: drawOperationLifecycle, selectionFeature, selection: canvasSelection, clearSelection, isGeometryMode, resetBlankCandidate,
+  const { lifecycle: drawOperationLifecycle, selectionFeature, selection: canvasSelection, clearSelection, isGeometryMode,
     pointUsage, cancelPendingCommand } = canvasInteraction;
   presentation.bindWorkspaceUI({
     annotations: annotationPreparation, properties: propertiesPreparation, navigation: sketchNavigation, readSketchTree: () => sketchTreeView,
@@ -167,7 +167,7 @@
     fromSelection: constraintOperandsFromSelection } = constraintOperandFeature;
   const { sameArcEndpoint } = constraintCandidates;
   const { operandElement } = constraintOperandValues;
-  const { minimumLength: MIN_LINE_LENGTH, createForWorkspace: createDrawingAuthoring } = drawing.prepareGeometryForSolver(solver);
+  const { minimumLength: MIN_LINE_LENGTH, createForFeature: createDrawingAuthoring } = drawing.prepareGeometryForSolver(solver);
   const geometryDragPreparation = window.GeometryDragFeature.prepare();
   const { annotationDrag: constrainedAnnotationDrag, scopeQuery: solveScopeQuery, analysis: constraintAnalysis,
     redundancy: constraintRedundancy, createSolving, createLineCollapseQuery } = createSolveContext({
@@ -212,15 +212,11 @@
   const { canvasContextAnnotationHit } = annotationFeature.spatial;
   const { renderer: referenceImageRenderer, interaction: referenceImageInteraction, input: referenceImageInput } = referenceImageFeature;
   const { geometry: geometryCreation, authoring: authoringTools, projectionEditing: sketchProjectionEditing } = createDrawingAuthoring({
-    documentWorkspace, interaction: canvasInteraction, construction: constructionCommand,
-    ...operationSessions.authoringHits,
+    documentWorkspace, interaction: canvasInteraction, construction: constructionCommand, projection: sketchProjectionFeature,
+    references: constraintReferences, readServices: geometryReadServices, sessions: operationSessions, presentation, viewport, annotations: annotationFeature,
   }, () => ({
-    projectionFeature: sketchProjectionFeature, references: constraintReferences,
-    readServices: geometryReadServices, sessions: operationSessions, presentation, viewport,
-    annotationAnchors: annotationFeature.drawingAnchors,
     transientAuthoring, pushModelConstraint: constraintInsertion.push, addConstraintIfMissing,
-    checkpoint: authoringCheckpoint,
-    cancelConstraintTargetCommand, resetEditing: drawing.resetSplineEditing, resetBlankCandidate, updateToolbar, projection: sketchProjectionCommand, clearSelection,
+    checkpoint: authoringCheckpoint, cancelConstraintTargetCommand,
     solveAndRefresh, recordHistory,
   }));
   const { separateSharedSketchProjectionTargetPoints, synchronizeSketchProjectionMetadata } = sketchProjectionEditing;

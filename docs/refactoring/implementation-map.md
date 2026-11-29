@@ -2554,3 +2554,7 @@ CanvasFeatureのscene段階startContextInteraction／bindInputが、同じscene�
 ### app.jsの組立て段階と抽出跡の空行を整理（2026-11-30）
 
 rootの生成・bind・startの既存順を八つのコメントで区切り、抽出跡の空行319行を整理した。app.jsは706行／非空白656行。実行コードの全semantic AST、171文・325束縛、moduleの配置・状態ownerとAPIは不変。行数削減を新しい責務分離として数えず、200〜500行の全体目標は未完了。
+
+### 作図featureの共有依存をBasicDrawingToolsへ集約（2026-11-30）
+
+BasicDrawingTools.prepareGeometryForSolverのcreateForFeatureは、明示した既存featureからhit・投影・annotation anchor・editor／blank reset・toolbar更新・Selection clearを接続する。既存createForWorkspaceを使い、Geometry／endpoint完成後にoperation固有のreaderを一度呼ぶ。実actor・native生成順・既存五slot・guard・raw APIとUI・保存v26は不変。application親層を維持し、app.jsは702行／非空白652行。

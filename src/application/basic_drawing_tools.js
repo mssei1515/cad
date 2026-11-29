@@ -35,7 +35,15 @@
         const authoring = createAuthoringWithProjectionForEditing({ documentWorkspace, interaction, ...readAuthoring() });
         return Object.freeze({ geometry, ...authoring });
       }
-      return Object.freeze({ minimumLength: lengths.minLineLength, createGeometry, createForWorkspace });
+      function createForFeature({ documentWorkspace, interaction, construction, projection, references, readServices, sessions, presentation, viewport, annotations }, readAuthoring) {
+        return createForWorkspace({ documentWorkspace, interaction, construction, ...sessions.authoringHits }, () => ({
+          projectionFeature: projection, references, readServices, sessions, presentation, viewport,
+          annotationAnchors: annotations.drawingAnchors, ...readAuthoring(),
+          resetEditing: resetSplineEditing, resetBlankCandidate: interaction.resetBlankCandidate,
+          updateToolbar: presentation.updateToolbar, projection: projection.command, clearSelection: interaction.clearSelection,
+        }));
+      }
+      return Object.freeze({ minimumLength: lengths.minLineLength, createGeometry, createForWorkspace, createForFeature });
     }
     function createEditing(options) {
       const completed = requireComponent(authoring, "authoringTools").createEditing(options);

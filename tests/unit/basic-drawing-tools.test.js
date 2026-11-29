@@ -1500,6 +1500,7 @@ function workspaceGeometryAuthoringRun(composed, failure) {
   w.SketchProjectionEditing = f.probe.rawEditing; w.DrawingSnap = f.probe.rawSnap;
   const documentWorkspace = { ...f.owners.documentWorkspace, workspace: { current: f.geometryOptions.currentScope }, geometryIds: f.ids,
     sketches: { ...f.owners.documentWorkspace.sketches, assignSketchId: f.geometryOptions.assignSketchId } };
+  f.owners.interaction.clearSelection=f.ports.clearSelection;f.owners.interaction.resetBlankCandidate=f.ports.resetBlankCandidate;f.owners.presentation.updateToolbar=f.ports.updateToolbar;f.ports.projection=f.owners.projectionFeature.command;
   const interaction = f.owners.interaction, construction = { get enabled() { return f.geometryOptions.currentConstruction(); } };
   const prepared = f.preparation.prepareGeometryForSolver({ minLineLength: 4 }, 1e-9);
   const options = { documentWorkspace, interaction, construction,
@@ -1523,6 +1524,13 @@ function workspaceGeometryAuthoringRun(composed, failure) {
     const ports = { ...f.ports, ...f.owners }; delete ports.documentWorkspace; delete ports.interaction; return ports;
   }
   function build() {
+    if (composed==='feature') {
+      const sessions=f.owners.sessions;sessions.authoringHits={hitEndpointPoint:options.hitEndpointPoint,hitExplicitPoint:options.hitExplicitPoint};
+      return prepared.createForFeature({documentWorkspace,interaction,construction,projection:f.owners.projectionFeature,references:f.owners.references,readServices:f.owners.readServices,
+        sessions,presentation:f.owners.presentation,viewport:f.owners.viewport,annotations:{drawingAnchors:f.ports.annotationAnchors}},()=>{
+        const ports=readAuthoring();for(const key of ['projectionFeature','references','readServices','sessions','presentation','viewport','annotationAnchors','resetEditing','resetBlankCandidate','updateToolbar','projection','clearSelection'])delete ports[key];return ports;
+      });
+    }
     if (composed) return prepared.createForWorkspace(options, readAuthoring);
     const foundation = prepared.createGeometry({ currentScope: documentWorkspace.workspace.current, ids: f.ids,
       assignSketchId: documentWorkspace.sketches.assignSketchId, currentConstruction: () => construction.enabled,
@@ -1564,4 +1572,13 @@ test('workspace drawing assembly preserves constructor and reader failure order 
   for (const failure of ['geometry', 'endpoints', 'read-authoring', 'projection', 'snap', 'spline', 'line', 'slot']) {
     assert.deepEqual(workspaceGeometryAuthoringRun(true, failure), workspaceGeometryAuthoringRun(false, failure), failure);
   }
+});
+
+
+test('feature drawing assembly connects real Projection, session hits and editor lifecycle over live Geometry and Construction',()=>{
+ assert.deepEqual(workspaceGeometryAuthoringRun('feature'),workspaceGeometryAuthoringRun(true));
+});
+
+test('feature drawing assembly preserves each native failure boundary and the prior completed authoring publication',()=>{
+ for(const failure of ['geometry','endpoints','read-authoring','projection','snap','spline','line','slot'])assert.deepEqual(workspaceGeometryAuthoringRun('feature',failure),workspaceGeometryAuthoringRun(true,failure),failure);
 });

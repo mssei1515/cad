@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30の組立て表示整理ではapp.jsは706行、非空白656行（八つの段階コメントを含む）。この単位は空行319行の整理とコメント追加であり、実行コードの削減ではない。AST監査ではroot171文・325束縛、構築374非空白行とbind8行、別名・設定74行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30の作図feature接続単位ではapp.jsは702行、非空白652行（八つの段階コメントを含む）。AST監査ではroot171文・324束縛、構築370非空白行とbind8行、別名・設定74行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。前単位の空行整理と今回の共有依存の分離を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,22 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### 作図featureの共有依存をBasicDrawingToolsへ集約（2026-11-30）
+
+開始基準developは3d3350d6dab359bcf05e561b62f689d29eb26ad7、作業branchはcodex/drawing-feature-assembly。開始週枠残量66%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+BasicDrawingTools.prepareGeometryForSolverが返すcreateForFeatureを追加した。DocumentWorkspace・interaction・Construction・投影・references・readServices・sessions・presentation・Viewport・注記featureを明示した役割で受け、同じsessionのauthoring hitでGeometryを作る。既存createForWorkspaceに委譲し、Geometryとendpoint resolverの完成後にoperation固有のcallbackをbare・ゼロ引数で一度読む。投影・注記anchor・editor reset・blank reset・toolbar更新・Selection clearの対応付けは同じ作図ownerへ集約する。
+
+既存createForWorkspace／createGeometry／各authoring APIと全native処理本体は不変。Geometry→endpoint resolver→遅延reader→投影→Snap／各作図commandの順、実Geometry・Projection・authoring、原例外と先行公開を維持する。五つの既存mutable slotとそのguard・更新規則、model／ID／scope・UI・保存v26は不変。new file・global・modelコピー・全体context・rollbackは追加しない。作図はCanvasに限らない機能ownerなので、BasicDrawingToolsはapplication親層へ維持する。
+
+app.jsは706→702行（4行減）、非空白656→652行（4行減）、空行削減はない。root171文は不変、束縛325→324、構築374→370非空白行。別名設定74行・bind8行・startup12行・test hooks149行は不変。未使用になったresetBlankCandidate別名を削除した。旧rootへの逆変換一致、既存moduleは新functionと公開項目を除き一致、script一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+実Geometry・投影・Snap・Spline／Line／Slotによる現scopeとConstructionの比較、および八つの生成／reader失敗箇所の順序、失敗後の以前のauthoring保持、model／IDの無変更を確認した。読取callbackはoperation固有の設定だけを返し、同じownerが共有依存を接続する。
+
+構文641ファイル・全単体2,746件・関連単体86件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は970d024まで。この関連検証と区別する。次は残る作図・UI／Canvasのfeature接続と条件付きtest組立ての責務を再監査し、巨大な別rootや全test registryへ移さない。
 
 ### app.jsの組立て段階と抽出跡の空行を整理（2026-11-30）
 
