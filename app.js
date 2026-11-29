@@ -238,7 +238,7 @@
   });
 
   const { annotations: annotationFeature, sceneHits: sceneHitPreparation, referenceImages: referenceImageFeature,
-    createFrameForScene: createCanvasFrame, placements: placementPreviewLayer } = createSceneLayers({
+    createFrameWithSelection: createCanvasFrame, placements: placementPreviewLayer } = createSceneLayers({
     scene: canvasScene, prepareHatchFrame, readHatchCommand: () => hatchCommand, blockPlacementCommand, geometryInstanceCommand,
     createAnnotations: createAnnotationFeature, editingScope: editingScopeBinding, recordHistory,
     annotationOptions: { readAppearance: propertiesPreparation.readAppearance, constraintOperandsFromSelection,
@@ -551,30 +551,13 @@
   const { remove: deleteElements, removeSelection: deleteCurrentSelection } = deletionFeature;
 
 
-  const { dimensionLayer, query: rectangleSelectionQuery, rectangle: selectionRectangle } = sceneHitInteraction.createRectangleWithDimensions(
-    createDimensionTraversal, () => dimensionDrag.constraint, {
-      instanceSourceCommand, geometryInstanceCommand, sketchProjection: sketchProjectionFeature,
-      canvas, clearSelection, presentation,
-    });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  const canvasFrame = createCanvasFrame({
-    rectangle: selectionRectangle, snap: drawingSnap, dimensions: dimensionLayer,
-    recordDraw: () => pointerMoveScheduler.recordDraw(), readPngCommand: pngExportLifecycle.readCommand,
+  const { dimensionLayer, query: rectangleSelectionQuery, rectangle: selectionRectangle,
+    frame: canvasFrame } = createCanvasFrame({
+    selectionScene: sceneHitInteraction, createTraversal: createDimensionTraversal, readDraggedDimension: () => dimensionDrag.constraint,
+    selection: { instanceSourceCommand, geometryInstanceCommand, sketchProjection: sketchProjectionFeature,
+      canvas, clearSelection, presentation },
+  }, {
+    snap: drawingSnap, recordDraw: () => pointerMoveScheduler.recordDraw(), readPngCommand: pngExportLifecycle.readCommand,
     authoringPreview: authoringPreviewLayer, offsetPreview: offsetPreviewLayer,
   });
 

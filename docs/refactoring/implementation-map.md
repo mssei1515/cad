@@ -2466,3 +2466,7 @@ CanvasDisplayのcreateSceneLayersForEditingが、注入したHatch準備→既�
 ## Canvas sceneからの最終frame接続
 
 CanvasDisplayのscene layer準備recordはcreateFrameForSceneで生成済みのimage／annotation／placement layer、session.pointerと既存dimension preview関数を接続する。rootは後段で揃うselection・snap・dimension layer・authoring／offset preview・記録・PNG readerを渡す。raw createFrameを保持し、成功後の実frame公開は同じrendering ownerが行う。
+
+## 矩形選択とframeの接続
+
+CanvasDisplayのcreateFrameWithSelectionが、注入されたCanvasHitInteraction sceneから矩形／dimension layerを生成し、その実componentを同じsceneの最終frameへ渡す。queryと選択sessionは既存ownerに残し、frame optionのrectangle／dimensionsより生成結果を優先する。scope・モデル・操作状態は複製しない。

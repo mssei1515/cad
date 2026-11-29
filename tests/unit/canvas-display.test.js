@@ -1894,7 +1894,7 @@ test('Canvas scene layers prepare Hatch, native media, drawing stack and placeme
   try{assert.throws(()=>result.createFrame({rectangle:{},snap:{},pointer:{},referenceImageLayer:result.referenceImages.layer}),e=>e===q.marker);
    assert.throws(q.rendering.drawCanvas,e=>e===drawError);
   }finally{w.CanvasSurface=surface;f.ctx.setTransform=originalTransform;}
-  results.push({order:q.order,keys:Object.keys(result).filter(key=>key!=='createFrameForScene'),pointer:f.sessions.preview.pointer});
+  results.push({order:q.order,keys:Object.keys(result).filter(key=>!['createFrameForScene','createFrameWithSelection'].includes(key)),pointer:f.sessions.preview.pointer});
  }
  assert.deepEqual(results[1],results[0]);
 });
@@ -1980,4 +1980,87 @@ test('scene frame defaults preserve explicit absent values, own overrides and op
   assert.deepEqual(q.f.calls,[]);assert.deepEqual(q.f.reads,[]);traces.push(out);
  }
  assert.deepEqual(traces[1],traces[0]);
+});
+
+
+function selectionFrameFixture(composed, failAt=null) {
+ const q=sceneMediaFixture(true,null,true),layers=q.create(),{f,w}=q,order=[],ports={},owners={},marker=new Error('selection frame');
+ const empty=()=>Object.fromEntries(['points','lines','circles','arcs','splines','blockInstances','geometryInstances','annotations','hatches','referenceImages','constraints'].map(k=>[k,[]]));
+ const state={scope:empty(),dragged:null};
+ const ready=()=>assert.equal(f.state.ready,true,'selection frame constructors stay cold');
+ const scope=()=>{ready();return state.scope;};
+ Object.assign(f.documentWorkspace.sketches,{isActiveSketchConstraint:c=>c.sketchId===f.sceneState.active,constraintSketchId:c=>c.sketchId});
+ f.interaction.scope={selectionSketchId:()=>f.sceneState.active};
+ f.presentation.updateGeometrySelectionUI=()=>{ready();f.calls.push('selection-ui');};
+ f.readServices.projections.blockProjectionBundle=()=>null;
+ for(const name of ['translate','rotate','scale','clearRect','strokeRect','fillRect'])f.ctx[name]=()=>ready();
+ const nativeScene=w.CanvasHitInteraction.createSceneForWorkspace({documentWorkspace:f.documentWorkspace,readServices:f.readServices,
+  interaction:f.interaction,sessions:f.sessions,viewport:f.display.viewport,dimensionScope:scope,dimensions:f.workspace.dimensions.display,
+  dimensionLabelForConstraint:f.workspace.dimensions.labels.label,annotationBounds:q.preparation.annotationBounds,hitAnnotationElement:()=>null,operandValues:{}});
+ const selectionScene={createRectangleWithDimensions(...args){assert.equal(this,selectionScene);assert.equal(args.length,3);return nativeScene.createRectangleWithDimensions(...args);}};
+ function step(name){order.push(name);if(failAt===name)throw marker;}
+ const nativeTraversal=f.workspace.createDimensionTraversal;
+ function createTraversal(options){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,1);step('traversal');assert.equal(options.currentScope,scope);return nativeTraversal(options);}
+ function readDraggedDimension(){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,0);ready();return state.dragged;}
+ const selection={instanceSourceCommand:{},geometryInstanceCommand:{},sketchProjection:{sketchProjectionEntriesByRect:()=>[],command:{addByRect(){}}},
+  canvas:f.canvas,clearSelection:f.interaction.clearSelection,presentation:f.presentation};
+ if(failAt==='selection-options')Object.defineProperty(selection,'clearSelection',{enumerable:true,get(){step('selection-options');return f.interaction.clearSelection;}});
+ const options={snap:{active:null},readPngCommand:()=>null,rectangle:{foreign:true},dimensions:{foreign:true},
+  authoringPreview:{draw(){},drawTrimPreview(){}},offsetPreview:{draw(){}},recordDraw(){}};
+ if(failAt==='frame-options')Object.defineProperty(options,'snap',{enumerable:true,get(){step('frame-options');return {active:null};}});
+ const originals=new Map();
+ function run(){
+  for(const[namespace,method,name]of [['DimensionPresentation','createSelectionBounds','bounds'],['DimensionPresentation','createLayer','dimension-layer'],
+   ['RectangleSelectionFeature','create','feature'],['RectangleSelectionQuery','create','query'],['CanvasSelectionInteraction','createRectangleSelection','selection'],
+   ['InstanceCommandInput','createRectangleSources','sources'],['SelectionRectangle','create','rectangle'],['InteractionOverlayRenderer','createLayer','overlay'],
+   ['CanvasSurface','createInteractiveRenderer','interactive'],['CanvasSurface','createFrameRenderer','renderer']]){
+   if(!originals.has(namespace)){originals.set(namespace,w[namespace]);w[namespace]={...w[namespace]};}
+   const original=originals.get(namespace)[method];w[namespace][method]=input=>{step(name);ports[name]=input;return owners[name]=original(input);};
+  }
+  try{
+   if(composed)return layers.createFrameWithSelection({selectionScene,createTraversal,readDraggedDimension,selection},options);
+   const selected=selectionScene.createRectangleWithDimensions(createTraversal,readDraggedDimension,selection);
+   const frame=layers.createFrameForScene({...options,rectangle:selected.rectangle,dimensions:selected.dimensionLayer});
+   return{...selected,frame};
+  }finally{for(const[n,original]of originals)w[n]=original;originals.clear();}
+ }
+ f.calls.length=0;f.reads.length=0;f.state.ready=false;
+ return{...q,layers,order,ports,owners,marker,run,state,empty};
+}
+
+test('selection frame couples the native rectangle query/session and dimension layer to the actual frame over the same live dimension scope',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const q=selectionFrameFixture(composed),{f,w,ports,owners}=q,result=q.run();
+  assert.deepEqual(q.order,['traversal','bounds','dimension-layer','feature','query','selection','sources','rectangle','overlay','interactive','renderer']);
+  if(composed)assert.ok(Object.isFrozen(result));
+  assert.equal(result.query,owners.query);assert.equal(result.rectangle,owners.rectangle);assert.equal(result.dimensionLayer,owners['dimension-layer']);
+  assert.equal(result.frame.frame,owners.renderer);assert.equal(result.frame.overlays,owners.overlay);
+  assert.equal(ports.overlay.rectangle,result.rectangle);assert.equal(ports.interactive.dimensions,result.dimensionLayer);
+  assert.deepEqual(f.calls,[]);assert.deepEqual(f.reads,[]);assert.equal(f.interaction.selection.hasSelection(),false);
+  f.state.ready=true;const G=w.GeometrySolver,a=new G.Point('a',0,0),b=new G.Point('b',100,0),c=new G.DistanceConstraint(a,b,100);
+  c.id='D';c.sketchId='S1';c.dimension=f.workspace.dimensions.display.placement.dimensionFromAnchor(w.DimensionQueries.targetFromConstraint(c),{x:50,y:-20});
+  q.state.scope.constraints=[c];const ghost=new G.Point('ghost',50,-20);ghost.sketchId='S1';f.sceneState.scope.points=[ghost];
+  const bounds=owners.bounds.read(c);assert.ok(bounds&&Object.values(bounds).every(Number.isFinite));
+  const rect={x1:bounds.x1-10,y1:bounds.y1-10,x2:bounds.x2+10,y2:bounds.y2+10};
+  const hits=result.query.read(rect,false);assert.deepEqual(Array.from(hits.dimensionConstraints),[c]);assert.equal(hits.points.includes(ghost),false);
+  result.rectangle.begin({x:rect.x1,y:rect.y1});result.rectangle.update({x:rect.x2,y:rect.y2});result.rectangle.finish({pointerId:7});
+  assert.equal(f.interaction.selection.dimensionConstraints[0],c);
+  q.state.dragged=c;result.dimensionLayer.draw();const previous=q.state.scope;q.state.scope=q.empty();
+  assert.equal(result.query.read(rect,false).dimensionConstraints.length,0);result.dimensionLayer.draw();assert.equal(previous.constraints[0],c);
+  results.push({order:q.order,selected:f.interaction.selection.dimensionConstraints.map(x=>x.id)});
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('selection frame retains native construction/option failure order, cold models and the previous completed frame',()=>{
+ for(const stage of ['traversal','bounds','dimension-layer','selection-options','feature','query','selection','sources','rectangle','frame-options','overlay','interactive','renderer']){
+  const traces=[];
+  for(const composed of [false,true]){
+   const q=selectionFrameFixture(composed,stage);assert.throws(q.run,e=>e===q.marker,stage);
+   assert.deepEqual(q.f.calls,[]);assert.deepEqual(q.f.reads,[]);assert.equal(q.f.interaction.selection.hasSelection(),false);
+   assert.equal(q.rendering.drawCanvas(),q.previousDraw);assert.equal(q.state.scope.constraints.length,0);traces.push(q.order);
+  }
+  assert.deepEqual(traces[1],traces[0],stage);
+ }
 });
