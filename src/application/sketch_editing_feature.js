@@ -186,7 +186,17 @@
         const tree = editing.createTreeWithFixedControls(controls, readFixed, (icons, operand) => readTree(icons, operand, deletion));
         return Object.freeze({ ...tree, remove });
       }
-      return Object.freeze({ ...feature, editing: Object.freeze({ ...editing, createDeletionForEditing, createTreeWithDeletion }) });
+      function createTreeForWorkspace(deletionOptions, { toolbar, createFixed, projection, selectionHighlight,
+        commitNewConstraint, solveAndRefresh }, readTree) {
+        return createTreeWithDeletion(deletionOptions, { toolbar, createFixed }, () => ({
+          projection, selectionHighlight, deleteElements: deletionOptions.deletion.remove, commitNewConstraint, solveAndRefresh,
+        }), (icons, fixedOperands, deletion) => ({
+          window: browserWindow, moveCommand: move, analysis: deletionOptions.analysis, solveState: deletionOptions.solveState,
+          projection, selectionHighlight, deleteElements: deletionOptions.deletion.remove, deleteCurrentSelection: deletionOptions.deletion.removeSelection,
+          ...readTree(), icons, fixedOperands, deletion,
+        }));
+      }
+      return Object.freeze({ ...feature, editing: Object.freeze({ ...editing, createDeletionForEditing, createTreeWithDeletion, createTreeForWorkspace }) });
     }
     return Object.freeze({ resetMove, closeContext, readMoving, clearInteractionForSketchChange, toggleSketchVisibility,
       isSidebarHighlightedElement, startContext, createForInteraction: createEditing, createForBrowser });

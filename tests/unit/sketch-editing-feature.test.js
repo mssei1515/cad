@@ -884,3 +884,71 @@ test('Sketch Workspace UI defaults preserve explicit values, skip owner getters 
   f.calls.length=0;f.navigation.clearInteractionForSketchChange();assert.ok(f.calls.some(e=>e[0]==='toolbar'));
  }finally{w.SketchCommand=original;}
 });
+
+
+function workspaceTreeAssemblyFixture(composed) {
+ const browser=new EventTarget(),state={answer:false,failure:null};browser.confirm=()=>state.answer;
+ const adapter=browserSketchNavigation(browser),f=editingTreeFixture('presentation',adapter,true),options=treePresentationOptions(f.config),events=[],ports={},marker=new Error('Workspace Tree');
+ const step=name=>{events.push(name);if(state.failure===name)throw marker;};
+ const move=f.feature.createMoveWithInput(boundMoveOptions(f,[])).command;
+ const analysis={...options.analysis,invalidate(){},refresh(){}},solveState={...options.solveState,clearSketchSolveState(){}},removeSelection=()=>{},remove=()=>{};
+ const deletionOptions={deletion:{rejectReferences:()=>false,remove,removeSelection},guardDimensionSymbolDeletion:()=>true,
+  analysis,solveState,solving:{solveSketchAndDependents(){}}};
+ const controls={toolbar:{createIcons(){step('icons');return options.icons;}},createFixed(input){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,1);step('fixed');ports.fixed=input;
+  return{operand:options.fixedOperands,createSelectionForWorkspace:()=>true};},projection:options.projection,selectionHighlight:options.selectionHighlight,
+  commitNewConstraint:()=>{},solveAndRefresh:()=>{}};
+ const readTree=()=>{step('tree-options');const result={...options};for(const key of ['window','moveCommand','analysis','solveState','projection','selectionHighlight','deleteElements','deleteCurrentSelection','icons','fixedOperands','deletion'])delete result[key];return result;};
+ const originalDeletion=w.SketchDeletionCommand,originalTree=w.SketchTreeController;
+ function create(extra={}) {
+  w.SketchDeletionCommand={...originalDeletion,create(input){step('deletion');ports.deletion=input;const actual=originalDeletion.create(input);ports.command=actual;
+   return Object.freeze({get remove(){step('remove');return actual.remove;}});}};
+  w.SketchTreeController={...originalTree,createWithDocumentObjects(input){step('tree');ports.tree=input;return originalTree.createWithDocumentObjects(input);}};
+  const read=function(){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,0);return{...readTree(),...extra};};
+  try{
+   if(composed)return f.feature.createTreeForWorkspace(deletionOptions,controls,read);
+   return f.feature.createTreeWithDeletion(deletionOptions,controls,()=>({projection:controls.projection,selectionHighlight:controls.selectionHighlight,
+    deleteElements:remove,commitNewConstraint:controls.commitNewConstraint,solveAndRefresh:controls.solveAndRefresh}),
+    (icons,fixedOperands,deletion)=>({window:browser,moveCommand:move,analysis,solveState,projection:controls.projection,selectionHighlight:controls.selectionHighlight,
+      deleteElements:remove,deleteCurrentSelection:removeSelection,...read(),icons,fixedOperands,deletion}));
+  }finally{w.SketchDeletionCommand=originalDeletion;w.SketchTreeController=originalTree;}
+ }
+ f.state.ready=false;f.calls.length=0;events.length=0;
+ return{f,adapter,browser,state,events,ports,marker,move,analysis,solveState,deletionOptions,controls,create};
+}
+
+test('Workspace Tree assembly shares native deletion, fixed controls and the published Move with bound view and dimension scopes',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const q=workspaceTreeAssemblyFixture(composed),{f,ports}=q,group=q.create();
+  assert.deepEqual(q.events,['deletion','remove','icons','fixed','tree-options','remove','tree']);assert.deepEqual(f.calls,[]);assert.equal(f.state.keyReads,0);assert.deepEqual(f.listeners,[]);
+  assert.ok(Object.isFrozen(group));assert.equal(group.remove,ports.command.remove);assert.equal(ports.tree.deleteSketch,group.remove);
+  assert.equal(ports.tree.moveCommand,q.move);assert.equal(ports.tree.window,q.browser);assert.equal(ports.tree.objectOptions.analysis,q.analysis);
+  assert.equal(ports.tree.sketchHasSolveError,q.solveState.hasError);assert.equal(ports.tree.deleteElements,q.deletionOptions.deletion.remove);
+  assert.equal(ports.tree.deleteCurrentSelection,q.deletionOptions.deletion.removeSelection);assert.equal(ports.fixed.deleteElements,ports.tree.deleteElements);
+  assert.equal(ports.fixed.projection,q.controls.projection);assert.equal(ports.fixed.selectionHighlight,ports.tree.selectionHighlight);
+  f.state.ready=true;group.tree.view.render();assert.equal(f.label.textContent,'Drawing sketch: Bound view');
+  assert.equal(ports.tree.currentScope(),f.state.dimensionScope);assert.equal(ports.tree.viewScope(),f.state.viewScope);
+  group.tree.controller.click(f.event('S1','sketchDeleteBtn'));assert.ok(f.state.scope.sketches.some(s=>s.id==='S1'));assert.equal(f.state.scope.points[0],f.point);
+  assert.equal(f.calls.filter(c=>c[0]==='history').length,0);q.state.answer=true;assert.equal(group.remove('S1'),true);
+  assert.equal(f.state.scope.sketches.some(s=>s.id==='S1'),false);assert.equal(f.calls.filter(c=>c[0]==='history'&&c[1]==='スケッチ削除').length,1);
+  q.adapter.navigation.startContext();q.adapter.navigation.closeContext();group.tree.menu.dispose();
+  results.push({events:q.events,scope:JSON.stringify(f.state.scope),calls:JSON.stringify(f.calls)});
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('Workspace Tree assembly keeps construction order, partial fixed publication, late options and the previous tree on failures',()=>{
+ for(const composed of [false,true]){
+  const q=workspaceTreeAssemblyFixture(composed),{f}=q,first=q.create();f.state.ready=true;
+  for(const failure of ['deletion','remove','icons','fixed','tree-options','tree']){
+   q.events.length=0;q.state.failure=failure;assert.throws(q.create,e=>e===q.marker);
+   const sequence=['deletion','remove','icons','fixed','tree-options','remove','tree'];assert.deepEqual(q.events,sequence.slice(0,sequence.indexOf(failure)+1));
+   assert.equal(f.state.scope.points[0],f.point);assert.equal(f.calls.filter(c=>c[0]==='history').length,0);
+   assert.doesNotThrow(q.adapter.navigation.startContext);assert.doesNotThrow(q.adapter.navigation.closeContext);
+  }
+  q.state.failure=null;assert.throws(()=>q.create({moveCommand:null}),e=>e.name==='TypeError');
+  const alternate={...q.move},explicit={moveCommand:alternate,deleteElements:undefined,deleteCurrentSelection:null,window:q.browser};const next=q.create(explicit);
+  assert.equal(q.ports.tree.moveCommand,alternate);assert.equal(q.ports.tree.deleteElements,undefined);assert.equal(q.ports.tree.deleteCurrentSelection,null);
+  first.tree.menu.dispose();next.tree.menu.dispose();
+ }
+});
