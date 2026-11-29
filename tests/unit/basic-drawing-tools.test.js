@@ -1135,6 +1135,37 @@ test('prepared preview preserves raw member and bare receivers, exact arguments,
 });
 
 
+test('drawing editing queries preserve real Spline and fit-point identities without model reads or edits',()=>{
+ const f=editingToolStagesFixture('prepared'),p=f.preparation,q=p.editingQueries,g=f.foundation.geometry,fresh=f.w.BasicDrawingTools.prepare();
+ assert.ok(Object.isFrozen(q));for(const [name,query]of Object.entries(fresh.editingQueries)){assert.equal(query.name,name);assert.equal(query.length,0);assert.throws(query,{name:'ReferenceError',message:"Cannot access 'splineEditing' before initialization"});}
+ assert.equal(q.readSplineEditing(),false);assert.equal(q.editedSpline(),undefined);assert.equal(q.editedFitPoints(),undefined);
+ const points=[g.addPoint(0,0),g.addPoint(20,10),g.addPoint(40,-10),g.addPoint(60,0)],spline=g.addSpline(points);f.spline.activate(spline);
+ const before=f.snapshot(),ids=f.ids.snapshot(),calls=f.calls.slice();f.state.ready=false;f.state.parent.ready=false;
+ assert.equal(q.readSplineEditing('ignored'),true);assert.equal(q.editedSpline(),spline);assert.equal(q.editedFitPoints(),spline.fitPoints);assert.deepEqual(f.calls,calls);
+ f.state.ready=true;f.state.parent.ready=true;assert.equal(f.snapshot(),before);assert.deepEqual(f.ids.snapshot(),ids);
+ const prior=spline.fitPoints;spline.fitPoints=prior.slice();assert.notEqual(spline.fitPoints,prior);assert.equal(q.editedFitPoints(),spline.fitPoints);
+ f.spline.reset();assert.equal(q.readSplineEditing(),false);assert.equal(q.editedSpline(),undefined);assert.equal(q.editedFitPoints(),undefined);
+});
+
+test('drawing editing queries follow completed editor publication, single getters and original failures',()=>{
+ const f=editingToolStagesFixture('prepared'),p=f.preparation,q=p.editingQueries,w=f.w,original=w.SplineEditCommand,marker=new Error('editor'),calls=[];
+ const options={constraintReferences:{constraintReferencesPoint:()=>false},guardDimensionSymbolDeletion:()=>true};
+ w.SplineEditCommand={create(){throw marker;}};try{assert.throws(()=>p.createSplineEditing(options),error=>error===marker);}finally{w.SplineEditCommand=original;}
+ assert.equal(q.readSplineEditing(),false);assert.equal(q.editedSpline(),undefined);
+ const state={current:null,fail:null};const points=[],spline={get fitPoints(){calls.push('points');if(state.fail==='points')throw marker;return points;}};
+ const session={get spline(){calls.push('spline');if(state.fail==='spline')throw marker;return spline;}};
+ const editor=Object.freeze({get current(){assert.equal(this,editor);assert.equal(arguments.length,0);calls.push('current');if(state.fail==='current')throw marker;return state.current;},reset(){state.current=null;}});
+ w.SplineEditCommand={create:()=>editor};try{assert.equal(p.createSplineEditing(options),editor);}finally{w.SplineEditCommand=original;}
+ assert.deepEqual(calls,[]);assert.equal(p.editingQueries,q);state.current=session;
+ for(const [name,expected,trace]of [['readSplineEditing',true,['current']],['editedSpline',spline,['current','spline']],['editedFitPoints',points,['current','spline','points']]]){
+  calls.length=0;const query=q[name];assert.equal(query.call({foreign:true},'ignored'),expected);assert.deepEqual(calls,trace);
+ }
+ for(const [stage,name]of [['current','readSplineEditing'],['spline','editedSpline'],['points','editedFitPoints']]){state.fail=stage;assert.throws(q[name],error=>error===marker);}state.fail=null;
+ for(const value of [null,undefined,false,0]){state.current=value;assert.equal(q.readSplineEditing(),false);assert.equal(q.editedSpline(),undefined);assert.equal(q.editedFitPoints(),undefined);}
+ state.current={spline:null};assert.equal(q.readSplineEditing(),true);assert.equal(q.editedSpline(),null);assert.equal(q.editedFitPoints(),undefined);
+ const independent=w.BasicDrawingTools.prepare();assert.throws(independent.editingQueries.editedSpline,error=>error.name==='ReferenceError');
+});
+
 test('prepared Spline reset is guarded before construction and clears the actual editing session when authoring starts',()=>{
  const f=editingToolStagesFixture('prepared'),p=f.preparation,g=f.foundation.geometry,fresh=f.w.BasicDrawingTools.prepare();
  assert.throws(fresh.resetSplineEditing,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'splineEditing' before initialization");

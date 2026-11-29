@@ -18,6 +18,7 @@
   const { references: constraintReferences, create: createDocumentWorkspace } = window.DocumentWorkspace.prepareReferences();
   const { refreshConstraintAnalysis, readDuplicateCount, prepareWithReferencesForWorkspace: prepareSketchSolving } = window.SketchSolvingFeature.prepare();
   const annotationPreparation = window.AnnotationFeature.prepare();
+  const drawing = window.BasicDrawingTools.prepare();
   const propertiesPreparation = window.PropertiesDisplay.prepare();
   const { prepareForWorkspace: prepareCanvasDisplay, syncDimensionValueInput, hideDimensionValueInput } = window.CanvasDisplay.prepare();
   const { createForWorkspace: createBlockEditingFeature, update: updateBlockUI } = window.BlockEditingFeature.prepareCommandsWithView();
@@ -73,7 +74,7 @@
   const { session: fileSession, createForWorkspaceFromPersistence: createDocumentFileFeature } = window.DocumentFileFeature.prepare();
 
   const canvasInteraction = window.CanvasInteractionFeature.createGeometryWorkspace({
-    sketches: sketchContext, readServices: geometryReadServices, constraintReferencesPoint: constraintReferences.constraintReferencesPoint, editedFitPoints: () => splineEditing.current?.spline?.fitPoints,
+    sketches: sketchContext, readServices: geometryReadServices, constraintReferencesPoint: constraintReferences.constraintReferencesPoint, editedFitPoints: drawing.editingQueries.editedFitPoints,
     setHint, applicationText, clearSnap: () => clearSnap(), clearPointerPreview: () => drawingPreview.setPointer(null),
     updateGeometrySelectionUI, draw,
   });
@@ -110,10 +111,8 @@
     updateToolbar, normalizeGeometryInstance, refreshConstraintAnalysis, recordHistory,
   });
   const { command: sketchProjectionCommand, sources: sketchProjectionSources } = sketchProjectionFeature;
-  const { prepareGeometryForSolver: prepareDrawingGeometry, createEditing: createDrawingEditing, createCenterlineWithPreview, createTrim, createSplineEditing,
-    resetSplineEditing, preview: authoringPreview } = window.BasicDrawingTools.prepare();
   const operationSessions = createOperationSessions({
-    authoringPreview, readOffsetSelection: () => offsetSelection,
+    authoringPreview: drawing.preview, readOffsetSelection: () => offsetSelection,
     clearPlacement: () => geometryInstanceCommand.clearPlacement(), cancelAnnotation: () => annotationCommand.cancel(),
     cancelPngExport: pngExportLifecycle.cancel, resetOffset: () => offsetSelection.reset(),
     hideInput: hideDimensionValueInput, updateToolbar, updateConstraintButtons,
@@ -169,7 +168,7 @@
     undo: undoHistory, redo: redoHistory } = historyController;
   const toolbarPresentation = presentation.createToolbar({
     lifecycle: drawOperationLifecycle, pending: pendingCommandSession, constraints: constraintTargetSession, constructionCommand,
-    readSplineEditing: () => Boolean(splineEditing.current), readHistory: activeEditHistory,
+    readSplineEditing: drawing.editingQueries.readSplineEditing, readHistory: activeEditHistory,
     updateDocumentStatus: () => updateDocumentNameUI(), isGeometryMode,
   });
 
@@ -193,7 +192,7 @@
     fromSelection: constraintOperandsFromSelection } = constraintOperandFeature;
   const { sameArcEndpoint } = constraintCandidates;
   const { operandElement } = constraintOperandValues;
-  const { minimumLength: MIN_LINE_LENGTH, createForWorkspace: createDrawingAuthoring } = prepareDrawingGeometry(solver);
+  const { minimumLength: MIN_LINE_LENGTH, createForWorkspace: createDrawingAuthoring } = drawing.prepareGeometryForSolver(solver);
   const geometryDragPreparation = window.GeometryDragFeature.prepare();
   const { annotationDrag: constrainedAnnotationDrag, scopeQuery: solveScopeQuery, analysis: constraintAnalysis,
     redundancy: constraintRedundancy, createSolving, createLineCollapseQuery } = createSolveContext({
@@ -224,7 +223,7 @@
     instanceSources: instanceSourceCommand, projection: sketchProjectionCommand, instances: geometryInstanceCommand, operandElement,
     selectionHighlight, isSidebarHighlightedElement,
     sameArcEndpoint, arcEndpointPoint, fixedState: fixedStateQueries,
-    editingQueries: { ...geometryDragPreparation.queries, editedSpline: () => splineEditing.current?.spline },
+    editingQueries: { ...geometryDragPreparation.queries, editedSpline: drawing.editingQueries.editedSpline },
     annotationBounds: annotationPreparation.annotationBounds,
   });
   const { geometry: geometryDisplay } = canvasScene;
@@ -253,7 +252,7 @@
     annotationAnchors: annotationFeature.drawingAnchors,
     transientAuthoring, pushModelConstraint: constraintInsertion.push, addConstraintIfMissing,
     checkpoint: authoringCheckpoint,
-    cancelConstraintTargetCommand, resetEditing: resetSplineEditing, resetBlankCandidate, updateToolbar, projection: sketchProjectionCommand, clearSelection,
+    cancelConstraintTargetCommand, resetEditing: drawing.resetSplineEditing, resetBlankCandidate, updateToolbar, projection: sketchProjectionCommand, clearSelection,
     solveAndRefresh, recordHistory,
   }));
   const { separateSharedSketchProjectionTargetPoints, synchronizeSketchProjectionMetadata } = sketchProjectionEditing;
@@ -278,7 +277,7 @@
     historyController, recordHistory, resultIsAccepted,
   });
   const { stabilize: stabilizeActiveParameterNamespace } = parameterStabilization;
-  const { fillet: filletCommand, createCircleCenterCross } = createDrawingEditing({
+  const { fillet: filletCommand, createCircleCenterCross } = drawing.createEditing({
     checkpoint: editingCheckpoint, solving: sketchSolving, parameters: parameterStabilization, analysis: constraintAnalysis,
     editingScope: editingScopeBinding, solver, placement: dimensionPlacement, valueInput: dimensionInputController,
     projection: sketchProjectionFeature, acceptError: CONSTRAINT_ACCEPT_ERROR,
@@ -307,7 +306,7 @@
     acceptError: CONSTRAINT_ACCEPT_ERROR, loadDocument: loadModelData, clearSelection,
   });
   const { centerline: centerlineCommand, renderer: { drawFilletArc: drawFilletPreviewArc },
-    layer: authoringPreviewLayer } = createCenterlineWithPreview({ commitNewConstraint }, {
+    layer: authoringPreviewLayer } = drawing.createCenterlineWithPreview({ commitNewConstraint }, {
     ctx, surface: canvasSurface, geometry: geometryDisplay, canvas,
   });
   const { initialize: initializePresentation } = presentation.createStartup({
@@ -395,7 +394,7 @@
 
   const lineCollapseQuery = createLineCollapseQuery();
 
-  const splineEditing = createSplineEditing({
+  const splineEditing = drawing.createSplineEditing({
     constraintReferences, guardDimensionSymbolDeletion,
   });
 
@@ -799,7 +798,7 @@
     createConstraintInput: createConstraintInputWithDragging, clearSnap,
   });
 
-  const trimFeature = createTrim({
+  const trimFeature = drawing.createTrim({
     references: constraintReferences, hitSketchIdentityElement,
   });
 

@@ -66,6 +66,11 @@
       return completed;
     }
     function resetSplineEditing() { return requireComponent(splineEditing, "splineEditing").reset(); }
+    const editingQueries = Object.freeze({
+      editedFitPoints() { return requireComponent(splineEditing, "splineEditing").current?.spline?.fitPoints; },
+      readSplineEditing() { return Boolean(requireComponent(splineEditing, "splineEditing").current); },
+      editedSpline() { return requireComponent(splineEditing, "splineEditing").current?.spline; },
+    });
     const preview = Object.freeze({
       snapForDrawing(point) { return requireComponent(authoring, "authoringTools").snapForDrawing(point); },
       linePreviewPoint(point, shiftKey) { return requireComponent(authoring, "lineCommand").tools.line.previewPoint(point, shiftKey); },
@@ -76,7 +81,7 @@
       },
       computeTrimPreview(pointer) { return requireComponent(trim, "trimFeature").computePreview(pointer); },
     });
-    return Object.freeze({ createGeometry: createPreparedGeometry, createEditing, createCenterline, createCenterlineWithPreview, createTrim, createSplineEditing, resetSplineEditing, preview, prepareGeometryForSolver });
+    return Object.freeze({ createGeometry: createPreparedGeometry, createEditing, createCenterline, createCenterlineWithPreview, createTrim, createSplineEditing, resetSplineEditing, editingQueries, preview, prepareGeometryForSolver });
   }
   function createCanvasInput({ point, drawing }) {
     const pointCommand = window.PointCommand.create(point);
