@@ -77,7 +77,7 @@ function viewFixture(){
  state.display={controls,canvasThemeColor:theme,createForBrowser:createViewport};
  return Object.assign(f,{probe,scheduler,controls,theme,viewport,navigation,fit,modelWorkspace});
 }
-function assembleView(f){f.trace.length=0;const {workspace}=assemble(f);return workspace.createOperationSessions({}).prepareRenderingForScene({annotations:{},pngExport:{},readGeometry:()=>{assert.fail('geometry must stay deferred');},readDimensions:()=>{assert.fail('dimensions must stay deferred');}});}
+function assembleView(f,annotations={}){f.trace.length=0;const {workspace}=assemble(f);return workspace.createOperationSessions({}).prepareRenderingForScene({annotations,pngExport:{},readGeometry:()=>{assert.fail('geometry must stay deferred');},readDimensions:()=>{assert.fail('dimensions must stay deferred');}});}
 
 test('Canvas view composition stages share the native scheduler, render probe, viewport and dimension input callbacks',()=>{
  const f=viewFixture(),render=assembleView(f);assert.ok(Object.isFrozen(render));assert.equal(render.probe,f.probe);assert.equal(render.drawCanvas,f.render.drawCanvas);assert.equal(render.prepareHatchFrame,f.render.prepareHatchFrame);
@@ -133,4 +133,44 @@ test('Canvas Selection assembly preserves original stage errors and earlier Sele
  for(const name of ['selection','fixed','offset']){const f=selectionFixture();f.state.fail=name;const{workspace}=assemble(f),session=workspace.createOperationSessions({});
   assert.throws(()=>session.createSelectionForEditing({editingScope:{}}),error=>error===f.marker);assert.deepEqual(f.trace,order.slice(0,order.indexOf(name)+1));assert.equal(f.state.published,name==='selection'?undefined:f.highlight);
  }
+});
+
+function sceneFixture(){
+ const f=viewFixture(),{step,calls,state}=f,scene={geometry:{}},layers={annotations:{},referenceImages:{},createFrameWithSelection(){}},annotations={annotationBounds(){}};
+ state.scene=scene;state.layers=layers;f.options.drawing.editingQueries.editedSpline=()=>{};f.w.GeometryKernel=Object.freeze({arcEndpointPoint(){}});
+ f.modelWorkspace.createSceneWithAppearance=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('scene');calls.scene=options;state.publishedScene=state.scene;return state.scene;};
+ f.modelWorkspace.createSceneLayersForEditing=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('layers');calls.layers=options;return state.layers;};
+ const roles={solveState:{},analysis:{},instances:Object.freeze({sources:{},command:{}}),projection:Object.freeze({command:{}}),operands:{operands:{operandElement(){}},candidates:{sameArcEndpoint(){}}},
+  selection:{highlight:{},fixedState:{}},navigation:{isSidebarHighlightedElement(){}},dragging:{queries:{isDraggingPoint(){},isDraggingCenter(){},isDraggingArcEndpoint(){},editedSpline(){assert.fail('use drawing owner for edited Spline');}}}};
+ const rendering=assembleView(f,annotations),viewport=rendering.prepareView().createViewport({minimumLength:1});
+ return Object.assign(f,{scene,layers,annotations,roles,rendering,viewport});
+}
+
+test('Canvas scene composition maps feature roles and binds later media and previews to the same real scene',()=>{
+ const f=sceneFixture(),workspace=f.viewport.createSceneWorkspace({},{});assert.ok(Object.isFrozen(workspace));assert.equal(workspace.workspace,f.modelWorkspace);assert.ok(!f.calls.scene);
+ const prepared=workspace.createScene(f.roles);assert.ok(Object.isFrozen(prepared));assert.equal(prepared.scene,f.scene);assert.equal(f.state.publishedScene,f.scene);assert.ok(!f.calls.layers);
+ const input=f.calls.scene;for(const name of ['solveState','analysis'])assert.equal(input[name],f.roles[name]);
+ for(const [name,actual]of Object.entries({instanceSources:f.roles.instances.sources,projection:f.roles.projection.command,instances:f.roles.instances.command,operandElement:f.roles.operands.operands.operandElement,
+  selectionHighlight:f.roles.selection.highlight,isSidebarHighlightedElement:f.roles.navigation.isSidebarHighlightedElement,sameArcEndpoint:f.roles.operands.candidates.sameArcEndpoint,
+  arcEndpointPoint:f.w.GeometryKernel.arcEndpointPoint,fixedState:f.roles.selection.fixedState,annotationBounds:f.annotations.annotationBounds}))assert.equal(input[name],actual,name);
+ for(const name of ['isDraggingPoint','isDraggingCenter','isDraggingArcEndpoint'])assert.equal(input.editingQueries[name],f.roles.dragging.queries[name]);assert.equal(input.editingQueries.editedSpline,f.options.drawing.editingQueries.editedSpline);
+ let hatch;const options={readHatchCommand:()=>hatch,blockPlacementCommand:{},createAnnotations(){},editingScope:{},recordHistory(){},annotationOptions:{},imageOptions:{}};
+ assert.equal(prepared.createLayers(options),f.layers);assert.equal(f.calls.layers.scene,f.scene);assert.equal(f.calls.layers.prepareHatchFrame,f.render.prepareHatchFrame);assert.equal(f.calls.layers.geometryInstanceCommand,f.roles.instances.command);
+ for(const key of Object.keys(options))assert.equal(f.calls.layers[key],options[key],key);hatch={};assert.equal(f.calls.layers.readHatchCommand(),hatch);
+ assert.deepEqual(f.trace.slice(-3),['workspace','scene','layers']);
+});
+
+test('Canvas scene and media failures keep the original native exception and prior published workspace or scene',()=>{
+ for(const name of ['workspace','scene','layers']){const f=sceneFixture();f.state.fail=name;
+  assert.throws(()=>f.viewport.createSceneWorkspace({},{}).createScene(f.roles).createLayers({}),error=>error===f.marker);
+  const order=['workspace','scene','layers'];assert.deepEqual(f.trace.slice(f.trace.indexOf('workspace')),order.slice(0,order.indexOf(name)+1));assert.equal(f.state.publishedScene,name==='layers'?f.scene:undefined);
+ }
+});
+
+test('Canvas media factories keep earlier scene and Instance actors when another scene is constructed',()=>{
+ const f=sceneFixture(),workspace=f.viewport.createSceneWorkspace({},{}),first=workspace.createScene(f.roles),secondScene={geometry:{}},nextInstances=Object.freeze({command:{},sources:{}});
+ f.state.scene=secondScene;const second=workspace.createScene({...f.roles,instances:nextInstances});assert.notEqual(first.scene,second.scene);
+ first.createLayers({});assert.equal(f.calls.layers.scene,f.scene);assert.equal(f.calls.layers.geometryInstanceCommand,f.roles.instances.command);
+ second.createLayers({});assert.equal(f.calls.layers.scene,secondScene);assert.equal(f.calls.layers.geometryInstanceCommand,nextInstances.command);
+ f.state.fail='layers';assert.throws(()=>first.createLayers({}),error=>error===f.marker);f.state.fail=null;assert.equal(second.createLayers({}),f.layers);
 });

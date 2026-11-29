@@ -2542,3 +2542,7 @@ CanvasFeatureのprepareRenderingForScene → prepareView → createViewport → 
 ### Canvas Selection表示・固定拘束照会・Offset選択の組立て（2026-11-30）
 
 CanvasFeatureのsession段階createSelectionForEditingが、実Selection表示／クリア→固定拘束照会→Offset選択を元の順に共有接続する。固定照会はDocumentWorkspace.readEditingScope、OffsetはeditingScope.currentを遅延して読み、通常Selection.clearとOffset.resetは独立する。既存ownerとUI・保存v26は不変。app.jsは1,027行／非空白658行。
+
+### Canvas scene・注記・画像・preview層を機能参照で段階組立て（2026-11-30）
+
+CanvasFeature.createSceneWorkspace → createScene → createLayersが、既存の作図・drag・拘束・Selection・Instance・投影・navigationの機能参照をsceneへ接続する。実Workspace／sceneを返し、後段の注記・画像・preview層は同じsceneとInstance、prepareHatchFrameを使う。rootは各段階と途中の他機能を元の順に開始し、各既存owner・raw APIとUI・保存v26を維持する。app.jsは1,023行／非空白654行。
