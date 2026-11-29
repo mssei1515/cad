@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30の求解編集依存単位ではapp.jsは665行、非空白616行（八つの段階コメントを含む）。AST監査ではroot171文・319束縛、構築346非空白行とbind8行、別名・設定72行、条件付きtest hooks139行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
+2026-11-30の拘束求解依存単位ではapp.jsは661行、非空白612行（八つの段階コメントを含む）。AST監査ではroot171文・319束縛、構築342非空白行とbind8行、別名・設定72行、条件付きtest hooks139行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### 寸法値編集と拘束確定へ同じ求解編集依存を接続（2026-11-30）
+
+開始基準developは4f65f27e2d84ed7376d53eb6c0f03a9a37950784、作業branchはcodex/constraint-solving-roles。開始週枠残量62%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+ConstraintEditing.prepareForWorkspaceのcreateDimensionValuesWithSolvingと、createForWorkspaceのcreateCommitWithSolvingは、求解機能が返すeditingの必要な四参照を既存factoryへ接続する。寸法値編集は初期Solver・checkpoint・Parameter安定化・acceptError、拘束確定はcheckpoint・solving・Parameter安定化・acceptErrorを使う。editing.parametersは安定化actorであり、DocumentWorkspace.parametersの式／名前空間とは区別する。実namespaceの注入は既存寸法準備が担う。既存raw API・bare receiver・実返値と元例外を維持し、rootが元の位置で各生成を開始する。拘束確定とIntentResolverの双方が成功してから同じ既存commit recordを公開し、固定Selectionはその成功世代の入力snapshotを使う。生成失敗やcohortの後続読取りが、先行公開と固定Selectionのcheckpointを置き換えない。共有editingの十参照を増やさず、新しいslot・modelコピー・globalや保存形式変更を加えない。
+
+Offset draft・annotation・モデル照会・同期Instance編集、拘束のinsertion／redundancy／reference state・solve preparation・line collapse queryとUI／履歴通知は各機能固有としてrootへ残す。追加二入口のAPI面は増えるが、二箇所が同じ求解編集依存を使うことを明示する。既存application/constraint_editing.jsに配置し、小さなfileを追加しない。
+
+app.jsは665→661行（4行減）、非空白616→612行（4行減）、空行削減はない。root171文・319束縛は不変、構築346→342非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変、root可変参照・代入はゼロ。旧root／ConstraintEditing本体への逆変換一致、求解owner・寸法／拘束command・求解準備／初回寸法scaling・script一覧不変を照合する。旧／新rootの実browser比較では、native product factory六つとtest driver十九回の実引数の型・別名関係と、公開test API204項目の順序・descriptor・関数名／引数数が一致。200〜500行の全体目標は未完了。
+
+寸法の生成順・実actor・live scope・拒否／例外時の復元とtemporary solver設定の既存検証へ新経路を追加する。拘束ではcohort checkpointの一度の読取り、固定Selectionでの成功世代再利用、commit／Intentの失敗後の保持を実ownerで確認する。初回寸法の未公開commitを持つfixtureは元の対象範囲を保ち、新規作成は実browserで確認する。既存期待値・性能上限・timeoutは変えない。
+
+構文641ファイル・全単体2,758件・関連単体87件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E275件（17file、3.9m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変、native factory25回の引数・公開test API204項目の旧／新一致を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）までで、この変更後の関連検証と区別する。今後も共有編集依存を広い全体contextへ変えず、各機能固有の開始・確定・復元の責務を優先する。
+
 
 ### 求解機能が共有する編集依存を三つの機能へ接続（2026-11-30）
 

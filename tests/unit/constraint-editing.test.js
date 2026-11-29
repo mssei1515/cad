@@ -884,14 +884,17 @@ function dimensionStagesFixture(composed, failFactory = null, constructionEvents
   };
   const early = { workspace, sketches, bounds, minimumLineLength: 0.01 };
   let support, scaleSketchForFirstDimension;
-  if (composed === "workspace") {
+  if (composed === "workspace" || composed === "solving") {
     const prepared = w.ConstraintEditing.prepare();
     const shared = prepared.prepareForWorkspace({ documentWorkspace: { ...early, parameters },
       interaction: input.interaction, sessions: { pending }, presentation: input.presentation,
       viewport: input.viewport, placement: input.placement, valueInput: input.valueInput, ...early });
-    support = { createForEditing: shared.createDimensionValues };
+    support = { createForEditing: composed === "solving" ? options => {
+      const { solver, checkpoint, stabilization, acceptError, ...specific } = options;
+      return shared.createDimensionValuesWithSolving(Object.freeze({ solver, checkpoint, parameters: stabilization, acceptError }), specific);
+    } : shared.createDimensionValues };
   }
-  if (composed && composed !== "workspace") support = w.ConstraintEditing.prepareDimensionValues(early);
+  if (composed && composed !== "workspace" && composed !== "solving") support = w.ConstraintEditing.prepareDimensionValues(early);
   else if (!composed) ({ scaleSketchForFirstDimension } = w.FirstDimensionScaling.create({
     currentScope: workspace.current, ...sketches, sketchGeometryBounds: bounds.sketchGeometryBounds, minLength: 0.01,
   }));
@@ -919,7 +922,7 @@ function dimensionStagesFixture(composed, failFactory = null, constructionEvents
 }
 
 test('dimension value stages keep cold construction order and share actual scaling, command and solver preparation', () => {
-  for (const composed of [false, true, "workspace"]) {
+  for (const composed of [false, true, "workspace", "solving"]) {
     const f = dimensionStagesFixture(composed);
     assert.deepEqual(f.constructionEvents, [['FirstDimensionScaling', 'early'], ['ConstraintSolvePreparation', 'late'], ['DimensionValueCommand', 'late']]);
     assert.equal(f.command, f.owners.DimensionValueCommand);
@@ -972,14 +975,14 @@ test('staged dimension values preserve real first-dimension scaling, live scope,
       assert.equal(f.events.some(e => e[0] === 'restore-frame'), scenario === 'accepted');
       results.push(f.snapshot());
     }
-    assert.deepEqual(results[1], results[0], scenario);
+    for (const result of results.slice(1)) assert.deepEqual(result, results[0], scenario);
   }
 });
 
 test('staged existing dimension edits preserve rollback boundaries, temporary solver settings and exceptions', () => {
   for (const scenario of ['accepted', 'rejected', 'solver-threw']) {
     const results = [];
-    for (const composed of [false, true, "workspace"]) {
+    for (const composed of [false, true, "workspace", "solving"]) {
       const f = dimensionStagesFixture(composed), failure = new Error('solver');
       const constraint = { sketchId: 'S1', expression: '10', error: () => [8] };
       f.state.pending = { type: 'distance-value', constraint, target: {}, buffer: '25', dimension: {} };
@@ -995,14 +998,13 @@ test('staged existing dimension edits preserve rollback boundaries, temporary so
       assert.equal(f.events.some(e => e[0] === 'restore'), scenario === 'rejected');
       results.push(f.snapshot());
     }
-    assert.deepEqual(results[1], results[0], scenario);
-    assert.deepEqual(results[2], results[0], scenario);
+    for (const result of results.slice(1)) assert.deepEqual(result, results[0], scenario);
   }
 });
 
 test('dimension value stages propagate constructor failures and do not build later components', () => {
   const names = ['FirstDimensionScaling', 'ConstraintSolvePreparation', 'DimensionValueCommand'];
-  for (const composed of [false, true, "workspace"]) for (const [index, name] of names.entries()) {
+  for (const composed of [false, true, "workspace", "solving"]) for (const [index, name] of names.entries()) {
     const events = [], error = new Error(name);
     assert.throws(() => dimensionStagesFixture(composed, { name, error }, events), value => value === error);
     assert.deepEqual(events.map(event => event[0]), names.slice(0, index + 1));
@@ -1651,4 +1653,38 @@ test('fixed selection follows only successfully published commit generations and
   assert.equal(f.probe.ports.targets.toggleSelectedFixed(),true);assert.equal(block.fixed,true);
   assert.equal(typeof selected.toggle,'function');assert.equal(f.feature.commitCommand,next.command);
  }finally{f.w.ConstraintCommitCommand=originalCommit;f.w.ConstraintIntentResolver=originalIntent;f.restore();}
+});
+
+test('constraint solving roles keep stabilization distinct and snapshot the shared checkpoint once for later fixed Selection',()=>{
+ const f=workspaceFixedFixture(true,'commit'),stage=f.prepare(),raw=f.w.ConstraintCommitCommand;let checkpoint=f.owners.checkpoint,reads=0,ports;
+ const {checkpoint:unusedCheckpoint,solving,stabilization,acceptError,...options}=f.commitOptions;
+ const roles=Object.freeze({get checkpoint(){reads++;return checkpoint;},solving,parameters:stabilization,acceptError});
+ const wrapper={...raw,createWithDimensions(input){assert.equal(this,wrapper);assert.equal(arguments.length,1);ports=input;return raw.createWithDimensions(input);}};
+ f.w.ConstraintCommitCommand=wrapper;
+ try{
+  assert.throws(stage.createSelectionForWorkspace,e=>e.name==='ReferenceError');assert.equal(reads,0);
+  const first=f.feature.createCommitWithSolving(roles,options);assert.equal(f.feature.commitCommand,first.command);assert.equal(reads,1);
+  assert.equal(ports.snapshotModelState,checkpoint.captureValues);assert.equal(ports.restoreModelState,checkpoint.restoreValues);
+  assert.equal(ports.stabilizeActiveParameterNamespace,stabilization.stabilize);assert.equal(ports.solveConstraintComponentAndDependents,solving.solveConstraintComponentAndDependents);assert.equal(ports.acceptError,acceptError);
+  const selected=stage.createSelectionForWorkspace();assert.equal(reads,1);assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+  checkpoint={captureValues:()=>{},restoreValues:()=>{}};stage.createSelectionForWorkspace();assert.equal(reads,1);assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+  const second=f.feature.createCommitWithSolving(roles,options);assert.equal(reads,2);assert.notEqual(second.command,first.command);stage.createSelectionForWorkspace();assert.equal(reads,2);assert.equal(f.ports.selection.snapshotModelState,checkpoint.captureValues);
+  assert.equal(typeof selected.toggle,'function');assert.equal(f.fixedState.ready,false);
+ }finally{f.w.ConstraintCommitCommand=raw;f.restore();}
+});
+
+test('constraint solving assembly keeps the prior commit and fixed Selection inputs through native commit and intent failures',()=>{
+ const f=workspaceFixedFixture(true,'commit'),stage=f.prepare(),rawCommit=f.w.ConstraintCommitCommand,rawIntent=f.w.ConstraintIntentResolver,marker=new Error('solving commit');
+ const {checkpoint,solving,stabilization,acceptError,...options}=f.commitOptions,roles=Object.freeze({checkpoint,solving,parameters:stabilization,acceptError});
+ try{
+  const prior=f.feature.createCommitWithSolving(roles,options);const selected=stage.createSelectionForWorkspace();
+  const next={...roles,checkpoint:{captureValues:()=>{},restoreValues:()=>{}}};
+  for(const phase of ['commit','intent']){
+   if(phase==='commit')f.w.ConstraintCommitCommand={...rawCommit,createWithDimensions(){throw marker;}};else f.w.ConstraintIntentResolver={...rawIntent,create(){throw marker;}};
+   try{assert.throws(()=>f.feature.createCommitWithSolving(next,options),e=>e===marker);assert.equal(f.feature.commitCommand,prior.command);stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,checkpoint.captureValues);}
+   finally{f.w.ConstraintCommitCommand=rawCommit;f.w.ConstraintIntentResolver=rawIntent;}
+  }
+  const complete=f.feature.createCommitWithSolving(next,options);assert.notEqual(complete.command,prior.command);stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,next.checkpoint.captureValues);
+  assert.equal(typeof selected.toggle,'function');assert.equal(f.fixedState.ready,false);
+ }finally{f.w.ConstraintCommitCommand=rawCommit;f.w.ConstraintIntentResolver=rawIntent;f.restore();}
 });
