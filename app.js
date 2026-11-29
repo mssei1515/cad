@@ -565,14 +565,11 @@
   const { remove: deleteElements, removeSelection: deleteCurrentSelection } = deletionFeature;
 
 
-  const { selectionBounds: dimensionSelectionBounds, layer: dimensionLayer } = createDimensionTraversal({
-    currentScope: dimensionPresentationScope, readDraggedDimension: () => dimensionDrag.constraint,
-  });
-
-  const { query: rectangleSelectionQuery, rectangle: selectionRectangle } = sceneHitInteraction.createRectangleSelection({
-    dimensionBounds: dimensionSelectionBounds, instanceSourceCommand, geometryInstanceCommand, sketchProjection: sketchProjectionFeature,
-    canvas, clearSelection, presentation,
-  });
+  const { dimensionLayer, query: rectangleSelectionQuery, rectangle: selectionRectangle } = sceneHitInteraction.createRectangleWithDimensions(
+    createDimensionTraversal, () => dimensionDrag.constraint, {
+      instanceSourceCommand, geometryInstanceCommand, sketchProjection: sketchProjectionFeature,
+      canvas, clearSelection, presentation,
+    });
 
 
 
