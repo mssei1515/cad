@@ -9,6 +9,16 @@
 
 
 
+## 現行の責務分離に対する全体検証と残る構築境界（2026-11-29）
+
+develop bf4e921f8b0a5d538b2c4aa8e89157d7df86900cのコードを基準に、構文639ファイル・全単体2,714件・起動5条件を再実行し、全E2E589件／50ファイルが成功した（23.6m、exit 0）。通常の全件一覧と指定した50ファイルの一致、710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。ソースとHEADを固定し、単体終了後に全E2Eを開始した。電源接続はユーザーからの申告で、性能改善の比較実験とは扱わない。この検証後の変更は本checkpoint文書だけで、UI・保存形式v26・内部APIの変更はない。main反映は停止条件または全体完了時に、引き続き最後に行う。
+
+app.jsは1,065→1,065行（増減0）、非空白686→686行（増減0）。root175文・347束縛で、構築98文／398非空白行、別名・設定59文／71行、bind5文／21行、その他call9文／26行、startup3文／14行、条件付きtest hooks151行が残る。root束縛への代入はゼロ、即時構文のSCCは空。ただしASTだけでcallback実行時機や初期化順を証明できるわけではない。実際の公開・bind・start順の維持はnative単体と全E2Eで合わせて検証する。
+
+物理行のうち379行は空行であり、行数整理と責務分離は区別する。test hooks151行をすべて外へ移す仮定でも通常側の非空白は535行残るため、空行整理やtest hooksの単純移動だけでは500物理行へ届かない。大きい構築statementもcreateDrawingAuthoringとSketch Treeが各12非空白行、Canvas editing inputが11行であり、残りは一つの巨大な実装ではなく複数の段階に分散した接続である。200〜500行の全体目標は未完了。
+
+次は構築398行を優先し、Drawing Workspaceの基礎生成と後段command、Canvas入力の準備とbind、機能別のtest公開について、既存ownerで共有できる生成・接続の境界を選ぶ。個々の既定値の移管だけを反復せず、複数の接続を減らせる単位を検討する。全体app contextや全test registryへの単純移動、既存namespaceとmodel/sessionを跨ぐ無制限なcontext、初期化順を崩す一括生成は採用しない。現在のフォルダ責務表と既存ownerを基準とし、実際に新しい機能境界が必要になった場合に配置を見直す。
+
 ## 固定選択の生成入力を完成済み拘束commitから共有（2026-11-29）
 
 ConstraintEditing.createForWorkspaceは、既存commit公開先に実生成結果と生成に用いた入力recordを保持する。入力は従来もfactoryへ渡すため一度spreadしていた同じrecordであり、追加のgetter評価やモデル複製を作らない。commitとintentの生成が両方完了した後だけ公開し、失敗時は以前の結果と入力を保持する。外部へ返す実commit recordとcommitCommandの参照は変えず、既存の各callbackは実command／resolver／readOnlyを従来のreceiver・引数・返却値・例外で呼ぶ。初期化前の既存TypeErrorと明示guardも維持する。
