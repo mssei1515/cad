@@ -9,6 +9,18 @@
 
 
 
+## 矩形選択と寸法layerを同じCanvas frameへ接続（2026-11-29）
+
+CanvasDisplayのscene layer準備recordにcreateFrameWithSelectionを加え、注入したselectionSceneで既存の寸法traversal／矩形query／選択sessionを生成してから、同じrectangleとdimensionLayerを既存createFrameForSceneへ渡す。実query・rectangle・dimensionLayerとnative frameを返す。rootが二つの生成間で手作業していたrectangle／dimension layerの再接続を生成元で保証する。scopeと選択状態は既存CanvasHitInteraction／RectangleSelectionFeature、描画とframe公開は既存CanvasDisplay／rendering ownerに残し、新しい状態slotやapp contextは追加しない。
+
+selectionScene.createRectangleWithDimensionsは同じsceneをreceiverとする三引数呼出し。traversalは従来のbare一引数、drag readerはbare引数なしで、Frameは同じnative constructorのまま後段生成・公開する。selection optionのgetterはtraversal生成後、frame optionのgetterは矩形生成後に読む。新入口はframe optionのrectangle／dimensionsより生成済み選択componentを優先し、queryとrendererが同じ生成結果を使う契約にする。raw createFrameForSceneと既存選択APIは維持する。
+
+app.jsは1,093→1,076行（17行減）、非空白698→697行（1行減）。16行は統合した二生成の間の空行整理で、責務分離の成果と区別する。root176→175文、束縛348は不変、構築99→98文・410→409非空白行。別名71行・bind21行・test hooks151行は不変。旧rootとmoduleは逆変換で一致し、新たな未束縛参照はない。即時十二参照は初期化済みconst、dimensionDragとpointerMoveSchedulerを読む二arrowは遅延のまま。dimensionLayerの診断reader一か所とrectangleSelectionQueryの投影reader一か所も従来の遅延arrowで、rectangle／frameに先行読取りはない。200〜500行の全体目標は未完了。
+
+native Dimension bounds／layer・Rectangle query／session・Overlay／Interactive／Frame rendererを用い、同一componentの結線、実寸法の矩形選択、Workspaceのghost要素を含めないこと、live dimension scopeの交換と描画を旧配線と比較した。別rectangle／dimensionsをframe optionへ渡しても同じ選択componentが優先される。traversal・bounds／layer・selection getter・矩形側五constructor・frame getter・描画側三constructorの十三失敗段階でも順・原例外・冷たいmodel・以前のframeの保持を比較した。既存application owner内の接続でありフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,698件・関連単体84件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E202件（7file、3.3m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## 生成済みCanvas sceneから最終frameを接続（2026-11-29）
 
 CanvasDisplayのcreateSceneLayersForEditingが返すcreateFrameForSceneで、同じsessionのpointer、生成済みReferenceImage layer・Annotation layer・Placement layer、既存drawDimensionPreviewをframe生成へ接続する。rootはrectangle・snap・dimension layer・authoring／offset preview・描画記録・PNG command readerという後段で揃う依存を渡す。rootのannotationLayerとdrawDimensionPreview別名は不要になった。raw createFrameは同じ関数のまま保持し、既存の明示的な配線APIも使える。

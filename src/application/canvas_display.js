@@ -301,7 +301,12 @@
             if (!Object.hasOwn(options, "drawDimensionPreview")) defaults.drawDimensionPreview = drawDimensionPreview;
             return createFrame({ ...defaults, ...options });
           }
-          return Object.freeze({ ...media, ...frame, createFrameForScene });
+          function createFrameWithSelection({ selectionScene, createTraversal, readDraggedDimension, selection }, options) {
+            const selected = selectionScene.createRectangleWithDimensions(createTraversal, readDraggedDimension, selection);
+            const frame = createFrameForScene({ ...options, rectangle: selected.rectangle, dimensions: selected.dimensionLayer });
+            return Object.freeze({ ...selected, frame });
+          }
+          return Object.freeze({ ...media, ...frame, createFrameForScene, createFrameWithSelection });
         }
         function createPlacementPreview(options) {
           const defaults = {};
