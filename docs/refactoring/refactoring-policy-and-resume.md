@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のSketch Tree Workspace単位ではapp.jsは1,069行、非空白690行。AST監査ではroot175文・348束縛、構築402非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のBlock Workspace組立て単位ではapp.jsは1,068行、非空白689行。AST監査ではroot175文・347束縛、構築401非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：SketchツリーのWorkspace依存を削除・固定・移動ownerから接続（2026-11-29）
+### 最新：Block Workspaceが選択・ダイアログ・commandの共有依存を所有（2026-11-29）
+
+開始基準developはbba62468942afeaf6af94ef0202c39099ca29b68、作業branchはcodex/block-workspace-assembly。開始週枠残量75%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+BlockEditingFeature.prepareCommandsWithViewのcreateForWorkspaceが、既存Workspace featureを生成し、同じfeatureのcreateCommandsWithSelectionを公開する。後段では既存createWithSelectionを使い、選択query→bareな選択ダイアログfactory→command→View updater公開の順序を維持する。選択queryとcommandのreferencesを共有し、serializeConstraint／ensureBlockStateは同じpersistence、isGeometryMode／clearSelectionは同じinteraction、ダイアログfactoryは同じPresentationから補う。生成失敗時の以前のupdater、View生成前のguardと実Block sessionを保持し、新たな可変holderやapp contextを作らない。
+
+selectionOptions／commandOptionsのown propertyが存在する場合はundefined／nullも含めて明示値を保持し、該当ownerの既定getterを読まない。command側の既定値はqueryとダイアログが完成した後だけ取得する。selectionQueryとchoiceDialogは実生成結果を渡す。rootは二段階の値を配るcallbackとensureBlockStateの別名を除いた。従来のraw createForWorkspace・createWithSelection・createForFeatureのAPIと生成本体は変更しない。
+
+app.jsは1,069→1,068行（1行減）、非空白690→689行（1行減）。空行削減はない。root175文は不変、束縛348→347、構築402→401非空白行。別名71行・bind21行・test hooks151行は不変。rootと既存生成本体は逆変換で一致し、新しい未束縛参照はない。persistence／interactionの旧別名と新しい取得元をASTで照合した。200〜500行の全体目標は未完了。
+
+既存のnative Block command／View／session比較を新Workspace経路にも適用し、View生成前の無変更、最新Viewへの切替、取消・同じhostへの復帰と既存参照の保持、View生成失敗時の以前の公開先を確認した。新しい境界テストではquery／dialog／definition／completionの順序と原例外、以前のupdaterの保持、明示portによる既定getter回避、独立したprepareの未公開guard、不正なprepareBlocksのTypeErrorを検証した。既存Block生成ownerに集約するためフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,711件・関連単体38件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E200件（6file、3.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### SketchツリーのWorkspace依存を削除・固定・移動ownerから接続（2026-11-29）
 
 開始基準developはa8f747f7c938658ce613540628ad70fe49d9867c、作業branchはcodex/sketch-tree-workspace。開始週枠残量76%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 
