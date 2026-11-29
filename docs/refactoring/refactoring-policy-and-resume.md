@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のCanvas描画準備／接続単位ではapp.jsは1,111行、非空白715行。AST監査ではroot181文・352束縛、構築426非空白行とbind21行、別名・設定72行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の寸法境界／矩形選択接続単位ではapp.jsは1,108行、非空白713行。AST監査ではroot180文・351束縛、構築424非空白行とbind21行、別名・設定72行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,25 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Canvas描画準備とPresentation接続を集約（2026-11-29）
+### 最新：寸法境界と矩形選択の接続を集約（2026-11-29）
+
+開始基準developは1f1f33c6e6e6787a292f28759ab3a5b2b8f4e294、作業branchはcodex/dimension-rectangle-assembly。開始週枠残量81%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasHitInteractionのWorkspace sceneにcreateRectangleWithDimensionsを加え、呼出し側の寸法traversal factoryから同じDimension scopeの境界／描画layerを生成し、その境界を既存矩形選択へ接続する。rootのdimensionSelectionBounds別名を除き、実query／rectangle／dimensionLayerを返す。描画はDimensionDisplay、選択sessionはRectangleSelectionFeatureの既存ownerに残し、新たなglobal・可変状態・モデル処理を追加しない。
+
+traversal factoryはbare・一引数で、既存dimensionScopeと同じreadDraggedDimensionを渡す。境界生成→layer生成→selectionBounds／layer取得→選択optionsのgetter→既存矩形生成の順を保つ。scopeをWorkspace.currentへ置換したり、scopeの値を生成時にcacheしたりしない。描画と選択は引き続き同じliveなDimension scopeを使い、Workspaceのhit query scopeとは分ける。
+
+rootの選択options六値は初期化済みconstへの副作用のないIdentifier参照とASTで確認したため、追加reader callbackは設けずrecordで渡す。そのgetterはtraversal完成後に読む。既存createRectangleSelectionはthisを使わないclosureであることも確認し、内部から直接呼ぶ。生のcreateRectangleSelection／寸法traversal APIは維持する。
+
+rootのlayer／query／rectangle公開は組立て成功後になる。先行参照はdimensionLayerを読む診断callback一か所とrectangleSelectionQueryを読む投影callback一か所だけで、いずれも既存arrow内の遅延参照。native constructorは描画・scope・選択を先読みしない。途中例外は元のまま伝えて後続を開始せず、新たなrollbackや公開slotは設けない。
+
+app.jsは1,111→1,108行（3行減）、非空白715→713行（2行減）。1行は統合した二生成の間の空行で、分離成果と区別する。root181→180文・352→351束縛、構築104→103文・426→424行。別名72行・bind21行・test hooks151行は不変。旧CanvasHitInteraction本体の逆変換一致、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native DimensionDisplay／bounds／layer／Rectangle queryとsessionを使い、寸法選択と同一参照、描画順とdrag強調、active／hidden Sketch、scope交換とWorkspace分離を旧接続と比較した。traversal／戻り値getter／options getter／矩形側constructorの十一失敗段階でも順・原例外・冷たいmodel状態を比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,688件・関連単体28件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E192件（6file、2.6m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### Canvas描画準備とPresentation接続を集約（2026-11-29）
 
 開始基準developはd028732d998b9dabb549a61a22decde639915827、作業branchはcodex/canvas-render-refresh。開始週枠残量82%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

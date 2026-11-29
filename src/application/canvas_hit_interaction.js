@@ -119,7 +119,12 @@
         releasePointer: id => { try { canvas.releasePointerCapture(id); } catch (_) {} },
         clearSelection, setHint: presentation.setHint, updateGeometrySelectionUI: presentation.updateGeometrySelectionUI, draw: presentation.draw });
     }
-    return Object.freeze({ ...scene, createQueries, createRectangleSelection });
+    function createRectangleWithDimensions(createTraversal, readDraggedDimension, selectionOptions) {
+      const { selectionBounds, layer } = createTraversal({ currentScope: dimensionScope, readDraggedDimension });
+      const selection = createRectangleSelection({ dimensionBounds: selectionBounds, ...selectionOptions });
+      return Object.freeze({ ...selection, dimensionLayer: layer });
+    }
+    return Object.freeze({ ...scene, createQueries, createRectangleSelection, createRectangleWithDimensions });
   }
   function createSceneForWorkspace(options) { return createWorkspaceScene(options); }
   function create({ canvasHover, sameArcEndpoint, isActiveSketchConstraint,
