@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29の全体検証checkpointではapp.jsは1,065行、非空白686行。AST監査ではroot175文・347束縛、構築398非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の中心線preview組立て単位ではapp.jsは1,063行、非空白684行。AST監査ではroot174文・347束縛、構築396非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：現行の責務分離に対する全体検証と残る構築境界（2026-11-29）
+### 最新：中心線commandと作図previewの生成をDrawing ownerへ集約（2026-11-29）
+
+開始基準developは4162d217e38f2aeeba5e0a41fd2e93d344d9dfcf、作業branchはcodex/centerline-preview-assembly。開始週枠残量73%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+BasicDrawingTools.prepareのcreateCenterlineWithPreviewが、既存createCenterlineと同じprepareのauthoring.createPreviewForEditingをこの順に呼び、実centerline／renderer／layerを一つのfrozen recordで返す。previewには実生成した中心線commandを渡すため、rootはcommandを受け取って別factoryへ渡し直さない。centerlineOptionsは既存factoryへそのまま渡し、previewOptionsは中心線生成後に読む。従来のcreateCenterlineとcreatePreviewForEditingも維持する。
+
+中心線constructorが失敗した場合は以前の公開先を保持する。中心線が成功した後は既存slotへ先に公開し、preview options／renderer／layer生成が失敗しても、その中心線公開を取り消さない。既に返したpreviewは元のcommandを参照し続ける。新しいmutable slotや全体contextは作らず、同じgeometry／session／viewportで実actorを結ぶ。公開・constructor・後続startupの順序は維持する。
+
+app.jsは1,065→1,063行（2行減）、非空白686→684行（2行減）。空行削減はない。root175→174文、構築98→97文／398→396非空白行、束縛347は不変。別名71行・bind21行・test hooks151行も不変。rootの二つの構築statementを一つにし、逆変換でrootの他部分と既存生成本体の不変、新たな未束縛参照なしを照合した。authoringが同じprepareから一度生成された実ownerであること、中心線生成がpreviewより先であること、mutable宣言が不変であることも確認した。200〜500行の全体目標は未完了。
+
+native Centerline／AuthoringPreviewRenderer／Layerを旧二段階接続と比較した。構築時にモデル・Canvasサイズ・描画状態を読まないこと、実command／renderer／layerの参照同一性、Canvasサイズ・scale変更後の描画trace、PointPairCenterlineConstraintの実生成、元Point参照と履歴一回を確認した。中心線・options getter・renderer・layerでの原例外と部分公開、失敗後も使用できる以前のpreview、次世代の実component、未準備の独立prepareのguardも検証した。既存Drawing生成ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,716件・関連単体71件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E139件（5file、2.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### 現行の責務分離に対する全体検証と残る構築境界（2026-11-29）
 
 開始基準developはbf4e921f8b0a5d538b2c4aa8e89157d7df86900c、作業branchはcodex/composition-checkpoint-validation。開始週枠残量74%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

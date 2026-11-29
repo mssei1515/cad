@@ -111,7 +111,7 @@
   });
   const { command: sketchProjectionCommand, sources: sketchProjectionSources } = sketchProjectionFeature;
   const { toggle: toggleSketchProjectionSource } = sketchProjectionCommand;
-  const { prepareGeometryForSolver: prepareDrawingGeometry, createEditing: createDrawingEditing, createCenterline, createTrim, createSplineEditing,
+  const { prepareGeometryForSolver: prepareDrawingGeometry, createEditing: createDrawingEditing, createCenterlineWithPreview, createTrim, createSplineEditing,
     resetSplineEditing, preview: authoringPreview } = window.BasicDrawingTools.prepare();
   const operationSessions = createOperationSessions({
     authoringPreview, readOffsetSelection: () => offsetSelection,
@@ -309,11 +309,9 @@
     parameters: parameterStabilization, storedDefinitions: storedDefinitionStabilization,
     acceptError: CONSTRAINT_ACCEPT_ERROR, loadDocument: loadModelData, clearSelection,
   });
-  const centerlineCommand = createCenterline({
-    commitNewConstraint,
-  });
-  const { renderer: { drawFilletArc: drawFilletPreviewArc }, layer: authoringPreviewLayer } = authoringTools.createPreviewForEditing({
-    ctx, surface: canvasSurface, geometry: geometryDisplay, canvas, centerlineCommand,
+  const { centerline: centerlineCommand, renderer: { drawFilletArc: drawFilletPreviewArc },
+    layer: authoringPreviewLayer } = createCenterlineWithPreview({ commitNewConstraint }, {
+    ctx, surface: canvasSurface, geometry: geometryDisplay, canvas,
   });
   const { initialize: initializePresentation } = presentation.createStartup({
     canvasSurface, resizeCanvas: canvasWorkspaceLayout.resizeCanvas, readVersion: () => window.__JOT2D_RUNTIME_VERSION__,

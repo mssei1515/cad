@@ -48,6 +48,11 @@
       centerline = completed;
       return completed;
     }
+    function createCenterlineWithPreview(centerlineOptions, previewOptions) {
+      const command = createCenterline(centerlineOptions);
+      const preview = requireComponent(authoring, "authoringTools").createPreviewForEditing({ ...previewOptions, centerlineCommand: command });
+      return Object.freeze({ ...preview, centerline: command });
+    }
     function createTrim(options) {
       const { createTrim } = requireComponent(editing, "createTrim");
       const completed = createTrim(options);
@@ -71,7 +76,7 @@
       },
       computeTrimPreview(pointer) { return requireComponent(trim, "trimFeature").computePreview(pointer); },
     });
-    return Object.freeze({ createGeometry: createPreparedGeometry, createEditing, createCenterline, createTrim, createSplineEditing, resetSplineEditing, preview, prepareGeometryForSolver });
+    return Object.freeze({ createGeometry: createPreparedGeometry, createEditing, createCenterline, createCenterlineWithPreview, createTrim, createSplineEditing, resetSplineEditing, preview, prepareGeometryForSolver });
   }
   function createCanvasInput({ point, drawing }) {
     const pointCommand = window.PointCommand.create(point);
