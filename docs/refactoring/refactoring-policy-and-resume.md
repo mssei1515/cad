@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のCanvas pointer Workspace単位ではapp.jsは1,052行、非空白683行。AST監査ではroot172文・337束縛、構築411非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30のCanvas配置整理後もapp.jsは1,052行、非空白683行。AST監査ではroot172文・337束縛、構築411非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Canvas pointerの生成と入力bindを同じWorkspaceで接続（2026-11-30）
+### 最新：Canvasのapplication組立てを責務別フォルダへ配置（2026-11-30）
+
+開始基準developはf631a4e69e72348fa3995bf41382067bae3399d5、作業branchはcodex/canvas-application-folder。開始週枠残量70%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+Canvas表示・hit照会・interaction session・command inputs・context menu・Selection・矩形選択を組み立てる七つの既存モジュールをsrc/application/canvas/へ配置した。application層の45 JavaScriptは親38・Canvas配下7となる。DOM部品はui、描画器はrendering、モデルとsessionはediting等の既存ownerに残し、アプリ共通shortcutを持つKeyboardInputやSketch／Block／Document等の組立ては親に残す。READMEに各責務と層の境界を明記した。
+
+各モジュールのGit blobとnamespaceは移動前と同一。index.html、構文一覧、ソースを直接読む既存単体二file、unified-uiの読込期待をパスだけ更新した。340件のscript一覧は移動先のパスに対応する一対一の置換だけで、実行順と起動ごとのcache queryを変更しない。対象以外のsource／test本体は不変。過去の監査・検証記録は旧基準のsnapshotとして保ち、現在のimplementation mapと正式specの配置参照を更新した。
+
+app.jsは1,052→1,052行（増減0）、非空白683行。root172文・337束縛、構築411行・別名設定70行・bind8行・test hooks149行は不変。これは既存の責務が明確になった後の配置整理であり、新たな責務分離や行数削減の成果とは扱わない。namespaceや状態、生成・公開・bind順、UI、保存形式v26は不変。ES Modules化・新loader・互換shimは加えず、従来のclassic script方式を維持する。
+
+構文639ファイル・全単体2,726件・関連単体171件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。全E2E589件（50file、22.8m、exit 0）が成功。711入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、七つの移動モジュールのGit blobと340script読込順の保持を照合した。
+
+検証ログ・ソースhash・開始HEAD・選択一覧・終了receiptはTEMPのcad-canvas-application-folder-*。全E2Eは既存50file・589件を対象とし、三つのfilterを未設定にする。実行中はsourceを変更せず、同じprocess/sessionを追跡する。出力待ちtimeoutだけで再実行せず、次回はrunnerの実行状態を確認する。全体200〜500行の目標は未完了で、次は機能ownerの公開APIと残る構築境界を再評価する。
+
+### Canvas pointerの生成と入力bindを同じWorkspaceで接続（2026-11-30）
 
 開始基準developは022784a34667d63db85639884be11ded13c0311c、作業branchはcodex/canvas-pointer-workspace。開始週枠残量71%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

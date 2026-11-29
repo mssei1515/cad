@@ -1,0 +1,19 @@
+# Canvasのapplication組立て
+
+このフォルダはCanvasの表示・照会・入力・選択を既存ownerへ接続する。namespaceは従来のものを維持する。
+
+| モジュール | 責務 |
+| --- | --- |
+| `canvas_display.js` | Viewport、surface、描画、寸法表示、scene各層の段階的な生成・接続 |
+| `canvas_hit_interaction.js` | 共通sceneのhit照会、作図向け照会の準備・公開、press／hoverの接続 |
+| `canvas_interaction_feature.js` | Selectionと操作session、Pointer／Keyboard入力の生成・公開・bind |
+| `canvas_command_inputs.js` | 各command入力の組立て、pointerとkeyboardへの接続 |
+| `canvas_context_interaction.js` | Canvas context menuの候補・選択・操作との接続 |
+| `canvas_selection_feature.js` | Selectionの照会・権限・表示・resetの接続 |
+| `rectangle_selection_feature.js` | 矩形照会と通常選択・投影／Instance選択の経路の接続 |
+
+Geometry・Document・Selection・command・drag等の状態と計算は各層の既存ownerが持つ。DOM部品は`src/ui/`、描画器は`src/rendering/`、モデルの編集やsessionは`src/editing/`へ置く。全体の可変contextや各状態のコピーをここに作らない。
+
+Sketch／Block／Document等の機能組立ては親のapplication層に残す。アプリ共通shortcutを含むKeyboardInputも親に残し、Canvasだけの機能として扱わない。
+
+classic scriptのnamespace方式を使い、読込順はrepository直下の`index.html`が明示する。ファイル配置を変える際は構文検証の一覧と、ソースを直接読む既存テストも同時に更新する。相対パスに依存する実行時importや新しいloaderは導入しない。
