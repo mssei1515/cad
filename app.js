@@ -42,7 +42,7 @@
   });
   const { workspace, parameters: parameterNamespace, sketches: sketchContext,
     createReadContext } = documentWorkspace;
-  const { createForWorkspace: createConstraintEditing, cancelConstraintTargetCommand, startDistanceValueInput,
+  const { prepareForWorkspace: prepareConstraintWorkspace, cancelConstraintTargetCommand, startDistanceValueInput,
     startDistanceResolution, updateConstraintButtons, commitNewConstraint, addConstraintIfMissing,
     addDistanceConstraintFromTarget } = window.ConstraintEditing.prepare();
   const { guard: guardDimensionSymbolDeletion, editor: parameterEditor, prepareNamespace: prepareParameterNamespace,
@@ -232,8 +232,9 @@
     annotationBounds: annotationPreparation.annotationBounds,
   });
   const { geometry: geometryDisplay } = canvasScene;
-  const dimensionValueEditing = window.ConstraintEditing.prepareDimensionValues({
-    workspace, sketches: sketchContext, bounds: canvasScene.bounds, minimumLineLength: MIN_LINE_LENGTH,
+  const { createDimensionValues, createEditing: createConstraintEditing } = prepareConstraintWorkspace({
+    documentWorkspace, interaction: canvasInteraction, sessions: operationSessions, presentation, viewport,
+    placement: dimensionPlacement, valueInput: dimensionInputController, bounds: canvasScene.bounds, minimumLineLength: MIN_LINE_LENGTH,
   });
 
   const { prepareFrameWithPlacements: prepareCanvasFrame } = prepareHatchFrame(canvasScene, {
@@ -310,13 +311,11 @@
     blockLayout, solving: sketchSolving, updateBlockUI, refreshConstraintAnalysis,
   });
   const { setBlockInstanceRotationLocked } = instanceTransformCommand;
-  const { command: dimensionValueCommand, solvePreparation: constraintSolvePreparation } = dimensionValueEditing.createForEditing({
-    solver, offsetChainDraft,
-    parameters: parameterNamespace, interaction: canvasInteraction, pending: pendingCommandSession,
-    valueInput: dimensionInputController, checkpoint: editingCheckpoint, presentation, annotationFeature,
-    modelQueries: dimensionModelQueries, stabilization: parameterStabilization, viewport, placement: dimensionPlacement,
+  const { command: dimensionValueCommand, solvePreparation: constraintSolvePreparation } = createDimensionValues({
+    solver, offsetChainDraft, checkpoint: editingCheckpoint, annotationFeature,
+    modelQueries: dimensionModelQueries, stabilization: parameterStabilization,
     synchronizedInstanceEditing,
-    acceptError: CONSTRAINT_ACCEPT_ERROR, recordHistory, resetDimensionDrag: () => dimensionDrag.reset(), addDistanceConstraintFromTarget,
+    acceptError: CONSTRAINT_ACCEPT_ERROR, recordHistory, resetDimensionDrag: () => dimensionDrag.reset(),
   });
   const { submit: submitDistanceValue, startEdit: startDimensionEditInput } = dimensionValueCommand;
   const { stabilizeDocument: stabilizeDocumentParameters } = createParameterApplication({
@@ -665,10 +664,10 @@
     createCommitWithIntentForWorkspace: createConstraintCommit, createFixedForWorkspace, constraintTargetHint, readOnlyDimensions,
     input: { updateHover: updatePendingDistanceRetargetHover, createWithDraggingForWorkspace: createConstraintInputWithDragging },
     controls: { bindForEditing: bindConstraintControls } } = createConstraintEditing({
-    document, controls: toolbarControls, interaction: canvasInteraction, sessions: operationSessions, documentWorkspace, readServices: geometryReadServices, presentation,
-    operands: constraintOperandFeature, viewport, annotationFeature, instances: geometryInstanceCommand, valueInput: dimensionInputController, fixedState: fixedStateQueries,
+    document, controls: toolbarControls, readServices: geometryReadServices,
+    operands: constraintOperandFeature, annotationFeature, instances: geometryInstanceCommand, fixedState: fixedStateQueries,
     isGeometryMode, clearSelection, updateToolbar, updateConstraintButtons,
-    hitConstraintOperand, placement: dimensionPlacement,
+    hitConstraintOperand,
   });
 
 

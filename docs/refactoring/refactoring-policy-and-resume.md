@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29の寸法境界／矩形選択接続単位ではapp.jsは1,108行、非空白713行。AST監査ではroot180文・351束縛、構築424非空白行とbind21行、別名・設定72行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の拘束Workspace共通接続単位ではapp.jsは1,107行、非空白712行。AST監査ではroot180文・352束縛、構築423非空白行とbind21行、別名・設定72行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：寸法境界と矩形選択の接続を集約（2026-11-29）
+### 最新：拘束Workspaceと寸法入力の共通接続を集約（2026-11-29）
+
+開始基準developは0dcf68867a196cca8cfbb8b218a1daee1a52430a、作業branchはcodex/constraint-workspace-assembly。開始週枠残量80%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+ConstraintEditing.prepareのprepareForWorkspaceで、同じDocumentWorkspace・interaction・sessions・Presentation・viewport・placement・valueInputを一度受け取る。既存FirstDimensionScalingを同じ時点で準備し、後段のcreateDimensionValuesはDocumentWorkspace.parametersとsessions.pending、既存のguard付きaddDistanceConstraintFromTargetを接続する。createEditingは同じprepared Workspace生成を呼び、完成後のfeature公開を維持する。新しいモデル状態やglobal、アプリ全体contextは持たない。controls・readServices・operand・annotation等は必要な後段の生成へ明示的に渡す。
+
+初期化はFirstDimensionScaling→ConstraintSolvePreparation／DimensionValueCommand→拘束操作の順で不変。共有引数は初期化済みconstで、二つの生成factoryに先行参照はない。Workspace.currentと編集scopeの区別、実commandの同一性、例外・guard・失敗時に以前の完成済みWorkspaceを保持する公開契約は既存ownerに残す。従来のstandalone APIと既存factory本体は変更していない。新規フォルダは追加せず、既存applicationの拘束機能に接続責務を集約する。UI・操作・履歴・保存形式v26は不変。
+
+app.jsは1,108→1,107行（1行減）、非空白713→712行（1行減）。root180文は不変、351→352束縛。構築424→423非空白行、別名72行・bind21行・test hooks151行は不変。共通依存を一度結線する責務整理であり、数百行への全体目標は未完了。単なるfactory追加だけでは目標へ届かないため、次はより大きい機能の所有境界と段階構築の必要性を再監査する。
+
+既存native寸法編集の成功・拒否・求解例外、live scope、viewport receiver、constructor失敗の比較に新経路を加え、拘束のnative操作・可変長引数・原例外・未生成guardと生成失敗時の公開維持を検証した。
+
+構文639ファイル・全単体2,690件・関連単体55件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E140件（5file、11.8m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### 寸法境界と矩形選択の接続を集約（2026-11-29）
 
 開始基準developは1f1f33c6e6e6787a292f28759ab3a5b2b8f4e294、作業branchはcodex/dimension-rectangle-assembly。開始週枠残量81%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

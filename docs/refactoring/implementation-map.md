@@ -2450,3 +2450,7 @@ CanvasDisplay.prepareRenderingForWorkspaceは既存描画準備を生成し、PN
 ### 寸法境界と矩形選択の共有
 
 CanvasHitInteractionのWorkspace scene.createRectangleWithDimensionsは注入された表示側traversal factoryを同じDimension scopeとdrag readerで生成し、境界を既存矩形選択へ接続する。返却query／rectangle／dimensionLayerは既存実体で、描画と選択の状態を複製しない。選択optionsはrecordで受け、そのgetterはtraversal完成後に読む。Workspaceのhit scopeとDimension scope、単独の生成APIを維持する。
+
+## 拘束Workspaceの共通接続
+
+ConstraintEditing.prepare().prepareForWorkspaceが拘束操作と寸法入力で共有するDocumentWorkspace・interaction・sessions・Presentation・viewport・placement・valueInputを接続する。寸法のscaling準備、値編集生成、拘束操作生成の順を維持し、後段factoryは追加の狭い依存だけを受け取る。操作sessionと状態は既存owner、公開guardはprepareに残す。standalone APIは保持する。

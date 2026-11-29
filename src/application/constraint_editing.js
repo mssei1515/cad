@@ -12,6 +12,19 @@
       feature = completed;
       return completed;
     }
+    function prepareForWorkspace({ documentWorkspace, interaction, sessions, presentation, viewport, placement, valueInput,
+      bounds, minimumLineLength }) {
+      const values = prepareDimensionValues({ workspace: documentWorkspace.workspace, sketches: documentWorkspace.sketches,
+        bounds, minimumLineLength });
+      function createDimensionValues(options) {
+        return values.createForEditing({ ...options, parameters: documentWorkspace.parameters, interaction, pending: sessions.pending,
+          presentation, viewport, placement, valueInput, addDistanceConstraintFromTarget });
+      }
+      function createEditing(options) {
+        return createPreparedWorkspace({ ...options, documentWorkspace, interaction, sessions, presentation, viewport, placement, valueInput });
+      }
+      return Object.freeze({ createDimensionValues, createEditing });
+    }
     function cancelConstraintTargetCommand(message) { return requireFeature("constraintTargetCommand").targets.cancel(message); }
     function startDistanceValueInput(pointer) { return requireFeature("dimensionPlacementCommand").dimensions.startDistanceValueInput(pointer); }
     function startDistanceResolution(resolution, pointer) { return requireFeature("dimensionPlacementCommand").dimensions.startDistanceResolution(resolution, pointer); }
@@ -19,7 +32,7 @@
     function commitNewConstraint(...args) { return requireFeature("constraintCommitCommand").commitCommand.ordinary(...args); }
     function addConstraintIfMissing(...args) { return requireFeature("constraintCommitCommand").commitCommand.ifMissing(...args); }
     function addDistanceConstraintFromTarget(...args) { return requireFeature("constraintCommitCommand").commitCommand.dimension(...args); }
-    return Object.freeze({ createForWorkspace: createPreparedWorkspace, cancelConstraintTargetCommand, startDistanceValueInput,
+    return Object.freeze({ prepareForWorkspace, createForWorkspace: createPreparedWorkspace, cancelConstraintTargetCommand, startDistanceValueInput,
       startDistanceResolution, updateConstraintButtons, commitNewConstraint, addConstraintIfMissing, addDistanceConstraintFromTarget });
   }
   function create({ session, selection, pending, candidates, lifecycle, valueInput,
