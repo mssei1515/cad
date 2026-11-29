@@ -2546,3 +2546,7 @@ CanvasFeatureのsession段階createSelectionForEditingが、実Selection表示�
 ### Canvas scene・注記・画像・preview層を機能参照で段階組立て（2026-11-30）
 
 CanvasFeature.createSceneWorkspace → createScene → createLayersが、既存の作図・drag・拘束・Selection・Instance・投影・navigationの機能参照をsceneへ接続する。実Workspace／sceneを返し、後段の注記・画像・preview層は同じsceneとInstance、prepareHatchFrameを使う。rootは各段階と途中の他機能を元の順に開始し、各既存owner・raw APIとUI・保存v26を維持する。app.jsは1,023行／非空白654行。
+
+### Canvas右クリック・通常入力の共有依存をscene入口へ集約（2026-11-30）
+
+CanvasFeatureのscene段階startContextInteraction／bindInputが、同じscene・Viewport・固定拘束・operand・InstanceとBrowser Canvas／navigation／scheduler／flush／PNG query／寸法入力の対応付けを担当する。rootは機能固有のcommand・遅延callbackを選び、元の位置でstart／bindする。23個の共有portと四つの余分な別名をrootから除いた。既存leaf ownerとUI・保存v26、raw APIを維持する。app.jsは1,017行／非空白648行。

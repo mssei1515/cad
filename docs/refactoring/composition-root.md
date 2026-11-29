@@ -1,5 +1,20 @@
 # app.jsを起動・接続専用にする継続作業
 
+### Canvas右クリック・通常入力の共有依存をscene入口へ集約（2026-11-30）
+
+開始基準developは02c29ad209ae9205595213e4c051eb762636bfa7、作業branchはcodex/canvas-interaction-wiring。開始週枠残量67%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階へstartContextInteractionとbindInputを追加した。同じsceneのViewport・固定拘束・operand・Instanceと、Browser Canvas・navigation・scheduler・flush・PNG command query・寸法入力を既存start／bind factoryへ接続する。rootから10個の右クリック用共有portと13個の入力／keyboard用共有portの対応付けを除き、機能固有のcommandと遅延callbackの選択を残す。通常入力・右クリック・window bindingは元の位置で開始する。
+
+Browser接続は同じCanvasに属する九つの参照だけを持つreadonly recordで、全体app contextではない。モデル・sessionや可変slotを追加せず、実Viewport／scheduler／Dimension inputと各commandを共有する。factoryはbareで元の引数数、返値と原例外を保持する。gesture callbackは同じ関数をそのまま渡し、keyboard callbackは既存factoryが要求する時点で一度だけbare・ゼロ引数で呼び、同じ寸法controllerを接続する。入力ownerの先読み、bindの先行、rollbackは追加しない。
+
+固定拘束二つ・fit・input factoryの四つの不要になったroot別名を削除した。app.jsは1,023→1,017行（6行減）、非空白654→648行（6行減）、空行削減はない。root172→171文、束縛329→325、構築377→374非空白行、別名設定75→74行、startup14→12行。bind8行・test hooks149行は不変。旧rootへの逆変換一致、七つのleaf moduleとscript一覧不変、新しい未束縛参照なしを照合した。UI・保存v26とraw API、既存ownerの状態を維持し、200〜500行の全体目標は未完了。
+
+構文641ファイル・全単体2,744件・関連単体153件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存七moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は970d024まで。この関連検証と区別する。次はCanvas stageが既に持つ照会・表示・入力のownerとrootに残るfeature境界を再監査する。行数だけで巨大なcontextにまとめず、機能ごとの依存と初期化順を維持する。
+
+
 ### Canvas scene・注記・画像・preview層を機能参照で段階組立て（2026-11-30）
 
 開始基準developは74e2f8832956c36ad94a87b0d4048e93ae575029、作業branchはcodex/canvas-scene-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。

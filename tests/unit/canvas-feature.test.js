@@ -10,7 +10,7 @@ function fixture(){
  const sync=function(){assert.equal(this,undefined);step('sync');return marker;},hide=function(){assert.equal(this,undefined);step('hide');return marker;};
  const prepareDisplay=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('display');calls.display=options;return state.display;};
  const buildSessions=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('sessions');calls.sessionOptions=options;return state.session;};
- const interaction=Object.freeze({selection:{},createOperationSessionsWithSceneForAuthoring:buildSessions});
+ const interaction=Object.freeze({selection:{},clearSelection(){},isGeometryMode(){},createOperationSessionsWithSceneForAuthoring:buildSessions});
  const w={CanvasDisplay:{prepare(){assert.equal(this,w.CanvasDisplay);step('prepare');return Object.freeze({prepareForWorkspace:prepareDisplay,syncDimensionValueInput:sync,hideDimensionValueInput:hide});},
   prepareRenderingForWorkspace(options){assert.equal(this,w.CanvasDisplay);assert.equal(arguments.length,1);step('render');calls.render=options;return render;}},
  CanvasInteractionFeature:{createGeometryWorkspace(options){assert.equal(this,w.CanvasInteractionFeature);assert.equal(arguments.length,1);step('interaction');calls.interaction=options;return interaction;}},
@@ -77,7 +77,7 @@ function viewFixture(){
  state.display={controls,canvasThemeColor:theme,createForBrowser:createViewport};
  return Object.assign(f,{probe,scheduler,controls,theme,viewport,navigation,fit,modelWorkspace});
 }
-function assembleView(f,annotations={}){f.trace.length=0;const {workspace}=assemble(f);return workspace.createOperationSessions({}).prepareRenderingForScene({annotations,pngExport:{},readGeometry:()=>{assert.fail('geometry must stay deferred');},readDimensions:()=>{assert.fail('dimensions must stay deferred');}});}
+function assembleView(f,annotations={},pngExport={}){f.trace.length=0;const {workspace}=assemble(f);return workspace.createOperationSessions({}).prepareRenderingForScene({annotations,pngExport,readGeometry:()=>{assert.fail('geometry must stay deferred');},readDimensions:()=>{assert.fail('dimensions must stay deferred');}});}
 
 test('Canvas view composition stages share the native scheduler, render probe, viewport and dimension input callbacks',()=>{
  const f=viewFixture(),render=assembleView(f);assert.ok(Object.isFrozen(render));assert.equal(render.probe,f.probe);assert.equal(render.drawCanvas,f.render.drawCanvas);assert.equal(render.prepareHatchFrame,f.render.prepareHatchFrame);
@@ -142,8 +142,8 @@ function sceneFixture(){
  f.modelWorkspace.createSceneLayersForEditing=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('layers');calls.layers=options;return state.layers;};
  const roles={solveState:{},analysis:{},instances:Object.freeze({sources:{},command:{}}),projection:Object.freeze({command:{}}),operands:{operands:{operandElement(){}},candidates:{sameArcEndpoint(){}}},
   selection:{highlight:{},fixedState:{}},navigation:{isSidebarHighlightedElement(){}},dragging:{queries:{isDraggingPoint(){},isDraggingCenter(){},isDraggingArcEndpoint(){},editedSpline(){assert.fail('use drawing owner for edited Spline');}}}};
- const rendering=assembleView(f,annotations),viewport=rendering.prepareView().createViewport({minimumLength:1});
- return Object.assign(f,{scene,layers,annotations,roles,rendering,viewport});
+ const pngExport={readCommand(){}};const rendering=assembleView(f,annotations,pngExport),viewport=rendering.prepareView().createViewport({minimumLength:1});
+ return Object.assign(f,{scene,layers,annotations,roles,rendering,viewport,pngExport});
 }
 
 test('Canvas scene composition maps feature roles and binds later media and previews to the same real scene',()=>{
@@ -173,4 +173,36 @@ test('Canvas media factories keep earlier scene and Instance actors when another
  first.createLayers({});assert.equal(f.calls.layers.scene,f.scene);assert.equal(f.calls.layers.geometryInstanceCommand,f.roles.instances.command);
  second.createLayers({});assert.equal(f.calls.layers.scene,secondScene);assert.equal(f.calls.layers.geometryInstanceCommand,nextInstances.command);
  f.state.fail='layers';assert.throws(()=>first.createLayers({}),error=>error===f.marker);f.state.fail=null;assert.equal(second.createLayers({}),f.layers);
+});
+
+function interactionFixture(){
+ const f=sceneFixture();f.scene.bounds={visibleGeometryBounds(){}};f.modelWorkspace.layout={showSelectedObjectProperties(){}};f.modelWorkspace.createInputBinding=()=>{};
+ f.roles.selection.fixedState={findLineFixedConstraint(){},findArcEndpointFixedConstraint(){}};
+ const feature=f.viewport.createSceneWorkspace({},{}).createScene(f.roles);return Object.assign(f,{feature});
+}
+
+test('Canvas interaction wiring supplies native scene and browser actors while gesture and keyboard owners stay deferred',()=>{
+ const f=interactionFixture(),result={},startOptions={history:{},closeAppMenus(){}};let contextOptions;
+ const start=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);contextOptions=options;return result;};
+ assert.equal(f.feature.startContextInteraction(start,startOptions),result);
+ for(const [key,value]of Object.entries({viewport:f.viewport.viewport,projection:f.roles.projection.command,sameArcEndpoint:f.roles.operands.candidates.sameArcEndpoint,clearSelection:f.interaction.clearSelection,
+  findLineFixedConstraint:f.roles.selection.fixedState.findLineFixedConstraint,findArcEndpointFixedConstraint:f.roles.selection.fixedState.findArcEndpointFixedConstraint,visibleGeometryBounds:f.scene.bounds.visibleGeometryBounds,
+  isGeometryMode:f.interaction.isGeometryMode,showSelectedObjectProperties:f.modelWorkspace.layout.showSelectedObjectProperties,fitVisibleGeometryToViewport:f.viewport.fitVisibleGeometryToViewport}))assert.equal(contextOptions[key],value,key);
+ for(const key of Object.keys(startOptions))assert.equal(contextOptions[key],startOptions[key]);
+ let ready=false,gestureReads=0,keyboardReads=0,received;const gesture=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);gestureReads++;assert.ok(ready);return result;};
+ const keyboard=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);keyboardReads++;assert.ok(ready);return{history:result,deleteSelection:gesture};};
+ const input={commands:{},annotationFeature:{},sceneQueries:{}},binding={recordHistory(){},expressions:{},readKeyboardOwners:keyboard};
+ const create=function(options,readGesture,bindOptions){assert.equal(this,undefined);assert.equal(arguments.length,3);received={options,readGesture,bindOptions};return result;};
+ assert.equal(f.feature.bindInput(create,input,gesture,binding),result);assert.equal(gestureReads,0);assert.equal(keyboardReads,0);assert.equal(received.readGesture,gesture);
+ for(const [key,value]of Object.entries({document:f.document,canvas:f.canvas,instanceSourceCommand:f.roles.instances.sources,geometryInstanceCommand:f.roles.instances.command,operandElement:f.roles.operands.operands.operandElement,sameArcEndpoint:f.roles.operands.candidates.sameArcEndpoint}))assert.equal(received.options[key],value,key);
+ for(const key of Object.keys(input))assert.equal(received.options[key],input[key]);assert.equal(received.bindOptions.recordHistory,binding.recordHistory);assert.equal(received.bindOptions.expressions,binding.expressions);
+ assert.equal(received.bindOptions.canvasNavigation,f.navigation);assert.equal(received.bindOptions.discardMoves,f.scheduler.flush);assert.equal(received.bindOptions.createCanvasInputBinding,f.modelWorkspace.createInputBinding);assert.equal(received.bindOptions.scheduler,f.scheduler);assert.equal(received.bindOptions.readPngExportCommand,f.pngExport.readCommand);assert.equal(received.bindOptions.dimensionInput,f.modelWorkspace.dimensions.input);
+ ready=true;assert.equal((0,received.readGesture)(),result);const owners=received.bindOptions.readKeyboardOwners();assert.equal(owners.history,result);assert.equal(owners.deleteSelection,gesture);assert.equal(owners.dimensionInput,f.modelWorkspace.dimensions.input.controller);assert.equal(gestureReads,1);assert.equal(keyboardReads,1);
+});
+
+test('Canvas interaction wiring propagates native and late owner failures without rolling back the scene',()=>{
+ const f=interactionFixture(),fail=()=>{throw f.marker;};assert.throws(()=>f.feature.startContextInteraction(fail,{}),error=>error===f.marker);
+ assert.throws(()=>f.feature.bindInput(fail,{},fail,{readKeyboardOwners:fail}),error=>error===f.marker);
+ const invokeOwners=(_options,_gesture,binding)=>binding.readKeyboardOwners();assert.throws(()=>f.feature.bindInput(invokeOwners,{},fail,{readKeyboardOwners:fail}),error=>error===f.marker);
+ assert.equal(f.state.publishedScene,f.scene);let calls=0;assert.equal(f.feature.startContextInteraction(()=>++calls,{}),1);
 });

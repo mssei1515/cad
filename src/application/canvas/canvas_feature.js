@@ -1,7 +1,7 @@
 /* Compose Canvas browser, model and session stages over the existing owners. */
 (() => {
   "use strict";
-  function prepareScenes(workspace, { annotations, drawing, prepareHatchFrame }) {
+  function prepareScenes(workspace, { annotations, drawing, prepareHatchFrame, browserInput }) {
     const { createSceneWithAppearance, createSceneLayersForEditing } = workspace;
     function createScene({ solveState, analysis, instances, projection, operands, selection, navigation, dragging }) {
       const scene = createSceneWithAppearance({
@@ -14,7 +14,23 @@
       function createLayers(options) {
         return createSceneLayersForEditing({ ...options, scene, prepareHatchFrame, geometryInstanceCommand: instances.command });
       }
-      return Object.freeze({ scene, createLayers });
+      function startContextInteraction(start, options) {
+        return start({ ...options, viewport: browserInput.viewport, projection: projection.command,
+          sameArcEndpoint: operands.candidates.sameArcEndpoint, clearSelection: browserInput.interaction.clearSelection,
+          findLineFixedConstraint: selection.fixedState.findLineFixedConstraint, findArcEndpointFixedConstraint: selection.fixedState.findArcEndpointFixedConstraint,
+          visibleGeometryBounds: scene.bounds.visibleGeometryBounds, isGeometryMode: browserInput.interaction.isGeometryMode,
+          showSelectedObjectProperties: workspace.layout.showSelectedObjectProperties, fitVisibleGeometryToViewport: browserInput.fitVisibleGeometryToViewport });
+      }
+      function bindInput(create, options, readGestureOptions, { readKeyboardOwners, ...bindingOptions }) {
+        return create({ ...options, document: browserInput.document, canvas: browserInput.canvas,
+          instanceSourceCommand: instances.sources, geometryInstanceCommand: instances.command, operandElement: operands.operands.operandElement,
+          sameArcEndpoint: operands.candidates.sameArcEndpoint }, readGestureOptions, {
+          ...bindingOptions, canvasNavigation: browserInput.navigation, discardMoves: browserInput.flush,
+          createCanvasInputBinding: workspace.createInputBinding, readPngExportCommand: browserInput.pngExport.readCommand, scheduler: browserInput.scheduler,
+          readKeyboardOwners: () => ({ ...readKeyboardOwners(), dimensionInput: workspace.dimensions.input.controller }), dimensionInput: workspace.dimensions.input,
+        });
+      }
+      return Object.freeze({ scene, createLayers, startContextInteraction, bindInput });
     }
     return Object.freeze({ workspace, createScene });
   }
@@ -75,7 +91,8 @@
                 }
                 function createSceneWorkspace(panel, options) {
                   const workspace = createWorkspace(panel, options);
-                  return prepareScenes(workspace, { annotations, drawing, prepareHatchFrame });
+                  return prepareScenes(workspace, { annotations, drawing, prepareHatchFrame,
+                    browserInput: Object.freeze({ document, canvas, navigation, scheduler, flush, pngExport, viewport, interaction, fitVisibleGeometryToViewport }) });
                 }
                 return Object.freeze({ viewport, navigation, fitVisibleGeometryToViewport, createWorkspace, createSceneWorkspace });
               }
