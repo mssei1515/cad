@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29の寸法drag完了公開単位ではapp.jsは1,073行、非空白694行。AST監査ではroot175文・348束縛、構築406非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のCanvas media hit scene単位ではapp.jsは1,072行、非空白693行。AST監査ではroot175文・348束縛、構築405非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,19 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：寸法dragの完了公開と参照先を既存drag準備ownerへ移管（2026-11-29）
+### 最新：Canvasのhit sceneを生成済みmedia ownerから組立てる（2026-11-29）
+
+開始基準developは2c14c90457def22ca7a3fbf99fddfa03effe8b9d、作業branchはcodex/canvas-media-hit-scene。開始週枠残量76%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasDisplay.createSceneMediaForEditingの結果にcreateHitSceneForEditingを追加した。同じmediaのsceneHitsをmember呼出しし、Document Workspace・viewport・注記のdimensionScope／spatial・寸法display／labelの六項目を生成元から取得する。呼出し側はannotationBoundsとoperandValuesを渡す。全体app contextや新しい可変holderは作らず、既存sceneHitsとraw APIを保持する。media／Hatch／frameの生成時機とquery公開の順序は変えない。
+
+app.jsは1,073→1,072行（1行減）、非空白694→693行（1行減）。空行削減はない。root175文・348束縛は不変、構築406→405非空白行。別名71行・bind21行・test hooks151行は不変。rootの逆変換と未束縛参照の不変、既存module生成本体の逆変換一致を確認した。行数以上に、既に生成済みの六owner参照をrootで再指定する必要を除くことを目的とする。200〜500行の全体目標は未完了。
+
+native注記・寸法・CanvasHitInteraction／GeometryHitQueryを使って旧接続と比較した。構築時にモデルを読まないこと、Geometryはlive Document scope、寸法は注記を含むlive編集scopeを使うこと、scope差替えとObject同一性、選択mode、reference image queryの段階公開を確認した。policy／operand query生成失敗時は既存regionを保持する。明示的なscope・label・viewport・注記spatialの指定、undefined、継承propertyの非採用、getterの原例外も確認した。既存Canvas生成ownerに集約するためフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,708件・関連単体86件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E194件（7file、2.9m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### 寸法dragの完了公開と参照先を既存drag準備ownerへ移管（2026-11-29）
 
 開始基準developは0dcd8a6e08942bb3d6f0b7b6251caa8ae73c85dd、作業branchはcodex/dimension-drag-publication。開始週枠残量76%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

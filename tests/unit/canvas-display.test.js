@@ -1894,7 +1894,7 @@ test('Canvas scene layers prepare Hatch, native media, drawing stack and placeme
   try{assert.throws(()=>result.createFrame({rectangle:{},snap:{},pointer:{},referenceImageLayer:result.referenceImages.layer}),e=>e===q.marker);
    assert.throws(q.rendering.drawCanvas,e=>e===drawError);
   }finally{w.CanvasSurface=surface;f.ctx.setTransform=originalTransform;}
-  results.push({order:q.order,keys:Object.keys(result).filter(key=>!['createFrameForScene','createFrameWithSelection'].includes(key)),pointer:f.sessions.preview.pointer});
+  results.push({order:q.order,keys:Object.keys(result).filter(key=>!['createFrameForScene','createFrameWithSelection','createHitSceneForEditing'].includes(key)),pointer:f.sessions.preview.pointer});
  }
  assert.deepEqual(results[1],results[0]);
 });
@@ -2062,5 +2062,79 @@ test('selection frame retains native construction/option failure order, cold mod
    assert.equal(q.rendering.drawCanvas(),q.previousDraw);assert.equal(q.state.scope.constraints.length,0);traces.push(q.order);
   }
   assert.deepEqual(traces[1],traces[0],stage);
+ }
+});
+
+
+function mediaHitSceneFixture(composed) {
+ const q=sceneMediaFixture(true,null,true),media=q.create(),{f,w}=q,ports={},native=w.GeometryHitQuery;
+ f.readServices.catalog={blockDefinitionById:()=>null};f.readServices.projections.blockProjectionBundle=()=>null;
+ f.documentWorkspace.sketches.isActiveSketchConstraint=c=>c.sketchId===f.sceneState.active;
+ f.documentWorkspace.sketches.constraintSketchId=c=>c.sketchId;
+ const input={annotationBounds:q.preparation.annotationBounds,operandValues:{}};
+ function create(options=input){
+  if(composed)return media.createHitSceneForEditing(options);
+  return media.sceneHits.createScene({documentWorkspace:f.documentWorkspace,viewport:f.display.viewport,
+   dimensionScope:media.annotations.dimensionScope,dimensions:f.workspace.dimensions.display,dimensionLabelForConstraint:f.workspace.dimensions.labels.label,
+   annotationSpatial:media.annotations.spatial,...options});
+ }
+ function capture(build){
+  w.GeometryHitQuery={...native};
+  for(const name of ['createScopePolicy','createRegions','createDimensions','createInstances','create'])w.GeometryHitQuery[name]=options=>{ports[name]=options;return native[name](options);};
+  try{return build();}finally{w.GeometryHitQuery=native;}
+ }
+ return{...q,media,ports,input,create,capture};
+}
+
+test('media hit scene reuses the native annotation and dimension owners with independent live Document and editing scopes and deferred region publication',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const q=mediaHitSceneFixture(composed),{f,w,media,ports}=q;
+  const scene=q.capture(()=>q.create());assert.deepEqual(f.calls,[]);assert.deepEqual(f.reads,[]);
+  assert.throws(()=>media.sceneHits.hitReferenceImageAt(0,0),e=>e.name==='ReferenceError');
+  const queries=q.capture(()=>scene.createQueries());assert.deepEqual(f.calls,[]);assert.deepEqual(f.reads,[]);
+  assert.equal(ports.createRegions.currentScope,f.documentWorkspace.workspace.current);
+  assert.equal(ports.createDimensions.currentScope,media.annotations.dimensionScope);
+  assert.equal(ports.createDimensions.dimensionLabelForConstraint,f.workspace.dimensions.labels.label);
+  assert.equal(ports.createInstances.annotationBounds,q.input.annotationBounds);
+  assert.equal(ports.createDimensions.defaultDimensionForTarget,f.workspace.dimensions.display.placement.defaultDimensionForTarget);
+  f.state.ready=true;assert.equal(scene.policy.ordinarySelectionMode(),true);f.sceneState.mode='line';assert.equal(scene.policy.ordinarySelectionMode(),false);f.sceneState.mode='select';
+  const point=Object.assign(new w.GeometrySolver.Point('P1',2,3),{sketchId:'S1'});f.sceneState.scope.points.push(point);
+  q.editingScope.current.points=[Object.assign(new w.GeometrySolver.Point('P2',60,70),{sketchId:'S1'})];
+  assert.equal(queries.geometry.hitExplicitPoint(2,3),point);assert.equal(queries.geometry.hitExplicitPoint(60,70),null);
+  const constraint={id:'C',sketchId:'S1'};q.editingScope.current.constraints=[constraint];
+  assert.equal(ports.createDimensions.currentScope().constraints[0],constraint);
+  const next={...q.editingScope.current,constraints:[{id:'next',sketchId:'S1'}]};q.editingScope.current=next;
+  assert.equal(ports.createDimensions.currentScope().constraints[0],next.constraints[0]);
+  const replacement={...f.sceneState.scope,points:[],referenceImages:[]};f.sceneState.scope=replacement;
+  assert.equal(queries.geometry.hitExplicitPoint(2,3),null);assert.equal(media.sceneHits.hitReferenceImageAt(0,0),null);
+  results.push({ordinary:scene.policy.ordinarySelectionMode(),constraint:ports.createDimensions.currentScope().constraints[0].id});
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('media hit scene preserves explicit overrides, option errors and previous regions when native scene or query construction fails',()=>{
+ for(const composed of [false,true]){
+  const q=mediaHitSceneFixture(composed),{f,w,media}=q,marker=new Error('hit construction'),native=w.GeometryHitQuery,operand=w.OperandHitQuery;
+  const scene=q.create();scene.createQueries();f.state.ready=true;f.sceneState.scope.referenceImages=[];
+  assert.equal(media.sceneHits.hitReferenceImageAt(0,0),null);
+  w.GeometryHitQuery={...native,createScopePolicy(){throw marker;}};
+  try{assert.throws(q.create,e=>e===marker);}finally{w.GeometryHitQuery=native;}
+  assert.equal(media.sceneHits.hitReferenceImageAt(0,0),null);
+  w.OperandHitQuery={...operand,create(){throw marker;}};
+  try{assert.throws(()=>q.create().createQueries(),e=>e===marker);}finally{w.OperandHitQuery=operand;}
+  assert.equal(media.sceneHits.hitReferenceImageAt(0,0),null);
+  for(const key of ['documentWorkspace','viewport','dimensionScope','dimensions','dimensionLabelForConstraint','annotationSpatial']){
+   const value=key==='annotationSpatial'?{hitAnnotationElement:()=>marker}:undefined;
+   if(key==='documentWorkspace'||key==='annotationSpatial')assert.throws(()=>q.create({...q.input,[key]:undefined}),e=>e.name==='TypeError');
+   else {const custom=q.create({...q.input,[key]:value});assert.ok(custom);}
+  }
+  const scope=()=>({constraints:[]}),label=()=> 'custom',view={scale:7},spatial={hitAnnotationElement(x,y,options){assert.deepEqual([x,y,options.activeOnly],[11,12,false]);return marker;}};
+  const custom=q.create({...q.input,dimensionScope:scope,dimensionLabelForConstraint:label,viewport:view,annotationSpatial:spatial});
+  q.capture(()=>custom.createQueries());assert.equal(q.ports.createDimensions.currentScope,scope);assert.equal(q.ports.createDimensions.dimensionLabelForConstraint,label);assert.equal(q.ports.createDimensions.viewportScale(),7);
+  assert.equal(custom.hitAnnotationElement(11,12),marker);
+  const inherited=Object.assign(Object.create({dimensionScope:null,annotationSpatial:null}),q.input);
+  q.capture(()=>q.create(inherited).createQueries());assert.equal(q.ports.createDimensions.currentScope,media.annotations.dimensionScope);
+  assert.throws(()=>q.create(Object.defineProperty({},'operandValues',{enumerable:true,get(){throw marker;}})),e=>e===marker);
  }
 });

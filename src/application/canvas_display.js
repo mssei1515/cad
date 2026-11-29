@@ -283,7 +283,13 @@
             canvas, ctx, viewport: display.viewport, document, window: browserWindow, withCanvasState: displayWorkspace.surface.withCanvasState,
             documentWorkspace, editingScope, interaction, presentation, appearance: readServices.geometryAppearance,
             clearSelection: interaction.clearSelection, hitReferenceImageAt: sceneHits.hitReferenceImageAt, recordHistory });
-          return Object.freeze({ annotations, sceneHits, referenceImages });
+          function createHitSceneForEditing(options) {
+            return sceneHits.createScene({ documentWorkspace, viewport: display.viewport,
+              dimensionScope: annotations.dimensionScope, dimensions: displayWorkspace.dimensions.display,
+              dimensionLabelForConstraint: displayWorkspace.dimensions.labels.label,
+              annotationSpatial: annotations.spatial, ...options });
+          }
+          return Object.freeze({ annotations, sceneHits, referenceImages, createHitSceneForEditing });
         }
         function createSceneLayersForEditing({ scene, prepareHatchFrame, readHatchCommand, blockPlacementCommand, geometryInstanceCommand, ...options }) {
           const { prepareFrameWithPlacements } = prepareHatchFrame(scene, { readCommand: readHatchCommand });
