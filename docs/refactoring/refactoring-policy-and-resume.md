@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29のドラッグ入口生成単位ではapp.jsは1,118行、非空白722行。AST監査ではroot182文・353束縛、構築424非空白行とbind30行、別名・設定72行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のWorkspace UI接続単位ではapp.jsは1,114行、非空白718行。AST監査ではroot182文・353束縛、構築424非空白行とbind26行、別名・設定72行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Geometry・寸法・Blockのドラッグ入口生成を集約（2026-11-29）
+### 最新：Workspace UI更新の接続をPresentationへ集約（2026-11-29）
+
+開始基準developは535d30ec511a2296e12078dcec6e100be7b51b39、作業branchはcodex/workspace-ui-refresh。開始週枠残量83%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+PresentationFeatureにbindWorkspaceUIを加え、Annotation／Properties／Sketch navigationの更新portの取出しと、Sketch Treeの遅延参照をPresentationで接続する。Toolbar／Statusは同じPresentationの既存portを既定利用する。rootは実featureとreadSketchTree、Parameter／解析／Document名／Block／拘束buttons／寸法inputの明示callbackを渡す。新たなview状態・app context・globalは追加しない。
+
+bind時にAnnotation.syncResizeSelection／Properties.render／navigation.readMovingを同じ裸functionとして取得し、Treeは取得しない。readSketchTreeは実際の全体／Tree更新または選択更新時だけbare・ゼロ引数で呼ぶ。返された実Treeのrender／refreshSelectionは元のmember receiver・ゼロ引数と戻り値・原例外を保つ。root readerは従来と同じsketchTreeViewのconstを読み、未初期化時のguard対象も変えない。Document名の既存late callbackはそのまま。
+
+既存ApplicationRefreshを同じ段階で生成して返し、全面更新と選択更新、profiling、Properties.inert更新順を変えない。明示的なown callback optionsで既定接続を上書きできる。getter／ApplicationRefresh生成失敗は以前のUI更新先を保持し、実行途中失敗は従来の部分更新のまま伝える。生のbindUIと各view APIは不変。
+
+app.jsは1,118→1,114行（4行減）、非空白722→718行（4行減）。空行整理はない。root182文・353束縛は不変、bind30→26非空白行。構築104文・424行、別名72行・test hooks151行も不変。旧Presentation本体との逆変換一致、rootのUI接続以外は不変、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native ApplicationRefreshとPresentationの実Toolbar portを使い、profiling有無、全面／選択更新、Tree差替え、receiver／引数／返却値、15箇所の実行時失敗、三featureのgetterとconstructor失敗を旧接続と比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,682件・関連単体50件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E184件（6file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### Geometry・寸法・Blockのドラッグ入口生成を集約（2026-11-29）
 
 開始基準developは7ad0c132af539cf9f31e3a98397e83276ac5ef52、作業branchはcodex/drag-pointer-entries。開始週枠残量83%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

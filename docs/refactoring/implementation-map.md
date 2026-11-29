@@ -2434,3 +2434,7 @@ BasicDrawingTools.prepare().prepareGeometryForSolverのcreateForWorkspaceはWork
 ### Drag pointer入口の生成
 
 GeometryDragFeature.prepare().createPointerEntriesForWorkspaceは既存Geometry／constraint input生成後にDimension commandを取得し、同じGeometry featureのBlock入口を生成する。dimensionCommandとblockDraggingは実ownerの同一参照であり、新しいdrag sessionは持たない。Geometry成功時のprepared公開をinput／getter／Blockの後続失敗で取り消さず、古いactive sessionも新たにrollbackしない。単独の生成APIも維持する。
+
+### Workspace UI更新のfeature接続
+
+PresentationFeature.bindWorkspaceUIはAnnotation／Properties／Sketch navigationのportと自分のToolbar／Statusを既存ApplicationRefreshへ接続する。Treeのreaderはbindでは呼ばず、更新時にだけ同じ実Treeのmemberを呼ぶ。生成する新しいview状態はなく、明示的なown callback optionsによる上書きと生のbindUIも維持する。
