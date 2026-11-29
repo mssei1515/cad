@@ -206,3 +206,23 @@ test('Canvas interaction wiring propagates native and late owner failures withou
  const invokeOwners=(_options,_gesture,binding)=>binding.readKeyboardOwners();assert.throws(()=>f.feature.bindInput(invokeOwners,{},fail,{readKeyboardOwners:fail}),error=>error===f.marker);
  assert.equal(f.state.publishedScene,f.scene);let calls=0;assert.equal(f.feature.startContextInteraction(()=>++calls,{}),1);
 });
+
+
+test('Canvas scene start and input bind share the exact context owner capabilities and native DrawingOrder query',()=>{
+ const f=interactionFixture();vm.runInNewContext(fs.readFileSync('src/document/drawing_order.js','utf8'),{window:f.w});let top={id:'first'},starts=0,received;
+ const context=Object.freeze({startInteraction:function(options){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,1);starts++;return options;},drawingOrder:Object.freeze({topmostOwner:()=>top})});
+ const started=f.feature.startContextScene(context,{marker:f.marker});assert.equal(starts,1);assert.equal(started.marker,f.marker);assert.equal(started.viewport,f.viewport.viewport);
+ const result={},create=function(options,gesture,binding){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,3);received={options,gesture,binding};return result;},gesture=()=>{},keyboard=()=>({});
+ assert.equal(f.feature.bindSceneInput(create,{contextScene:context,commands:{}},gesture,{readKeyboardOwners:keyboard}),result);
+ assert.equal(received.options.topmostDrawingOrderOwner,context.drawingOrder.topmostOwner);assert.equal(received.options.drawingOrderOwner,f.w.DrawingOrder.drawingOrderOwner);assert.equal(received.gesture,gesture);
+ top={id:'second'};assert.equal(received.options.topmostDrawingOrderOwner(),top);
+ const block={},derived={},ordinary={},query=received.options.drawingOrderOwner;for(const [item,owner]of [[{blockInstance:block,derivedInstance:derived},block],[{derivedInstance:derived},derived],[ordinary,ordinary],[null,null],[undefined,undefined]])assert.equal(query(item),owner);
+});
+
+test('Canvas context capability wiring retains native start and DrawingOrder query errors without eager model reads',()=>{
+ const f=interactionFixture();vm.runInNewContext(fs.readFileSync('src/document/drawing_order.js','utf8'),{window:f.w});const marker=f.marker;
+ assert.throws(()=>f.feature.startContextScene({startInteraction(){throw marker;}},{}),error=>error===marker);
+ let reads=0,received;const item={get blockInstance(){reads++;throw marker;}},context=Object.freeze({drawingOrder:Object.freeze({topmostOwner:()=>item})});
+ f.feature.bindSceneInput(options=>{received=options;return options;},{contextScene:context},()=>{}, {readKeyboardOwners:()=>({})});assert.equal(reads,0);
+ assert.throws(()=>received.drawingOrderOwner(item),error=>error===marker);assert.equal(reads,1);assert.equal(f.state.publishedScene,f.scene);
+});

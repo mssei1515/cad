@@ -30,7 +30,15 @@
           readKeyboardOwners: () => ({ ...readKeyboardOwners(), dimensionInput: workspace.dimensions.input.controller }), dimensionInput: workspace.dimensions.input,
         });
       }
-      return Object.freeze({ scene, createLayers, startContextInteraction, bindInput });
+      function startContextScene(contextScene, options) {
+        const { startInteraction } = contextScene;
+        return startContextInteraction(startInteraction, options);
+      }
+      function bindSceneInput(create, { contextScene, ...options }, readGestureOptions, bindingOptions) {
+        return bindInput(create, { ...options, topmostDrawingOrderOwner: contextScene.drawingOrder.topmostOwner,
+          drawingOrderOwner: window.DrawingOrder.drawingOrderOwner }, readGestureOptions, bindingOptions);
+      }
+      return Object.freeze({ scene, createLayers, startContextInteraction, bindInput, startContextScene, bindSceneInput });
     }
     return Object.freeze({ workspace, createScene });
   }
