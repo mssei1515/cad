@@ -2568,3 +2568,7 @@ BrowserTestApi.prepareWorkspaceは条件付きテストdriverに共通する五�
 ### Canvas context sceneをstartと入力bindで共有（2026-11-30）
 
 CanvasFeature.startContextScene／bindSceneInputは同じ実context sceneを受け、startと最上位描画owner照会、既存Document DrawingOrderの正規化関数をCanvasの入力へ接続する。rootのstart／topmost個別aliasとDocument層の関数参照を除く。raw startContextInteraction／bindInput・各actor・生成／bind順とUI・保存v26は不変。app.jsは688行／非空白639行。
+
+### Canvas viewのOffset・preview・startup・注記editor準備を集約（2026-11-30）
+
+CanvasFeatureのscene入口が、Offset表示・Centerline preview・presentation startup・注記editorへ同じctx／surface／寸法表示と入力／geometry／hostを接続する。生成・stateは既存各ownerに残し、rootが元の位置で開始する。private browserViewは同じCanvasの表示・入力用readonly参照で、全体contextを加えない。hostは生成時、versionは既存startupが必要な時点で読む。app.jsは682行／非空白633行。

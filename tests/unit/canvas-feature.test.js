@@ -226,3 +226,33 @@ test('Canvas context capability wiring retains native start and DrawingOrder que
  f.feature.bindSceneInput(options=>{received=options;return options;},{contextScene:context},()=>{}, {readKeyboardOwners:()=>({})});assert.equal(reads,0);
  assert.throws(()=>received.drawingOrderOwner(item),error=>error===marker);assert.equal(reads,1);assert.equal(f.state.publishedScene,f.scene);
 });
+
+function viewPreparationFixture(){
+ const f=interactionFixture(),calls=[],results=Object.fromEntries(['offset','centerline','startup','editor'].map(name=>[name,{}])),state={failure:null};
+ f.modelWorkspace.surface={};f.modelWorkspace.layout.resizeCanvas=()=>{};f.modelWorkspace.dimensions.display={placement:{},painter:{drawDimension(){}}};
+ const record=(name,args)=>{calls.push({name,args});if(state.failure===name)throw f.marker;return results[name];};
+ const authoring={createOffsetForEditing(options){assert.equal(this,authoring);assert.equal(arguments.length,1);return record('offset',[options]);}};
+ f.options.drawing.createCenterlineWithPreview=function(options,preview){assert.equal(this,f.options.drawing);assert.equal(arguments.length,2);return record('centerline',[options,preview]);};
+ f.options.presentation.createStartup=function(options){assert.equal(this,f.options.presentation);assert.equal(arguments.length,1);return record('startup',[options]);};
+ f.annotations.createEditorForCheckpoint=function(options){assert.equal(this,f.annotations);assert.equal(arguments.length,1);return record('editor',[options]);};
+ return Object.assign(f,{calls,results,viewState:state,authoring});
+}
+
+test('Canvas view preparation shares native surface, dimensions and context while editor host and version stay live',()=>{
+ const f=viewPreparationFixture(),scope={},source={},offset={editingScope:scope,sourceSelection:source,commitNewConstraint(){},analysis:{}};
+ assert.deepEqual(f.calls,[]);assert.equal(f.feature.createOffsetForAuthoring(f.authoring,offset),f.results.offset);const a=f.calls[0].args[0];
+ for(const key of Object.keys(offset))assert.equal(a[key],offset[key]);assert.equal(a.placement,f.modelWorkspace.dimensions.display.placement);assert.equal(a.valueInput,f.modelWorkspace.dimensions.input.controller);assert.equal(a.ctx,f.ctx);assert.equal(a.surface,f.modelWorkspace.surface);assert.equal(a.drawDimension,f.modelWorkspace.dimensions.display.painter.drawDimension);
+ const centerline=Object.freeze({commitNewConstraint(){}});assert.equal(f.feature.createCenterlineWithPreview(centerline),f.results.centerline);assert.equal(f.calls[1].args[0],centerline);
+ const preview=f.calls[1].args[1];assert.equal(preview.ctx,f.ctx);assert.equal(preview.surface,f.modelWorkspace.surface);assert.equal(preview.geometry,f.scene.geometry);assert.equal(preview.canvas,f.canvas);
+ let version={id:'first'},ready=false;const readVersion=()=>{assert.ok(ready,'version stays deferred');return version;};
+ assert.equal(f.feature.createStartup({readVersion}),f.results.startup);const startup=f.calls[2].args[0];assert.equal(startup.canvasSurface,f.modelWorkspace.surface);assert.equal(startup.resizeCanvas,f.modelWorkspace.layout.resizeCanvas);assert.equal(startup.readVersion,readVersion);
+ let host={},hostReads=0;Object.defineProperty(f.canvas,'parentElement',{get(){hostReads++;return host;}});const editor={checkpoint:{},guardDimensionSymbolDeletion(){},stabilize(){}};assert.equal(hostReads,0);
+ assert.equal(f.feature.createAnnotationEditor(editor),f.results.editor);assert.equal(f.calls[3].args[0].host,host);assert.equal(f.calls[3].args[0].document,f.document);for(const key of Object.keys(editor))assert.equal(f.calls[3].args[0][key],editor[key]);
+ host={};f.feature.createAnnotationEditor(editor);assert.equal(f.calls[4].args[0].host,host);assert.equal(hostReads,2);ready=true;version={id:'new'};assert.equal(startup.readVersion(),version);
+ assert.deepEqual(f.calls.map(c=>c.name),['offset','centerline','startup','editor','editor']);
+});
+
+test('Canvas view preparation forwards original constructor errors and leaves prior scene publication available',()=>{
+ const invoke={offset:f=>f.feature.createOffsetForAuthoring(f.authoring,{}),centerline:f=>f.feature.createCenterlineWithPreview({}),startup:f=>f.feature.createStartup({}),editor:f=>f.feature.createAnnotationEditor({})};
+ for(const [name,create]of Object.entries(invoke)){const f=viewPreparationFixture();f.viewState.failure=name;assert.throws(()=>create(f),error=>error===f.marker);assert.deepEqual(f.calls.map(c=>c.name),[name]);assert.equal(f.state.publishedScene,f.scene);f.viewState.failure=null;assert.equal(create(f),f.results[name]);}
+});

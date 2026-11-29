@@ -1,5 +1,22 @@
 # app.jsを起動・接続専用にする継続作業
 
+### Canvas viewのOffset・preview・startup・注記editor準備を集約（2026-11-30）
+
+開始基準developはd8cc59d2b826eb2bdcd5b98ab949c1f57c986162、作業branchはcodex/canvas-view-preparation。開始週枠残量64%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階へcreateOffsetForAuthoring／createCenterlineWithPreview／createStartup／createAnnotationEditorを追加した。同じCanvasのctx・surface・寸法placement／input／painter・geometry・hostとresizeを既存の作図・presentation・注記ownerへ接続し、13箇所のview依存の対応付けをrootから除く。各native生成と状態の公開・guardは既存ownerが担い、rootは元の各位置で段階を開始する。
+
+private browserInputを表示と入力の役割に合わせbrowserViewへ改称し、同じCanvasのctxとpresentationの実参照を加えた。readonlyなview接続に限定し、Solver・履歴・ファイル・Parameter等を集める全体app contextにはしない。新しいmodel／scopeコピー・global state・可変slot・rollbackは追加しない。四つの入口は各実ownerのmember callで元のreceiver・引数数・返値・原例外を保持する。editor hostは生成時に現在のcanvas.parentElementを読み、version callbackはそのまま渡して既存startupが必要な時点で読む。
+
+ctx・surface・drawDimensionの三つのroot別名を除き、test queryだけが必要とするctxは既存canvasHostから明示して渡す。app.jsは688→682行（6行減）、非空白639→633行（6行減）、空行削減はない。root171文は不変、束縛322→319、構築369→363非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変。旧rootへの逆変換一致、既存CanvasFeature処理はprivate名とreadonly参照の追加以外が一致、作図・注記・presentationとscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+各native生成の実Object・callback・三つの座標／描画部品を比較し、host変更後の再生成、versionの遅延読取り、四つの生成失敗と元scene公開の維持を確認した。既存raw API、UI・履歴・保存v26は不変である。新入口の分だけAPI面は増えるが、他機能がviewの内部構造を組み立てる責務をCanvasに留める。
+
+構文641ファイル・全単体2,752件・関連単体126件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E232件（12file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変を照合した。初回は229件目で実行が途切れたため、process／serverの終了とソース不変を確認して全232件を再実行し、この完走結果で検証した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は22684c3までで、この変更後の関連検証と区別する。次はnormal featureが保持すべき依存と初期化段階を再監査し、巨大な別rootや全体contextへの置換を避ける。
+
+
 ### Canvas context sceneをstartと入力bindで共有（2026-11-30）
 
 開始基準developは22684c30fb61c82163c0daf26f9aa5b9bcd88008、作業branchはcodex/canvas-context-owners。開始週枠残量65%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
