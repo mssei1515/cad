@@ -1,6 +1,19 @@
 /* Browser-test viewport focus and world-to-client positions through existing display owners. */
 (() => {
   "use strict";
+  function prepareBrowserSupportForWorkspace({ documentWorkspace, geometry, presentation, modelTypes, ...dragOptions }) {
+    const { execution: dragExecutionSupport, createResponsiveFromPersistence } = window.GeometryDragTestDriver.createForWorkspace({ documentWorkspace, geometry, modelTypes, ...dragOptions });
+    function createScene(options) {
+      const support = createBrowserSupportForWorkspace({ ...options, documentWorkspace, geometry, presentation });
+      function createSupportRecord(responsiveOptions, canvasRenderProbe) {
+        const responsiveDragFixture = createResponsiveFromPersistence({ ...responsiveOptions, presentation, modelTypes,
+          fit: options.display.fit, resetModelState: options.resetModelState });
+        return Object.freeze({ support, responsiveDragFixture, dragExecutionSupport, canvasRenderProbe });
+      }
+      return Object.freeze({ display: support.display, createSupportRecord });
+    }
+    return Object.freeze({ createScene });
+  }
   function createBrowserSupportForWorkspace(options) {
     const { document, canvas, viewport, documentWorkspace, readServices, geometry, interaction, sessions, authoring, presentation,
     display, ctx, selectionRectangle, layers, blocks, blockPlacement, annotations, frame, sceneQueries,
@@ -339,5 +352,5 @@
     return Object.freeze({ state });
   }
 
-  window.CanvasTestDriver = Object.freeze({ createBrowserSupportForWorkspace, createBrowserSupportForScene, create, createDisplaySupport, createForScene, createZoomObservation, createHitObservation, createGeometryPosition, createSnapObservation, createAuthoringObservation, createSelectableLinePosition, createAllGeometryFitFixture, createMiddleButtonFitFixture, createFitObservation, createFitOperation, createFixedPointFixture, createViewObservation, createInteractionProfiling });
+  window.CanvasTestDriver = Object.freeze({ prepareBrowserSupportForWorkspace, createBrowserSupportForWorkspace, createBrowserSupportForScene, create, createDisplaySupport, createForScene, createZoomObservation, createHitObservation, createGeometryPosition, createSnapObservation, createAuthoringObservation, createSelectableLinePosition, createAllGeometryFitFixture, createMiddleButtonFitFixture, createFitObservation, createFitOperation, createFixedPointFixture, createViewObservation, createInteractionProfiling });
 })();
