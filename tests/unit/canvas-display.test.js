@@ -1642,3 +1642,90 @@ test('frame and placement assembly preserves failure order and the previously co
     } finally { w.DrawingStack = stack; w.PlacementPreviewRenderer = preview; }
   }
 });
+
+function workspaceRenderingRefreshFixture(composed) {
+  const w = sceneWindow, events = [], marker = new Error('render refresh'), state = { ready: false, fail: null, png: null, pending: null, mode: 'select', item: null, value: {} };
+  let time = 0, rendering, captured;
+  const document = { defaultView: {}, documentElement: { dataset: {} }, getElementById: () => null };
+  const clock = w.InteractionProfiler;
+  w.InteractionProfiler = { create: () => clock.create(() => ++time) };
+  let presentation;
+  try { presentation = w.PresentationFeature.create({ document, storage: () => ({ getItem: () => null }), readDuplicateCount: () => 0 }); }
+  finally { w.InteractionProfiler = clock; }
+  function step(name) { assert.equal(state.ready, true, 'no eager draw reads'); events.push(name); if (state.fail === name) throw marker; }
+  const panels = w.CommandPanel, commandPanel = { update() { assert.equal(this, commandPanel); assert.equal(arguments.length, 0); step('panel'); } };
+  const derivedPanel = { selectedItem() { assert.equal(this, derivedPanel); assert.equal(arguments.length, 0); step('derived'); return state.item; } };
+  w.CommandPanel = { ...panels, createFeature: () => ({ commandPanel, derivedPanel }) };
+  try { presentation.createCommandPanels({}); } finally { w.CommandPanel = panels; }
+  const pngExport = { readCommand: function() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); step('png'); return state.png; } };
+  const pending = { get current() { assert.equal(this, pending); step('pending'); return state.pending; } };
+  const interaction = { lifecycle: { readMode: function() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); step('mode'); return state.mode; } } };
+  const annotations = { syncInput: function() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); step('input'); } };
+  const reads = { withGeometryReadCache: function(work) { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 1); assert.equal(work, rendering.drawCanvas); step('cache'); return work(); } };
+  const owner = { bindCanvas(options) { assert.equal(this, owner); assert.equal(arguments.length, 1); events.push('bind'); captured = options; if (state.fail === 'bind') throw marker; return presentation.bindCanvas(options); } };
+  const options = { presentation: owner, readServices: { reads }, interaction, sessions: { pending }, annotations, pngExport };
+  function construct() {
+    if (composed) return w.CanvasDisplay.prepareRenderingForWorkspace(options);
+    const result = w.CanvasDisplay.prepareRendering();
+    owner.bindCanvas({ readPngCommand: pngExport.readCommand, readPending: () => pending.current, readMode: interaction.lifecycle.readMode,
+      syncAnnotationInput: annotations.syncInput, withGeometryReadCache: reads.withGeometryReadCache, drawCanvas: result.drawCanvas });
+    return result;
+  }
+  rendering = construct(); assert.ok(Object.isFrozen(rendering)); assert.deepEqual(events, ['bind']);
+  for (const [key, value] of Object.entries({ readPngCommand: pngExport.readCommand, readMode: interaction.lifecycle.readMode,
+    syncAnnotationInput: annotations.syncInput, withGeometryReadCache: reads.withGeometryReadCache, drawCanvas: rendering.drawCanvas })) assert.equal(captured[key], value);
+  const frame = { draw() { assert.equal(this, frame); assert.equal(arguments.length, 0); step('frame'); return state.value; } };
+  function publish() { return rendering.createFrame(() => ({ frame })); }
+  function draw(profiled) {
+    if (!profiled) return presentation.draw();
+    presentation.profiler.start();
+    try { return presentation.profiler.phase('pointer', () => presentation.draw()); }
+    finally { state.profile = presentation.profiler.stop(); }
+  }
+  events.length = 0; state.ready = true;
+  return { w, state, events, marker, presentation, rendering, construct, options, publish, draw };
+}
+
+test('Workspace rendering preparation shares native Presentation and CanvasRefresh with late frame guards, live PNG cancellation, cache and profiling', () => {
+  for (const profiled of [false, true]) {
+    const outputs = [];
+    for (const composed of [false, true]) {
+      const f = workspaceRenderingRefreshFixture(composed), target = { id: 'selected' };
+      assert.throws(() => f.draw(profiled), error => error.name === 'ReferenceError' && error.message === "Cannot access 'canvasFrameRenderer' before initialization");
+      f.publish(); f.events.length = 0;
+      const png = { active: true, busy: false, cancel() { assert.equal(this, png); assert.equal(arguments.length, 0); f.events.push('cancel'); this.active = false; } };
+      f.state.png = png; f.state.pending = { type: 'line' }; f.state.item = target;
+      assert.equal(f.draw(profiled), f.state.value); assert.equal(png.active, false); assert.equal(f.presentation.selectedItem, target);
+      png.active = png.busy = true; assert.equal(f.draw(profiled), f.state.value); assert.equal(png.active, true);
+      png.busy = false; f.state.pending = { type: 'png-export' }; f.state.mode = 'png-export'; f.draw(profiled); assert.equal(png.active, true);
+      f.state.mode = 'select'; f.state.item = null; f.draw(profiled); assert.equal(png.active, false); assert.equal(f.presentation.selectedItem, null);
+      outputs.push(JSON.stringify({ events: f.events, profile: f.state.profile }));
+    }
+    assert.equal(outputs[1], outputs[0]);
+  }
+});
+
+test('Workspace rendering binding preserves native drawing failures, partial selection publication and the previous refresh after binding errors', () => {
+  for (const stage of ['png', 'pending', 'mode', 'cancel', 'panel', 'input', 'derived', 'cache', 'frame']) {
+    const outputs = [];
+    for (const composed of [false, true]) {
+      const f = workspaceRenderingRefreshFixture(composed), prior = { id: 'prior' }, next = { id: 'next' };
+      f.publish(); f.state.item = prior; f.draw(false); f.events.length = 0; f.state.item = next; f.state.fail = stage;
+      if (['pending', 'mode', 'cancel'].includes(stage)) {
+        f.state.pending = { type: stage === 'mode' ? 'png-export' : 'line' };
+        f.state.png = { active: true, busy: false, cancel() { f.events.push('cancel'); throw f.marker; } };
+      }
+      assert.throws(() => f.draw(true), error => error === f.marker); assert.equal(f.events.at(-1), stage);
+      assert.equal(f.presentation.selectedItem, ['cache', 'frame'].includes(stage) ? next : prior);
+      outputs.push(JSON.stringify({ events: f.events, profile: f.state.profile }));
+    }
+    assert.equal(outputs[1], outputs[0], stage);
+  }
+  for (const composed of [false, true]) {
+    const f = workspaceRenderingRefreshFixture(composed); f.publish(); const value = f.state.value;
+    f.state.fail = 'bind'; assert.throws(f.construct, error => error === f.marker); f.state.fail = null; assert.equal(f.draw(false), value);
+    const raw = f.w.CanvasRefresh; f.w.CanvasRefresh = { create() { throw f.marker; } };
+    try { assert.throws(f.construct, error => error === f.marker); } finally { f.w.CanvasRefresh = raw; }
+    assert.equal(f.draw(false), value);
+  }
+});

@@ -149,11 +149,9 @@
   const canvasRenderProbe = window.CanvasRenderProbe.createForScene({
     ctx, readServices: geometryReadServices, readGeometry: () => geometryDisplay, readDimensions: () => dimensionLayer,
   });
-  const { drawCanvas, prepareHatchFrame } = window.CanvasDisplay.prepareRendering();
-  presentation.bindCanvas({
-    readPngCommand: pngExportLifecycle.readCommand, readPending: () => pendingCommandSession.current, readMode: drawOperationLifecycle.readMode,
-    syncAnnotationInput: annotationPreparation.syncInput,
-    withGeometryReadCache: geometryReads.withGeometryReadCache, drawCanvas,
+  const { drawCanvas, prepareHatchFrame } = window.CanvasDisplay.prepareRenderingForWorkspace({
+    presentation, readServices: geometryReadServices, interaction: canvasInteraction, sessions: operationSessions,
+    annotations: annotationPreparation, pngExport: pngExportLifecycle,
   });
   const { command: geometryInstanceCommand, sources: instanceSourceCommand, createEditingWithTransforms: createInstanceEditing } = createDerivedCommands({
     cancelConstraintTargetCommand, cancelPendingCommand, clearSelection, normalizeGeometryInstance,
