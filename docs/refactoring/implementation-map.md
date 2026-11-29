@@ -2407,3 +2407,8 @@ CanvasDisplay.prepareForWorkspaceのcreateDimensionTraversalは、個別port省�
 ### Canvas寸法入力の準備と完成公開
 
 CanvasDisplay.prepareの二つの操作portが、prepared browser WorkspaceとProperties panelの完成後に取得した実Controllerのhide／syncへ委譲する。createWorkspaceForPanelは既存panel.createWorkspaceとbrowser factoryを同じ順で呼び、実Workspaceをそのまま返す。Canvas側は完成関数だけを保持し、Pendingや入力DOMの操作は既存DimensionInputController／Viewに残す。raw生成APIは不変。
+
+
+### Canvasフレームのスタック・配置準備
+
+CanvasDisplay.prepareRenderingのHatch準備がprepareFrameWithPlacementsを公開する。実スタックを従来位置で生成し、続いて遅延options readerから注記renderer・配置commandを取得して既存preview factoryを呼ぶ。同じscene.geometryとHatch layerを結線し、実stack／createFrame／placementsを固定cohortで返す。実frameの公開は後段createFrame成功時のまま。旧prepareFrame APIは維持する。

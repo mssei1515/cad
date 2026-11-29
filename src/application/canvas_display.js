@@ -345,7 +345,13 @@
         function createFrameForDisplay(options) { return createFrame(build, options); }
         return Object.freeze({ stack, createFrame: createFrameForDisplay });
       }
-      return Object.freeze({ layer, prepareFrame });
+      function prepareFrameWithPlacements(createPlacementPreview, readOptions) {
+        const frame = prepareFrame();
+        const { annotations, ...options } = readOptions();
+        const placements = createPlacementPreview({ geometry: scene.geometry, annotations, hatchLayer: layer, ...options });
+        return Object.freeze({ ...frame, placements });
+      }
+      return Object.freeze({ layer, prepareFrame, prepareFrameWithPlacements });
     }
     return Object.freeze({ drawCanvas, createFrame, prepareHatchFrame });
   }
