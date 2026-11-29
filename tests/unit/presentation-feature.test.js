@@ -1153,3 +1153,55 @@ test('Workspace UI binding keeps full and selection refresh failure boundaries a
     f.feature.updateGeometrySelectionUI(); assert.deepEqual(f.events, ['annotation', 'toolbar', 'buttons', 'selection', 'properties']);
   }
 });
+
+
+test('Toolbar history ownership preserves actual Document and Block stacks, live UI, listener identities and disposal', () => {
+  const snapshots = [];
+  for (const owned of [false, true]) {
+    const f = toolbarPresentationFixture(), buttons = new Map();
+    for (const id of ['undoBtn', 'redoBtn']) {
+      const listeners = new Set(), button = { disabled: null,
+        addEventListener(type, callback) { assert.equal(type, 'click'); listeners.add(callback); },
+        removeEventListener(type, callback) { assert.equal(type, 'click'); listeners.delete(callback); },
+        dispatch() { const event = { type: 'click' }; for (const listener of listeners) listener.call(button, event); }, listeners };
+      buttons.set(id, button);
+    }
+    f.document.getElementById = id => buttons.get(id) || null;
+    const history = Object.freeze({ controller: f.controller });
+    const toolbar = f.feature.createToolbar({ ...(owned ? { history } : { readHistory: f.controller.active }), updateDocumentStatus() {} });
+    const binding = toolbar.createEditingBinding(owned ? {} : { undo: f.controller.undo, redo: f.controller.redo });
+    binding.bind(); binding.bind();
+    assert.equal([...buttons.get('undoBtn').listeners][0], f.controller.undo);
+    assert.equal([...buttons.get('redoBtn').listeners][0], f.controller.redo);
+    assert.equal(buttons.get('undoBtn').listeners.size, 1);
+    f.controller.resetDocument(); f.state.snapshot = 1; f.controller.record(); toolbar.updateHistory();
+    assert.equal(buttons.get('undoBtn').disabled, false);
+    buttons.get('undoBtn').dispatch(); toolbar.updateHistory(); assert.equal(f.state.snapshot, 0);
+    assert.equal(buttons.get('redoBtn').disabled, false);
+    buttons.get('redoBtn').dispatch(); assert.equal(f.state.snapshot, 1);
+    f.state.block = f.blockHistory; f.controller.resetBlock(); f.state.snapshot = 2; f.controller.record();
+    buttons.get('undoBtn').dispatch(); assert.equal(f.state.snapshot, 1);
+    assert.equal(f.documentHistory.undoCount, 2, 'the initial snapshot remains on the Document stack'); assert.equal(f.blockHistory.redoCount, 1);
+    f.state.block = null; toolbar.updateHistory(); assert.equal(buttons.get('redoBtn').disabled, true);
+    binding.dispose(); assert.equal(buttons.get('undoBtn').listeners.size, 0); buttons.get('undoBtn').dispatch();
+    snapshots.push({ snapshot: f.state.snapshot, undo: f.documentHistory.undoCount, blockRedo: f.blockHistory.redoCount, disabled: [...buttons.values()].map(b => b.disabled) });
+  }
+  assert.deepEqual(snapshots[1], snapshots[0]);
+});
+
+test('Toolbar explicit history ports win even when undefined or null without reading the supplied history owner', () => {
+  const f = fixture(), reads = [], captures = [], marker = new Error('history owner must stay unused');
+  const history = { get controller() { throw marker; } };
+  const raw = f.w.ToolbarView;
+  f.w.ToolbarView = { ...raw, createHistory(options) { captures.push(options); return raw.createHistory(options); },
+    createEditingBinding(options) { captures.push(options); return raw.createEditingBinding(options); } };
+  for (const inherited of [false, true]) for (const explicit of [undefined, null, function() { reads.push(this); return { undoCount: 0, redoCount: 0 }; }]) {
+    const input = { history, readHistory: explicit, updateDocumentStatus() {} }, editing = { undo: explicit, redo: explicit };
+    const toolbar = f.feature.createToolbar(inherited ? Object.create(input) : input);
+    toolbar.createEditingBinding(inherited ? Object.create(editing) : editing);
+    assert.equal(captures.at(-2).readHistory, explicit); assert.equal(captures.at(-1).undo, explicit); assert.equal(captures.at(-1).redo, explicit);
+    if (typeof explicit === 'function') toolbar.updateHistory();
+    else assert.throws(() => toolbar.updateHistory(), error => error.name === 'TypeError');
+  }
+  assert.equal(reads.length, 2);
+});

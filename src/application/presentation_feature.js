@@ -86,8 +86,10 @@
       }
       return Object.freeze({ close: navigation.close, start });
     }
-    function createToolbar({ lifecycle, pending, constraints, constructionCommand, readSplineEditing, readHistory, updateDocumentStatus, isGeometryMode }) {
-      const history = window.ToolbarView.createHistory({ document, readHistory, updateDocumentStatus });
+    function createToolbar(options) {
+      const { lifecycle, pending, constraints, constructionCommand, readSplineEditing, readHistory, updateDocumentStatus, isGeometryMode, history: historyFeature } = options;
+      const history = window.ToolbarView.createHistory({ document,
+        readHistory: historyFeature && !("readHistory" in Object(options)) ? historyFeature.controller.active : readHistory, updateDocumentStatus });
       let controls = null;
       function requireControls(binding) {
         if (!controls) throw new ReferenceError(`Cannot access '${binding}' before initialization`);
@@ -125,8 +127,11 @@
         }
         return Object.freeze({ constraintButtons, constraintMenuButtons, fixPointBtn, cursor, createControls: createPreparedControls, createForSelection });
       }
-      function createEditingBinding({ undo, redo, toggleVisibility, deleteSelection, annotation }) {
-        return window.ToolbarView.createEditingBinding({ document, undo, redo, toggleVisibility,
+      function createEditingBinding(options) {
+        const { undo, redo, toggleVisibility, deleteSelection, annotation } = options;
+        return window.ToolbarView.createEditingBinding({ document,
+          undo: historyFeature && !("undo" in Object(options)) ? historyFeature.controller.undo : undo,
+          redo: historyFeature && !("redo" in Object(options)) ? historyFeature.controller.redo : redo, toggleVisibility,
           isGeometryMode, deleteSelection, updateUI, draw, annotation });
       }
       function createDrawingBinding({ startCenterlineCommand, startCircleCenterCrossCommand, startSketchProjectionCommand,

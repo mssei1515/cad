@@ -1,5 +1,16 @@
 # app.jsを起動・接続専用にする継続作業
 
+### Toolbarの履歴操作を実ownerへ接続（2026-11-30）
+
+基準developは70b606f0a2313a30358908cd93226426a92e1407、作業branchはcodex/toolbar-history-ownership。
+
+PresentationFeature.createToolbarは任意のhistory featureを受け、状態表示用のactiveと編集ボタン用のundo／redoを実Controllerから選ぶ。明示readHistory・undo・redoはundefined／nullも含めて優先し、その操作の既定値を選ばない。継承元にある指定も従来のdestructuringと同様に受け付け、history未指定時は既存の個別操作だけを使用する。状態照会は従来と同じ裸関数、ボタンには元の実関数を直接登録し、DOM receiver・event・返値・例外を保つ。既存createToolbar／createEditingBinding／prepareWorkspaceの公開入口、構築→bind→startの順、DocumentとBlockのlive履歴切替を維持する。新しい履歴・snapshot・復元方針・全機能contextを作らず、既存src/application/presentation_feature.jsとui／editingの責務境界を用いる。
+
+app.jsは634→633行（1行減）、非空白586→585行。root164文は不変で、束縛304→301。rootが履歴三操作を個別に選び直す接続を除いた。保存v26と通常の操作・履歴算法は不変。200〜500行の目安は未達、全体目標はactive・未完了、mainは最後に反映する。
+
+構文641ファイル・全単体2,769件・関連単体53件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E368件（25file、5.0m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。native ToolbarViewの状態表示・編集bindingを含む42回のfactory引数と公開test API204項目が旧／新一致。旧root・Presentation本体の逆変換一致、HistoryController・EditHistory・ToolbarView・Document・公開APIとscript一覧不変も確認。この単位では全E2E未実施。初回起動probeの旧commit期待によるtimeoutはTEMP probeを修正して解消した。途中のE2Eは継承option互換性を維持する修正前候補を121件目の段階で意図的に中断し、その証跡をTEMPのobsolete-*へ保持した。成功結果は修正後の再実行である。全体目標はactive・未完了、mainは最後に反映する。
+
+
 ### Documentテスト支援の操作接続（2026-11-30）
 
 基準developは08d4b2562b8d05c37410e78498c2a4d562f25e94、作業branchはcodex/document-fixture-operations。

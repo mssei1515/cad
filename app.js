@@ -137,11 +137,10 @@
     constructionCommand, clearInteractionForSketchChange, solveAndRefresh, changed: updateHistoryButtons,
   });
   const { controller: historyController } = historyFeature;
-  const { active: activeEditHistory, resetBlock: resetBlockEditorHistory, resetDocument: resetHistory,
-    undo: undoHistory, redo: redoHistory } = historyController;
+  const { resetBlock: resetBlockEditorHistory, resetDocument: resetHistory } = historyController;
   const toolbarPresentation = presentation.createToolbar({
     lifecycle: drawOperationLifecycle, pending: pendingCommandSession, constraints: constraintTargetSession, constructionCommand,
-    readSplineEditing: drawing.editingQueries.readSplineEditing, readHistory: activeEditHistory,
+    readSplineEditing: drawing.editingQueries.readSplineEditing, history: historyFeature,
     updateDocumentStatus: () => updateDocumentNameUI(), isGeometryMode,
   });
 
@@ -468,7 +467,7 @@
   const workspaceControls = toolbarPresentation.prepareWorkspace({
     window, canvasViewControls, layout: canvasWorkspaceLayout,
     parameters: parameterEditor, appearance: appearanceUI, blocks: blockView,
-    editing: { undo: undoHistory, redo: redoHistory, toggleVisibility: propertiesPreparation.toggleSelectedVisibility, deleteSelection: deleteCurrentSelection, annotation: annotationCommand },
+    editing: { toggleVisibility: propertiesPreparation.toggleSelectedVisibility, deleteSelection: deleteCurrentSelection, annotation: annotationCommand },
     drawing: { centerline: centerlineCommand, circleCenterCross: circleCenterCrossCommand,
       projection: sketchProjectionCommand, instances: geometryInstanceCommand, fillet: filletCommand,
       blockCreation: blockDefinitionCommand, offset: offsetCommand, spline: splineCommand, hatch: hatchCommand },
