@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29の拘束Workspace共通接続単位ではapp.jsは1,107行、非空白712行。AST監査ではroot180文・352束縛、構築423非空白行とbind21行、別名・設定72行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のCanvas注記／参照画像組立て単位ではapp.jsは1,099行、非空白704行。AST監査ではroot178文・352束縛、構築415非空白行とbind21行、別名・設定72行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：拘束Workspaceと寸法入力の共通接続を集約（2026-11-29）
+### 最新：Canvasの注記・参照画像の組立てを表示Workspaceへ集約（2026-11-29）
+
+開始基準developは6d0f5d8d19e5b5c56521e50f1676efe34ab1b963、作業branchはcodex/canvas-scene-media。開始週枠残量80%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasDisplayの表示WorkspaceにcreateSceneMediaForEditingを加えた。同じctx・viewport・surface・DocumentWorkspace・操作session・Presentation・外観と選択を使い、既存の注記factory→注記対応hit準備→参照画像featureの順で生成し、実annotations／sceneHits／referenceImagesを返す。注記の値編集・モデル処理と画像のdrag・入力・描画resourceはそれぞれAnnotationFeature／ReferenceImageFeatureの既存ownerに残す。CanvasDisplayは組立てを担当し、新たな状態slotや全app contextは持たない。
+
+rootは注記用のappearance reader・拘束操作port、画像用のsnap／clipboard／mode portと編集scope・履歴を明示する。既存Canvas所有者からviewport・placement・surface・export frame readerを接続する。注記factoryは従来のbare一引数、hit準備は同じsessionをreceiverとする引数なし呼出し、画像は従来のbrowser factory。AnnotationFeatureの公開→hit準備→画像resource／interaction／input生成の順と失敗時の原例外を維持する。生成途中の失敗で既存注記の公開を取り消さない。rootの三つの結果別名は組立て後になるが先行読取りはなく、native constructorはモデル・描画・DOM bind・ID割当を先読みしない。clearSnapだけは従来の遅延arrowを保つ。入力optionのその他十参照は初期化済みconst。旧factory本体は逆変換で一致し、rootにも新たな未束縛参照はない。
+
+app.jsは1,107→1,099行（8行減）、非空白712→704行（8行減）。空行削減はない。root180→178文・352束縛は不変、構築103→101文・423→415非空白行。別名72行・bind21行・test hooks151行は不変。画像生成にだけ使われていたgeometryAppearanceのroot別名を削除し、同じreadServicesの外観ownerから接続する。200〜500行の全体目標は未完了。
+
+native AnnotationFeatureとReferenceImageFeature／Renderer／Input／Interactionを用い、Workspace.currentと編集中scopeの分離・scope交換、export frameの開始／復元への追随、画像dragと同一参照・履歴一回を旧接続と比較した。注記option・注記生成／display／command・hit準備・画像option／feature／renderer／layer／interaction／inputの十一失敗段階でも順・原例外・冷たいモデル状態と完成済み注記の公開維持を確認した。UI・操作・履歴・保存形式v26は不変。既存application ownerの責務であるためフォルダは変更しない。
+
+構文639ファイル・全単体2,692件・関連単体78件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E136件（4file、2.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。E2E終了時まで710入力と開始HEADは不変。終了後、単体テスト末尾の空行一行だけを整理し、内容の同一性・構文と関連単体78件を再確認した。production／E2E入力は変更していない。この単位では全E2E未実施。
+
+### 拘束Workspaceと寸法入力の共通接続を集約（2026-11-29）
 
 開始基準developは0dcf68867a196cca8cfbb8b218a1daee1a52430a、作業branchはcodex/constraint-workspace-assembly。開始週枠残量80%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

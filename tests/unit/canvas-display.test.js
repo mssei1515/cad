@@ -1729,3 +1729,124 @@ test('Workspace rendering binding preserves native drawing failures, partial sel
     assert.equal(f.draw(false), value);
   }
 });
+function sceneMediaFixture(composed, failAt = null) {
+  const f = preparedWorkspaceFixture(true), w = sceneWindow, order = [], ports = {}, owners = {}, marker = new Error('media construction');
+  const ready = () => assert.equal(f.state.ready, true, 'media construction must not read the model, draw, bind or allocate');
+  const action = name => (...args) => { ready(); f.calls.push([name, ...args]); };
+  f.ctx.measureText = text => { ready(); return { width: String(text).length * 6 }; };
+  Object.assign(f.presentation, { updateUI: action('ui'), updateToolbar: action('toolbar') });
+  const selection = w.CanvasSelection.create();
+  Object.assign(f.interaction, { selection, clearSelection: () => { ready(); selection.clear(); }, cancelPendingCommand: action('cancel-pending'), isGeometryMode: () => true,
+    access: { guardSketchEdit: () => { ready(); return true; }, canCreateInActiveSketch: () => true, rejectRootSketchCreation: action('root') } });
+  f.interaction.lifecycle.exit = action('exit');
+  f.documentWorkspace.documentIds = { allocate() { ready(); return 'allocated'; } };
+  f.documentWorkspace.parameters = w.ParameterNamespace.create({ currentParameterNamespace: f.documentWorkspace.workspace.current, applicationText: f.presentation.settings.applicationText });
+  f.readServices.annotationAppearance = { effectiveAnnotationStyle: item => w.Appearance.normalizeAnnotationStyle(item.style) };
+  f.documentWorkspace.sketches.isReferenceSourceSketchId = () => false;
+  const editingScope = { current: { annotations: [], referenceImages: [], constraints: [], parameters: [] } };
+  const preparation = w.AnnotationFeature.prepare();
+  const annotations = preparation.prepareForWorkspace({ documentWorkspace: f.documentWorkspace, readServices: f.readServices,
+    interaction: f.interaction, presentation: f.presentation, viewportScale: () => f.display.viewport.scale });
+  const originalHit = f.sessions.prepareSceneWithAnnotations;
+  f.sessions.prepareSceneWithAnnotations = function () {
+    assert.equal(this, f.sessions); assert.equal(arguments.length, 0); order.push('hits'); if (failAt === 'hits') throw marker;
+    return owners.hits = w.CanvasHitInteraction.prepareSceneWithAnnotationsForWorkspace({ readServices: f.readServices, interaction: f.interaction, sessions: f.sessions });
+  };
+  const originals = new Map();
+  for (const [namespace, method, name] of [['AnnotationDisplay','create','annotation-display'],['AnnotationCommand','create','annotation-command'],
+    ['ReferenceImageFeature','createForBrowserWorkspace','images'],['ReferenceImageRenderer','create','image-renderer'],['ReferenceImageRenderer','createLayer','image-layer'],
+    ['ReferenceImageInteraction','create','image-interaction'],['ReferenceImageInput','create','image-input']]) {
+    if (!originals.has(namespace)) { originals.set(namespace, w[namespace]); w[namespace] = { ...w[namespace] }; }
+    const original = originals.get(namespace)[method];
+    w[namespace][method] = function (options) { order.push(name); if (failAt === name) throw marker; ports[name] = options; return owners[name] = original(options); };
+  }
+  const annotationOptions = { readAppearance: () => ({}), constraintOperandsFromSelection: () => [], cancelConstraintTargetCommand: action('cancel-constraint'), startDistanceResolution: action('distance') };
+  const imageOptions = { clearSnap: action('clear-snap'), pasteGeometry: action('paste'), copyGeometry: action('copy'), isGeometryMode: f.interaction.isGeometryMode };
+  if (failAt === 'annotation-options') Object.defineProperty(annotationOptions, 'readAppearance', { enumerable: true, get() { order.push('annotation-options'); throw marker; } });
+  if (failAt === 'image-options') Object.defineProperty(imageOptions, 'clearSnap', { enumerable: true, get() { order.push('image-options'); throw marker; } });
+  const recordHistory = action('history');
+  function createAnnotations(options) {
+    'use strict';
+    assert.equal(this, undefined); assert.equal(arguments.length, 1); order.push('annotations'); if (failAt === 'annotations') throw marker;
+    ports.annotations = options; return owners.annotations = annotations.createFeature(options);
+  }
+  f.calls.length = 0; f.reads.length = 0; f.state.ready = false;
+  function create() {
+    try {
+      if (composed) return f.workspace.createSceneMediaForEditing({ createAnnotations, editingScope, annotationOptions, imageOptions, recordHistory });
+      const a = createAnnotations({ ...annotationOptions, ctx: f.ctx, viewport: f.display.viewport, surface: f.workspace.surface, editingScope, sessions: f.sessions,
+        placement: f.workspace.dimensions.display.placement, readExportFrame: () => f.workspace.exportRenderer.frame, canvasThemeColor: f.color, recordHistory,
+        cancelPendingCommand: f.interaction.cancelPendingCommand, clearSelection: f.interaction.clearSelection, updateToolbar: f.presentation.updateToolbar });
+      const sceneHits = f.sessions.prepareSceneWithAnnotations();
+      const images = w.ReferenceImageFeature.createForBrowserWorkspace({ ...imageOptions, canvas: f.canvas, ctx: f.ctx, viewport: f.display.viewport,
+        document: f.document, window: f.browser, withCanvasState: f.workspace.surface.withCanvasState, documentWorkspace: f.documentWorkspace, editingScope,
+        interaction: f.interaction, presentation: f.presentation, appearance: f.readServices.geometryAppearance, clearSelection: f.interaction.clearSelection,
+        hitReferenceImageAt: sceneHits.hitReferenceImageAt, recordHistory });
+      return { annotations: a, sceneHits, referenceImages: images };
+    } finally { for (const [namespace, original] of originals) w[namespace] = original; f.sessions.prepareSceneWithAnnotations = originalHit; }
+  }
+  return { f, w, order, ports, owners, marker, create, editingScope, preparation, recordHistory };
+}
+
+test('Canvas scene media shares native annotation and image owners without reading, drawing, binding or allocating before completion', () => {
+  const results = [];
+  for (const composed of [false, true]) {
+    const q = sceneMediaFixture(composed), { f, ports, owners } = q, result = q.create();
+    assert.deepEqual(q.order, ['annotations','annotation-display','annotation-command','hits','images','image-renderer','image-layer','image-interaction','image-input']);
+    if (composed) assert.ok(Object.isFrozen(result));
+    assert.equal(result.annotations, owners.annotations); assert.equal(result.sceneHits, owners.hits); assert.equal(result.referenceImages, owners.images);
+    assert.equal(ports.annotations.viewport, f.display.viewport); assert.equal(ports.images.viewport, f.display.viewport);
+    assert.equal(ports.annotations.placement, f.workspace.dimensions.display.placement); assert.equal(ports.annotations.surface, f.workspace.surface);
+    assert.equal(ports.images.withCanvasState, f.workspace.surface.withCanvasState); assert.equal(ports.images.hitReferenceImageAt, result.sceneHits.hitReferenceImageAt);
+    assert.equal(ports.annotations.clearSelection, ports.images.clearSelection); assert.equal(ports.annotations.recordHistory, ports.images.recordHistory);
+    assert.equal(result.referenceImages.renderer, owners['image-renderer']); assert.equal(result.referenceImages.input, owners['image-input']);
+    assert.deepEqual(f.calls, []); assert.deepEqual(f.reads, []);
+    assert.throws(() => result.sceneHits.hitReferenceImageAt(1,2), e => e.name === 'ReferenceError' && e.message === "Cannot access 'regionHitQuery' before initialization");
+    f.state.ready = true;
+    const annotation = { id: 'A', sketchId: 'S1', text: 'note', position: {x:3,y:4}, style: {} };
+    f.sceneState.scope.annotations = [annotation];
+    const editingAnnotation = { ...annotation, id: 'editing', position: {x:30,y:40} };
+    q.editingScope.current.annotations = [editingAnnotation];
+    const anchors = result.annotations.drawingAnchors();
+    assert.equal(anchors[0].element, annotation); assert.equal(result.annotations.dimensionScope().annotations[0], editingAnnotation);
+    const replacement = { ...q.editingScope.current, annotations: [] }; q.editingScope.current = replacement;
+    assert.equal(result.annotations.dimensionScope().annotations, replacement.annotations);
+    assert.equal(ports.annotations.readExportFrame(), null);
+    f.workspace.exportRenderer.render({x:0,y:0,width:10,height:20},{x:1,y:2});
+    assert.ok(ports.annotations.readExportFrame());
+    assert.equal(ports.annotations.readExportFrame(), f.workspace.exportRenderer.frame);
+    const frame = ports.annotations.readExportFrame(); f.workspace.exportRenderer.restore();
+    assert.equal(ports.annotations.readExportFrame(), null);
+    const image = {id:'I',sketchId:'S1',x:5,y:8,visible:true}; replacement.referenceImages = [image];
+    assert.equal(ports['image-layer'].readImages(), replacement.referenceImages);
+    assert.equal(ports['image-input'].currentScope(), f.sceneState.scope);
+    result.referenceImages.interaction.beginDrag({pointerId:4},image,{x:0,y:0});
+    result.referenceImages.interaction.updateDrag({x:10,y:20});
+    result.referenceImages.interaction.finishDrag({pointerId:4});
+    assert.equal(f.interaction.selection.referenceImages[0],image);
+    assert.equal(f.calls.filter(e=>Array.isArray(e)&&e[0]==='history').length,1);
+    assert.deepEqual([image.x,image.y],[15,28]);
+    results.push({ order: q.order, anchors: anchors.map(a => [a.element.id,a.x,a.y]), frame: JSON.stringify(frame), image:[image.x,image.y] });
+  }
+  assert.deepEqual(results[1], results[0]);
+});
+
+test('Canvas scene media propagates native construction failures in order and retains completed annotation publication', () => {
+  for (const stage of ['annotation-options','annotations','annotation-display','annotation-command','hits','image-options','images','image-renderer','image-layer','image-interaction','image-input']) {
+    const traces = [];
+    for (const composed of [false, true]) {
+      const q = sceneMediaFixture(composed, stage);
+      assert.throws(q.create, e => e === q.marker, stage);
+      assert.deepEqual(q.f.calls, []); assert.deepEqual(q.f.reads, []);
+      assert.deepEqual(q.f.sceneState.scope.annotations, []); assert.deepEqual(q.editingScope.current.referenceImages, []);
+      if (q.owners.annotations) {
+        assert.equal(q.owners.annotations.command, q.owners['annotation-command']);
+        q.f.state.ready = true;
+        assert.deepEqual(q.owners.annotations.drawingAnchors(), []);
+        assert.ok(q.preparation.annotationBounds({id:'retained',sketchId:'S1',text:'note',position:{x:0,y:0},style:{}}));
+      }
+      traces.push(q.order);
+    }
+    assert.deepEqual(traces[1], traces[0], stage);
+  }
+});

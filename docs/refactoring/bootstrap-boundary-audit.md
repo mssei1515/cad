@@ -9,6 +9,18 @@
 
 
 
+## Canvasの注記・参照画像の組立てを表示Workspaceへ集約（2026-11-29）
+
+CanvasDisplayの表示WorkspaceにcreateSceneMediaForEditingを加えた。同じctx・viewport・surface・DocumentWorkspace・操作session・Presentation・外観と選択を使い、既存の注記factory→注記対応hit準備→参照画像featureの順で生成し、実annotations／sceneHits／referenceImagesを返す。注記の値編集・モデル処理と画像のdrag・入力・描画resourceはそれぞれAnnotationFeature／ReferenceImageFeatureの既存ownerに残す。CanvasDisplayは組立てを担当し、新たな状態slotや全app contextは持たない。
+
+rootは注記用のappearance reader・拘束操作port、画像用のsnap／clipboard／mode portと編集scope・履歴を明示する。既存Canvas所有者からviewport・placement・surface・export frame readerを接続する。注記factoryは従来のbare一引数、hit準備は同じsessionをreceiverとする引数なし呼出し、画像は従来のbrowser factory。AnnotationFeatureの公開→hit準備→画像resource／interaction／input生成の順と失敗時の原例外を維持する。生成途中の失敗で既存注記の公開を取り消さない。rootの三つの結果別名は組立て後になるが先行読取りはなく、native constructorはモデル・描画・DOM bind・ID割当を先読みしない。clearSnapだけは従来の遅延arrowを保つ。入力optionのその他十参照は初期化済みconst。旧factory本体は逆変換で一致し、rootにも新たな未束縛参照はない。
+
+app.jsは1,107→1,099行（8行減）、非空白712→704行（8行減）。空行削減はない。root180→178文・352束縛は不変、構築103→101文・423→415非空白行。別名72行・bind21行・test hooks151行は不変。画像生成にだけ使われていたgeometryAppearanceのroot別名を削除し、同じreadServicesの外観ownerから接続する。200〜500行の全体目標は未完了。
+
+native AnnotationFeatureとReferenceImageFeature／Renderer／Input／Interactionを用い、Workspace.currentと編集中scopeの分離・scope交換、export frameの開始／復元への追随、画像dragと同一参照・履歴一回を旧接続と比較した。注記option・注記生成／display／command・hit準備・画像option／feature／renderer／layer／interaction／inputの十一失敗段階でも順・原例外・冷たいモデル状態と完成済み注記の公開維持を確認した。UI・操作・履歴・保存形式v26は不変。既存application ownerの責務であるためフォルダは変更しない。
+
+構文639ファイル・全単体2,692件・関連単体78件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E136件（4file、2.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。E2E終了時まで710入力と開始HEADは不変。終了後、単体テスト末尾の空行一行だけを整理し、内容の同一性・構文と関連単体78件を再確認した。production／E2E入力は変更していない。この単位では全E2E未実施。
+
 ## 拘束Workspaceと寸法入力の共通接続を集約（2026-11-29）
 
 ConstraintEditing.prepareのprepareForWorkspaceで、同じDocumentWorkspace・interaction・sessions・Presentation・viewport・placement・valueInputを一度受け取る。既存FirstDimensionScalingを同じ時点で準備し、後段のcreateDimensionValuesはDocumentWorkspace.parametersとsessions.pending、既存のguard付きaddDistanceConstraintFromTargetを接続する。createEditingは同じprepared Workspace生成を呼び、完成後のfeature公開を維持する。新しいモデル状態やglobal、アプリ全体contextは持たない。controls・readServices・operand・annotation等は必要な後段の生成へ明示的に渡す。
