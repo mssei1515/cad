@@ -1,5 +1,22 @@
 # Composition rootの残存責務と依存監査
 
+### Canvas scene・注記・画像・preview層を機能参照で段階組立て（2026-11-30）
+
+開始基準developは74e2f8832956c36ad94a87b0d4048e93ae575029、作業branchはcodex/canvas-scene-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのViewport段階へcreateSceneWorkspaceを追加し、実Workspaceとscene生成入口を返す。scene段階は既存のInstance commands・投影feature・constraint operand・Selection準備・navigation・draggingと同じdrawing／annotation準備を受け、rendering queryの対応付けを既存CanvasDisplayへ接続する。実sceneと返すcreateLayersはそのsceneに結び付き、後段の注記・画像・preview生成へ同じprepareHatchFrameと実Instance commandを渡す。
+
+app.jsは細部のoperand／candidate／drag queryの組合せを所有せず、既存featureを渡して各段階を元の位置で開始する。Sceneとlayerの間にあるConstraint Workspace準備を飛ばさない。rootのSelection準備・Instance生成結果もreadonlyなcohortとして保持し、実actorの別名は元の位置で公開する。共有factoryはbare・元の引数数で呼び、元例外と先行公開を維持する。生成済みの別sceneに以前のlayer factoryを付け替えず、raw Workspace／scene／layer APIを保持する。
+
+GeometryKernelのarcEndpointPointは既存frozen namespaceの同じ関数をCanvas入口が接続し、test側は同じ実関数を明示して渡す。編集Spline照会も同じdrawing ownerを使う。新mutable slot・global・model／scopeコピー・全体context・rollbackは追加しない。CanvasFeatureのprivate prepareScenesはWorkspaceと三つのCanvas用依存に限定し、巨大な別rootへ移さない。
+
+app.jsは1,027→1,023行（4行減）、非空白658→654行（4行減）、空行削減はない。root169→172文、束縛329は不変。構築384→377非空白行、別名設定72→75行。bind8行・test hooks149行は不変。段階の開始と実actorを明示するcohort handleの分だけroot文が三つ増えるが、描画の細部接続をCanvas ownerへ移す。旧rootへの逆変換一致、十の既存moduleとscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+構文641ファイル・全単体2,742件・関連単体151件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存十moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は970d024まで。この関連検証と区別する。次はCanvas入力／context menu等の共有依存と既存ownerを再監査する。小さなcallback移動や空行削除だけをもって責務分離の完成とは扱わない。
+
+
 ### Canvas Selection表示・固定拘束照会・Offset選択の組立て（2026-11-30）
 
 開始基準developはad2df608a8faac635a95f0697109863454f46734、作業branchはcodex/canvas-selection-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。

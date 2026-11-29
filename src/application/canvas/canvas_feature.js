@@ -1,6 +1,23 @@
 /* Compose Canvas browser, model and session stages over the existing owners. */
 (() => {
   "use strict";
+  function prepareScenes(workspace, { annotations, drawing, prepareHatchFrame }) {
+    const { createSceneWithAppearance, createSceneLayersForEditing } = workspace;
+    function createScene({ solveState, analysis, instances, projection, operands, selection, navigation, dragging }) {
+      const scene = createSceneWithAppearance({
+        solveState, analysis, instanceSources: instances.sources, projection: projection.command, instances: instances.command,
+        operandElement: operands.operands.operandElement, selectionHighlight: selection.highlight,
+        isSidebarHighlightedElement: navigation.isSidebarHighlightedElement,
+        sameArcEndpoint: operands.candidates.sameArcEndpoint, arcEndpointPoint: window.GeometryKernel.arcEndpointPoint, fixedState: selection.fixedState,
+        editingQueries: { ...dragging.queries, editedSpline: drawing.editingQueries.editedSpline }, annotationBounds: annotations.annotationBounds,
+      });
+      function createLayers(options) {
+        return createSceneLayersForEditing({ ...options, scene, prepareHatchFrame, geometryInstanceCommand: instances.command });
+      }
+      return Object.freeze({ scene, createLayers });
+    }
+    return Object.freeze({ workspace, createScene });
+  }
   function prepare() {
     const { prepareForWorkspace: prepareDisplay, syncDimensionValueInput, hideDimensionValueInput } = window.CanvasDisplay.prepare();
     function createForBrowser({ document, window: browserWindow }) {
@@ -56,7 +73,11 @@
                     drawCanvas, closeContextMenu, applySketchTreeWidth,
                   });
                 }
-                return Object.freeze({ viewport, navigation, fitVisibleGeometryToViewport, createWorkspace });
+                function createSceneWorkspace(panel, options) {
+                  const workspace = createWorkspace(panel, options);
+                  return prepareScenes(workspace, { annotations, drawing, prepareHatchFrame });
+                }
+                return Object.freeze({ viewport, navigation, fitVisibleGeometryToViewport, createWorkspace, createSceneWorkspace });
               }
               return Object.freeze({ scheduler, flush, controls, canvasThemeColor, createViewport: createViewportForEditing });
             }
