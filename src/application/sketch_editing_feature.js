@@ -146,7 +146,10 @@
     function clearTreeHover() { return requireTree("sketchTreeController").controller.clearHoverSketch(); }
     function startContext() { return requireTree("sketchContextController").menu.start(); }
     function createEditing(options) {
-      const feature = createForInteraction({ clearInteractionForSketchChange, clearTreeHover, ...options, resetSketchMove: resetMove });
+      const defaults = {};
+      if (!Object.hasOwn(options, "clearSelection")) defaults.clearSelection = options.interaction.clearSelection;
+      if (!Object.hasOwn(options, "updateToolbar")) defaults.updateToolbar = options.presentation.updateToolbar;
+      const feature = createForInteraction({ clearInteractionForSketchChange, clearTreeHover, ...defaults, ...options, resetSketchMove: resetMove });
       function createMoveWithInput(options) {
         const result = feature.editing.createMoveWithInput(options);
         move = result.command;

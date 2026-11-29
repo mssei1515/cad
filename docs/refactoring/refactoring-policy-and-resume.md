@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29の拘束Workspace UI接続単位ではapp.jsは1,075行、非空白696行。AST監査ではroot175文・348束縛、構築408非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のSketch Workspace UI接続単位ではapp.jsは1,074行、非空白695行。AST監査ではroot175文・348束縛、構築407非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,21 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：拘束Workspaceの重複UI配線を整理（2026-11-29）
+### 最新：Sketch Workspaceの重複UI配線を整理（2026-11-29）
+
+開始基準developは7d35a9c12c60af396e43594eba65eb799f099e27、作業branchはcodex/sketch-workspace-ui。開始週枠残量78%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+SketchEditingFeature.prepareNavigationの既存createEditingで、clearSelectionを渡済みinteraction、updateToolbarを渡済みPresentationからown省略時に導出する。prepared createForInteractionとcreateForBrowserの両経路で同じ対応を使う。明示的なundefined／null／関数を優先し、継承propertyは従来のspread対象でないためown省略として扱う。rootは二つの重複指定を除き、別ownerのclearSnapは引き続き明示する。新しい委譲入口・global・model状態・公開slotは追加しない。
+
+rootのclearSelectionは同じcanvasInteraction、updateToolbarは同じpresentationから取得していたことをASTで照合した。値は生成時に同じ関数参照として渡し、選択解除やtoolbar更新を先読みしない。Reset→Sketch commandの生成順、Sketch切替時のreset順、未生成guard、native receiver・返却値・原例外、失敗時に以前の完成済みediting ownerを保持する境界は不変。standalone createForInteraction、commandとresetの既存本体は変更していない。
+
+app.jsは1,075→1,074行（1行減）、非空白696→695行（1行減）。空行削減はない。root175文・348束縛は不変、構築408→407非空白行。別名71行・bind21行・test hooks151行は不変。旧rootとmoduleの逆変換が一致し、新たな未束縛参照はない。clearSnapの関数参照は不変。200〜500行の全体目標は未完了。
+
+native Sketch activationとresetを用い、同じSelection／pointer、pending／targetの取消、モデルObject同一性と部分reset失敗を旧配線と比較した。二項目の明示的undefined／null／関数・継承port、owner getter失敗と明示値による回避、後続Sketch command生成失敗でも以前のediting ownerを使うことを確認した。既存application ownerの依存整理でありフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,702件・関連単体37件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E152件（6file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### 拘束Workspaceの重複UI配線を整理（2026-11-29）
 
 開始基準developは1ea7ee0f31949a5d71806506a26f1ff29f6ab773、作業branchはcodex/constraint-workspace-ui。開始週枠残量78%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 
