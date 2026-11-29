@@ -9,6 +9,18 @@
 
 
 
+## Spline編集の照会を作図ownerへ集約しfeature単位で接続（2026-11-30）
+
+BasicDrawingTools.prepareの既存Spline editor公開slotを使うeditingQueriesを追加した。editedFitPoints、readSplineEditing、editedSplineは、それぞれ現在editorのfitPoints、編集中かどうか、編集Splineを読む。rootが知っていたcurrent／spline／fitPointsの階層を同じownerに集める。操作中stateやmodel／配列を複製せず、getterを毎回一度ずつ同じ順に読み、元Objectと原例外を返す。editor生成前は元と同じsplineEditing名のReferenceErrorとする。
+
+rootは作図prepare結果をdrawingとして保持し、七つのfactory／preview／reset別名を一つのfeature参照へまとめた。PointUsage、Toolbar、Geometry displayには同じownerの照会を渡す。既存のfactory・preview・reset APIと各native constructorの本体・呼出順は維持する。factoryはreceiverに依存せず、引数数も変えない。prepareだけを他のcoldな準備と並べて先行させる。この段階の即時呼出しはObject.freeze三つだけで、window／DOM／modelを読まず、Geometry・editor等を生成せずlistenerも開始しない。
+
+app.jsは1,052→1,051行（1行減）、非空白683→682行（1行減）。空行削減はない。root172文は不変、束縛337→331、構築411→410非空白行。別名設定70行・bind8行・test hooks149行は不変。三つの状態照会と六つの余分な束縛をrootから除いた。200〜500行の全体目標は未完了で、行数だけを理由に機能をまとめ直さない。
+
+prepare結果にreadonlyな照会recordを加えるが、既存の五つの可変slotは不変。editorの生成失敗では以前の完成済みeditorを保持し、次の成功後は同じquery関数が新しい実editorを読む。旧rootへの逆変換一致、native生成本体の不変、新しい未束縛参照なし、coldな準備の即時call、member callへ変えた五factoryがthisに依存しないことをAST／sourceで照合した。実Spline editorのactivate／reset、元Splineとfit-point配列の同一性、model／ID／通知の無変更、初期化前guard、getter順・一回読取り、公開失敗と再生成、原例外、独立したownerを検証した。BasicDrawingToolsは作図のownerなのでapplication親層に残し、Canvasフォルダへ混ぜない。UI・保存形式v26は不変。
+
+構文639ファイル・全単体2,728件・関連単体73件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E161件（8file、2.3m、exit 0）が成功。711入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Canvasのapplication組立てを責務別フォルダへ配置（2026-11-30）
 
 Canvas表示・hit照会・interaction session・command inputs・context menu・Selection・矩形選択を組み立てる七つの既存モジュールをsrc/application/canvas/へ配置した。application層の45 JavaScriptは親38・Canvas配下7となる。DOM部品はui、描画器はrendering、モデルとsessionはediting等の既存ownerに残し、アプリ共通shortcutを持つKeyboardInputやSketch／Block／Document等の組立ては親に残す。READMEに各責務と層の境界を明記した。

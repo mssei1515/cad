@@ -2526,3 +2526,7 @@ CanvasInteractionFeatureのsessions.createPointerWorkspaceForEditingは実Geomet
 ## Canvas applicationの配置境界
 
 Canvas表示・hit照会・入力session・command input・context menu・Selection・矩形選択の組立てはsrc/application/canvas/に置く。各責務と依存の境界は同フォルダのREADME.mdを参照する。モジュール名・namespace・初期化順は維持し、ui／rendering／editing／commands等の実状態や計算を移さない。
+
+## 作図featureとSpline編集照会
+
+BasicDrawingTools.prepareが持つ既存Spline editorから、editingQueries.editedFitPoints／readSplineEditing／editedSplineを公開する。rootはdrawingというfeatureを保持し、PointUsage・Toolbar・Geometry displayへ同じownerのqueryを渡す。current／spline／fitPointsの読取りと初期化guardは作図ownerが持ち、modelや配列は複製しない。作図の準備はcoldな段階へ置くが、native生成・公開・bind順は変えない。

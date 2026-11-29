@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のCanvas配置整理後もapp.jsは1,052行、非空白683行。AST監査ではroot172文・337束縛、構築411非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30の作図編集照会単位ではapp.jsは1,051行、非空白682行。AST監査ではroot172文・331束縛、構築410非空白行とbind8行、別名・設定70行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：Canvasのapplication組立てを責務別フォルダへ配置（2026-11-30）
+### 最新：Spline編集の照会を作図ownerへ集約しfeature単位で接続（2026-11-30）
+
+開始基準developは970d0249604bfc4b56b77f12accfa28de4be6b97、作業branchはcodex/drawing-editing-queries。開始週枠残量69%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+BasicDrawingTools.prepareの既存Spline editor公開slotを使うeditingQueriesを追加した。editedFitPoints、readSplineEditing、editedSplineは、それぞれ現在editorのfitPoints、編集中かどうか、編集Splineを読む。rootが知っていたcurrent／spline／fitPointsの階層を同じownerに集める。操作中stateやmodel／配列を複製せず、getterを毎回一度ずつ同じ順に読み、元Objectと原例外を返す。editor生成前は元と同じsplineEditing名のReferenceErrorとする。
+
+rootは作図prepare結果をdrawingとして保持し、七つのfactory／preview／reset別名を一つのfeature参照へまとめた。PointUsage、Toolbar、Geometry displayには同じownerの照会を渡す。既存のfactory・preview・reset APIと各native constructorの本体・呼出順は維持する。factoryはreceiverに依存せず、引数数も変えない。prepareだけを他のcoldな準備と並べて先行させる。この段階の即時呼出しはObject.freeze三つだけで、window／DOM／modelを読まず、Geometry・editor等を生成せずlistenerも開始しない。
+
+app.jsは1,052→1,051行（1行減）、非空白683→682行（1行減）。空行削減はない。root172文は不変、束縛337→331、構築411→410非空白行。別名設定70行・bind8行・test hooks149行は不変。三つの状態照会と六つの余分な束縛をrootから除いた。200〜500行の全体目標は未完了で、行数だけを理由に機能をまとめ直さない。
+
+prepare結果にreadonlyな照会recordを加えるが、既存の五つの可変slotは不変。editorの生成失敗では以前の完成済みeditorを保持し、次の成功後は同じquery関数が新しい実editorを読む。旧rootへの逆変換一致、native生成本体の不変、新しい未束縛参照なし、coldな準備の即時call、member callへ変えた五factoryがthisに依存しないことをAST／sourceで照合した。実Spline editorのactivate／reset、元Splineとfit-point配列の同一性、model／ID／通知の無変更、初期化前guard、getter順・一回読取り、公開失敗と再生成、原例外、独立したownerを検証した。BasicDrawingToolsは作図のownerなのでapplication親層に残し、Canvasフォルダへ混ぜない。UI・保存形式v26は不変。
+
+構文639ファイル・全単体2,728件・関連単体73件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E161件（8file、2.3m、exit 0）が成功。711入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は直前のCanvas配置整理時のコードに対するもの。今回の状態照会変更後の関連検証と混同しない。次はrootの残る機能組立てとowner間の公開APIを確認し、同じownerの内部fieldをrootが再指定する箇所や遅延参照を優先する。新しい可変contextや状態の複製、薄いdelegateを数のために増やさない。
+
+### Canvasのapplication組立てを責務別フォルダへ配置（2026-11-30）
 
 開始基準developはf631a4e69e72348fa3995bf41382067bae3399d5、作業branchはcodex/canvas-application-folder。開始週枠残量70%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 
