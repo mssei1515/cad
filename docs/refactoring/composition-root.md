@@ -9,6 +9,20 @@
 
 
 
+## Canvas描画準備とPresentation接続を集約（2026-11-29）
+
+CanvasDisplayにprepareRenderingForWorkspaceを加え、既存prepareRenderingとPresentation.bindCanvasの接続をまとめた。PNG command reader、pendingの現在値、mode、Annotation input同期、Geometry read cacheと描画portを実ownerから接続し、元のfrozen描画準備recordをそのまま返す。frame、stack、描画レイヤーとCanvasRefreshの状態は従来のownerに残し、新たな可変状態やglobalを追加しない。
+
+描画準備→同じPresentationをreceiverとする一引数bindCanvasの順を保つ。PNG／mode／Annotation／cacheの関数は同じ参照を渡し、pendingは同じsessions.pending.currentを描画時だけ読む。生成中にPNG・pending・mode・Annotation・cacheやframeを読まない。CanvasRefreshのPNG取消、panel更新、input同期、選択中要素公開、cache／profilingの順、callbackのreceiver・引数・返却値・原例外は不変。
+
+rootのdrawCanvas／prepareHatchFrame別名公開はbinding成功後になるが、ASTで両方の全参照がさらに後と確認した。drawCanvasの唯一のroot読取りは後段Workspace生成。描画frameの完成公開は従来のcreateFrameのまま、未公開時のcanvasFrameRenderer guardと再生成失敗時の以前のframeを保持する。binding失敗ではPresentationの以前のCanvasRefreshを保持する。生のprepareRenderingとbindCanvasも不変。
+
+app.jsは1,113→1,111行（2行減）、非空白717→715行（2行減）。空行整理はない。root182→181文、352束縛は不変。構築104文は不変で423→426行、bind6→5文・26→21行。新しい構築factoryのoptions配線が構築分類へ移るため、実constructor増加を意味しない。別名72行・test hooks151行は不変。旧CanvasDisplay本体の逆変換一致、rootの描画準備／接続以外は不変、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native Presentation／CanvasRefresh／描画準備を使い、冷たいframe guard、liveなPNG active／busy・pending・mode、選択中要素、cache関数と描画返却値、profilingを旧接続と比較した。九つの描画失敗段階の原例外と選択公開の部分状態、bindingとnative CanvasRefresh生成失敗後の以前の更新先も確認した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,686件・関連単体76件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E144件（6file、2.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Documentファイル機能とPersistenceの接続を集約（2026-11-29）
 
 DocumentFileFeatureのprepared APIにcreateForWorkspaceFromPersistenceを加え、serializeModel／loadModelData／readRepairMessageを既存Persistenceから、requestChoiceを既存Presentationから接続する。rootはPersistence ownerとsolveAndRefreshを明示し、個別callbackの配線と不要になった修復message別名を除いた。codec、Document適用、File Session、ダイアログの状態は既存ownerのまま。

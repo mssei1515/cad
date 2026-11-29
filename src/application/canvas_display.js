@@ -355,5 +355,12 @@
     }
     return Object.freeze({ drawCanvas, createFrame, prepareHatchFrame });
   }
-  window.CanvasDisplay = Object.freeze({ prepareForWorkspace, create, createRendering, prepareRendering, prepare });
+  function prepareRenderingForWorkspace({ presentation, readServices, interaction, sessions, annotations, pngExport }) {
+    const rendering = prepareRendering();
+    presentation.bindCanvas({ readPngCommand: pngExport.readCommand, readPending: () => sessions.pending.current,
+      readMode: interaction.lifecycle.readMode, syncAnnotationInput: annotations.syncInput,
+      withGeometryReadCache: readServices.reads.withGeometryReadCache, drawCanvas: rendering.drawCanvas });
+    return rendering;
+  }
+  window.CanvasDisplay = Object.freeze({ prepareForWorkspace, create, createRendering, prepareRendering, prepareRenderingForWorkspace, prepare });
 })();
