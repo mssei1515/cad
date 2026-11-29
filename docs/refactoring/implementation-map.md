@@ -2462,3 +2462,7 @@ CanvasDisplayの表示WorkspaceがcreateSceneMediaForEditingで既存注記facto
 ## Canvasの媒体・配置レイヤーの段階構築
 
 CanvasDisplayのcreateSceneLayersForEditingが、注入したHatch準備→既存媒体生成→DrawingStack／PlacementPreviewの順を組み立てる。各componentは既存ownerに残し、準備したcreateFrameが後段で最終native rendererを生成・公開する。Hatch commandと配置pointerは操作時に読み、準備中にはモデルやframeを公開しない。
+
+## Canvas sceneからの最終frame接続
+
+CanvasDisplayのscene layer準備recordはcreateFrameForSceneで生成済みのimage／annotation／placement layer、session.pointerと既存dimension preview関数を接続する。rootは後段で揃うselection・snap・dimension layer・authoring／offset preview・記録・PNG readerを渡す。raw createFrameを保持し、成功後の実frame公開は同じrendering ownerが行う。

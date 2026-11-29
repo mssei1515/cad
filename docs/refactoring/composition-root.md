@@ -9,6 +9,18 @@
 
 
 
+## 生成済みCanvas sceneから最終frameを接続（2026-11-29）
+
+CanvasDisplayのcreateSceneLayersForEditingが返すcreateFrameForSceneで、同じsessionのpointer、生成済みReferenceImage layer・Annotation layer・Placement layer、既存drawDimensionPreviewをframe生成へ接続する。rootはrectangle・snap・dimension layer・authoring／offset preview・描画記録・PNG command readerという後段で揃う依存を渡す。rootのannotationLayerとdrawDimensionPreview別名は不要になった。raw createFrameは同じ関数のまま保持し、既存の明示的な配線APIも使える。
+
+新入口の五項目はown propertyが省略された場合だけ既存ownerを読む。明示的なundefined／nullは置き換えず、継承propertyはspread対象とせず同じscene既定値を使用する。既存createFrameはdestructureしてbare一引数で呼び、receiver・返却native frame／overlay・原例外・成功後のframe公開を維持する。新たなmodel・session・公開slotは持たない。寸法プレビューは同じ関数参照で、未生成時のdimensionPreview guardと後段の実preview公開を維持する。
+
+app.jsは1,095→1,093行（2行減）、非空白700→698行（2行減）。空行削減はない。root176文は不変、350→348束縛。構築411→410非空白行、別名・設定72→71行。bind21行・test hooks151行は不変。旧rootとmoduleの逆変換が一致し、新たな未束縛参照はない。frame入力の即時六参照は初期化済みconst、pointerMoveSchedulerを読む既存recordDraw arrowは遅延参照のまま。createCanvasFrameとcanvasFrameに先行参照はない。200〜500行の全体目標は未完了。
+
+native Overlay／Interactive／Frame rendererを用い、同じ実pointer・layer・dimension preview・dimension layer・記録callbackを受け取ること、生成中にモデル・描画を読まないこと、画像layerの実読取り、寸法previewの未生成guardと生成後の動作を旧配線と比較した。Overlay／Interactive／Frameの三constructor失敗では以前のnative frameを保持し、五つの明示的なundefined／nullと継承property、option getterの原例外・partial stateも比較した。フォルダは既存application ownerを維持する。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,696件・関連単体82件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E157件（5file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Canvasの媒体と配置frame準備を表示Workspaceへ集約（2026-11-29）
 
 CanvasDisplayの表示WorkspaceにcreateSceneLayersForEditingを加え、注入したprepareHatchFrameでHatch内容／layerを準備し、既存createSceneMediaForEditingで注記・hit準備・参照画像を生成してから、同じ描画順stackと配置プレビューを生成する。createPlacementPreviewは表示Workspaceの既存factoryを利用し、rootのprepareCanvasFrame／createPlacementPreview別名と中間結線を除いた。実mediaとframe準備recordの各componentを返し、最終描画frameの生成・公開は引き続き後段のcreateFrameが担当する。新たなモデル状態・global・公開slotは追加しない。

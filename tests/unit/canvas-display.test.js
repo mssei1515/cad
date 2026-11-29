@@ -1894,7 +1894,7 @@ test('Canvas scene layers prepare Hatch, native media, drawing stack and placeme
   try{assert.throws(()=>result.createFrame({rectangle:{},snap:{},pointer:{},referenceImageLayer:result.referenceImages.layer}),e=>e===q.marker);
    assert.throws(q.rendering.drawCanvas,e=>e===drawError);
   }finally{w.CanvasSurface=surface;f.ctx.setTransform=originalTransform;}
-  results.push({order:q.order,keys:Object.keys(result),pointer:f.sessions.preview.pointer});
+  results.push({order:q.order,keys:Object.keys(result).filter(key=>key!=='createFrameForScene'),pointer:f.sessions.preview.pointer});
  }
  assert.deepEqual(results[1],results[0]);
 });
@@ -1911,4 +1911,73 @@ test('Canvas scene layers preserve each partial construction boundary, original 
   }
   assert.deepEqual(traces[1],traces[0],stage);
  }
+});
+
+
+function sceneFrameOwnerFixture(composed) {
+ const q=sceneMediaFixture(true,null,true),layers=q.create(),{f,w}=q,ports={},created={},events=[],state={fail:null},marker=new Error('frame construction');
+ const legacy=layers.createFrame,owned=layers.createFrameForScene;
+ const input={rectangle:{preview:()=>null},snap:{active:null},readPngCommand:()=>null,dimensions:{draw(){}},
+  authoringPreview:{draw(){},drawTrimPreview(){}},offsetPreview:{draw(){}},recordDraw(){}};
+ const originals=new Map();
+ function run(options=input){
+  events.length=0;
+  for(const[namespace,method,name]of [['InteractionOverlayRenderer','createLayer','overlay'],['CanvasSurface','createInteractiveRenderer','interactive'],['CanvasSurface','createFrameRenderer','renderer']]){
+   if(!originals.has(namespace)){originals.set(namespace,w[namespace]);w[namespace]={...w[namespace]};}
+   const original=originals.get(namespace)[method];
+   w[namespace][method]=value=>{events.push(name);ports[name]=value;if(state.fail===name)throw marker;return created[name]=original(value);};
+  }
+  try{return composed?owned(options):legacy({pointer:f.sessions.pointer,referenceImageLayer:layers.referenceImages.layer,
+   annotations:layers.annotations.layer,placements:layers.placements,drawDimensionPreview:f.workspace.drawDimensionPreview,...options});}
+  finally{for(const[n,original]of originals)w[n]=original;originals.clear();}
+ }
+ f.calls.length=0;f.reads.length=0;f.state.ready=false;
+ return{...q,layers,input,ports,created,events,state,marker,run};
+}
+
+test('scene frame creation uses its native media, placement, pointer and deferred dimension preview owners',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const q=sceneFrameOwnerFixture(composed),{f,layers,ports,created}=q,result=q.run();
+  assert.equal(result.frame,created.renderer);assert.equal(result.overlays,created.overlay);
+  assert.equal(ports.overlay.pointer,f.sessions.pointer);assert.equal(ports.interactive.annotations,layers.annotations.layer);
+  assert.equal(ports.interactive.placements,layers.placements);assert.equal(ports.interactive.drawDimensionPreview,f.workspace.drawDimensionPreview);
+  assert.equal(ports.interactive.dimensions,q.input.dimensions);assert.equal(ports.renderer.recordDraw,q.input.recordDraw);
+  assert.deepEqual(q.events,['overlay','interactive','renderer']);assert.deepEqual(f.calls,[]);assert.deepEqual(f.reads,[]);
+  assert.throws(ports.interactive.drawDimensionPreview,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'dimensionPreview' before initialization");
+  f.state.ready=true;f.workspace.createDimensionPreview({drawFilletPreviewArc(){}});assert.equal(ports.interactive.drawDimensionPreview(),undefined);
+  const imagesError=new Error('native image layer');Object.defineProperty(q.editingScope.current,'referenceImages',{configurable:true,get(){throw imagesError;}});
+  assert.throws(ports.renderer.drawContent,e=>e===imagesError);Object.defineProperty(q.editingScope.current,'referenceImages',{value:[],configurable:true,writable:true});
+  const transform=f.ctx.setTransform,drawError=new Error('native frame');f.ctx.setTransform=()=>{throw drawError;};
+  assert.throws(q.rendering.drawCanvas,e=>e===drawError);
+  for(const stage of ['overlay','interactive','renderer']){
+   q.state.fail=stage;f.calls.length=0;f.reads.length=0;f.state.ready=false;
+   assert.throws(q.run,e=>e===q.marker);assert.deepEqual(f.calls,[]);assert.deepEqual(f.reads,[]);
+   assert.deepEqual(q.events,['overlay','interactive','renderer'].slice(0,['overlay','interactive','renderer'].indexOf(stage)+1));
+   f.state.ready=true;assert.throws(q.rendering.drawCanvas,e=>e===drawError);
+  }
+  f.ctx.setTransform=transform;
+  results.push({events:q.events,keys:Object.keys(result)});
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('scene frame defaults preserve explicit absent values, own overrides and option getter errors through the raw native frame boundary',()=>{
+ const traces=[];
+ for(const composed of [false,true]){
+  const q=sceneFrameOwnerFixture(composed),out=[];
+  for(const name of ['pointer','annotations','placements','drawDimensionPreview','referenceImageLayer'])for(const value of [undefined,null]){
+   let error;
+   try{q.run({...q.input,[name]:value});}catch(e){error=e;}
+   if(name==='referenceImageLayer')assert.equal(error?.name,'TypeError');
+   else{assert.equal(error,undefined);assert.equal(name==='pointer'?q.ports.overlay.pointer:q.ports.interactive[name],value);}
+   out.push([name,value,q.events.slice(),error?.name]);
+  }
+  const inherited=Object.assign(Object.create({pointer:{foreign:true}}),q.input);q.run(inherited);
+  assert.equal(q.ports.overlay.pointer,q.f.sessions.pointer);
+  const marker=new Error('options getter');
+  assert.throws(()=>q.run({...q.input,get dimensions(){throw marker;}}),e=>e===marker);assert.deepEqual(q.events,[]);
+  assert.deepEqual(q.f.calls,[]);assert.deepEqual(q.f.reads,[]);traces.push(out);
+ }
+ assert.deepEqual(traces[1],traces[0]);
 });

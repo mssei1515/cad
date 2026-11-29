@@ -213,7 +213,7 @@
     history: historyFeature, analysis: constraintAnalysis, updateHistoryButtons,
   });
   const { surface: canvasSurface, exportRenderer: pngRendering, layout: canvasWorkspaceLayout, createSceneWithAppearance: createCanvasScene, createSceneLayersForEditing: createSceneLayers,
-    createInputBinding: createCanvasInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview, dragPointer,
+    createInputBinding: createCanvasInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, dragPointer,
     dimensions: { display: dimensionDisplay, labels: { label: dimensionLabelForConstraint }, input: dimensionInput, element: dimensionValueInput } } = createCanvasWorkspace(propertiesPanel, {
     dimensionScene: { onExpressionMark: canvasRenderProbe.captureExpressionMark },
     dimensionInput: { syncHighlight: syncExpressionInputHighlight,
@@ -238,15 +238,14 @@
   });
 
   const { annotations: annotationFeature, sceneHits: sceneHitPreparation, referenceImages: referenceImageFeature,
-    createFrame: createCanvasFrame, placements: placementPreviewLayer } = createSceneLayers({
+    createFrameForScene: createCanvasFrame, placements: placementPreviewLayer } = createSceneLayers({
     scene: canvasScene, prepareHatchFrame, readHatchCommand: () => hatchCommand, blockPlacementCommand, geometryInstanceCommand,
     createAnnotations: createAnnotationFeature, editingScope: editingScopeBinding, recordHistory,
     annotationOptions: { readAppearance: propertiesPreparation.readAppearance, constraintOperandsFromSelection,
       cancelConstraintTargetCommand, startDistanceResolution },
     imageOptions: { clearSnap: () => clearSnap(), pasteGeometry: pasteGeometryClipboard, copyGeometry: copySelectionToClipboard, isGeometryMode },
   });
-  const { layer: annotationLayer, command: annotationCommand,
-    dimensionScope: dimensionPresentationScope } = annotationFeature;
+  const { command: annotationCommand, dimensionScope: dimensionPresentationScope } = annotationFeature;
   const { canvasContextAnnotationHit } = annotationFeature.spatial;
   const { renderer: referenceImageRenderer, interaction: referenceImageInteraction, input: referenceImageInput } = referenceImageFeature;
   const { geometry: geometryCreation, authoring: authoringTools, projectionEditing: sketchProjectionEditing } = createDrawingAuthoring({
@@ -574,10 +573,9 @@
 
 
   const canvasFrame = createCanvasFrame({
-    rectangle: selectionRectangle, snap: drawingSnap, pointer: pointerInteractionController,
-    recordDraw: () => pointerMoveScheduler.recordDraw(), referenceImageLayer: referenceImageFeature.layer, readPngCommand: pngExportLifecycle.readCommand,
-    dimensions: dimensionLayer, drawDimensionPreview, annotations: annotationLayer,
-    authoringPreview: authoringPreviewLayer, placements: placementPreviewLayer, offsetPreview: offsetPreviewLayer,
+    rectangle: selectionRectangle, snap: drawingSnap, dimensions: dimensionLayer,
+    recordDraw: () => pointerMoveScheduler.recordDraw(), readPngCommand: pngExportLifecycle.readCommand,
+    authoringPreview: authoringPreviewLayer, offsetPreview: offsetPreviewLayer,
   });
 
 

@@ -291,7 +291,17 @@
           const frame = prepareFrameWithPlacements(createPlacementPreview, () => ({
             annotations: media.annotations.renderer, blockPlacementCommand, geometryInstanceCommand,
           }));
-          return Object.freeze({ ...media, ...frame });
+          const { createFrame } = frame;
+          function createFrameForScene(options) {
+            const defaults = {};
+            if (!Object.hasOwn(options, "pointer")) defaults.pointer = sessions.pointer;
+            if (!Object.hasOwn(options, "referenceImageLayer")) defaults.referenceImageLayer = media.referenceImages.layer;
+            if (!Object.hasOwn(options, "annotations")) defaults.annotations = media.annotations.layer;
+            if (!Object.hasOwn(options, "placements")) defaults.placements = frame.placements;
+            if (!Object.hasOwn(options, "drawDimensionPreview")) defaults.drawDimensionPreview = drawDimensionPreview;
+            return createFrame({ ...defaults, ...options });
+          }
+          return Object.freeze({ ...media, ...frame, createFrameForScene });
         }
         function createPlacementPreview(options) {
           const defaults = {};
