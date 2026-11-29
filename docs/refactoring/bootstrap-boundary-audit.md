@@ -9,6 +9,20 @@
 
 
 
+## Canvas pointerの生成と入力bindを同じWorkspaceで接続（2026-11-30）
+
+CanvasInteractionFeatureのoperation sessionsにcreatePointerWorkspaceForEditing(preparation, options)を追加した。実GeometryDragFeatureのcreatePointerEntriesForWorkspaceを従来と同じ段階で呼び、そのGeometry／寸法／Block dragとConstraint inputを、後段のcreateBoundInputForWorkspaceへ接続する。二つの段階の間にあるTrim生成とCanvas context menuの接続・startはrootに残し、初期化順を変えない。
+
+生成側では同じinteraction、readServices、clearSelectionをownerから渡す。入力側はそのとき作られた実input／dragging／geometry／blockDraggingと、共通viewport／presentation.updateUIを使う。rootで同じactorを再指定する九つの接続を除き、入力専用のconstraintInputFeature／blockDraggingの別名も除いた。返す既存entryは実Objectのままで、後段bind用の入口を追加したfrozen recordとする。任意のapp context、model複製、追加のmutable slotは作らない。旧raw生成・bind入口は維持する。
+
+新入口ではWorkspaceのactorを競合する指定より優先する。presentation.updateUIの取得は後段bind入口に残し、pointer workspace生成時には読まない。元のfactory receiverと一引数、実入力controller生成→gesture→binding公開→pointer bind→dimension bind→keyboard reader／生成／startの順を維持する。生成・bindの失敗時は既存GeometryDrag／Canvas入力の部分公開と以前のsessionを保持し、例外を置き換えない。
+
+app.jsは1,061→1,052行（9行減）、非空白683→683行（増減0）。物理9行減は編集したpointer構築区間に残っていた連続空行の整理によるもので、責務分離による行数削減とは扱わない。root172文・構築411非空白行・別名設定70行・bind8行・test hooks149行は不変、束縛339→337。実質的な変更は九つのactor接続と二つの別名をrootから外したこと。段階的なWorkspace入口が増える不利もあり、無条件に同様の小さい分割を増やさない。200〜500行の全体目標は未完了。
+
+旧rootへの逆変換（連続空行を正規化して比較）、既存の入力生成本体の不変、新しい未束縛参照なし、九つの接続の取得元と二つの束縛除去、mutable宣言の不変をAST／sourceで照合した。既存native入力・実PointerMoveSchedulerの成功／八段階失敗／再生成比較へ新経路を加え、同じactorとviewport、競合入力指定の除外、冷たい初段、後段getter失敗後の既存binding継続、独立したWorkspaceを確認した。実Geometry／寸法／Blockのdrag生成・公開・操作の既存テストも維持する。既存application配置を使うためフォルダ変更は不要で、UI・保存形式v26は不変。
+
+構文639ファイル・全単体2,726件・関連単体75件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E213件（10file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## 作図用hit照会の遅延参照と公開をCanvas ownerへ移管（2026-11-30）
 
 CanvasHitInteraction.prepareAuthoringSceneForWorkspaceを追加した。preview用四照会とendpoint用二照会をfrozen recordで準備し、sceneの実クエリ群の生成完了後に、その六関数だけを同じowner内へ公開する。生成前は旧rootと同じbinding名のReferenceError、生成後はbare call・二引数・返却値・原例外を保持する。照会自体のモデル、scope、可視性、編集権限、求解規則は既存GeometryHitQueryが持つ。

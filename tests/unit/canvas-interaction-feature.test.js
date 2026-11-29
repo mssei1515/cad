@@ -830,7 +830,7 @@ function inputLifecycleFixture(composed) {
  const schedulerOptions={requestFrame:callback=>{const id=frames.size;frames.set(id,callback);return id;},cancelFrame:id=>frames.delete(id),
   profilePhase:(name,work)=>{assert.equal(name,'preview');return work();},withGeometryReadCache:work=>work(),syncDimensionValueInput:()=>trace.push('sync')};
  const {requestFrame,cancelFrame,...editingSchedulerOptions}=schedulerOptions;
- const scheduler=['browser','bound-workspace'].includes(composed)?s.createMoveSchedulerForBrowser({window:{requestAnimationFrame:requestFrame,cancelAnimationFrame:cancelFrame},...editingSchedulerOptions}):composed?s.createMoveSchedulerForEditing(schedulerOptions):s.createMoveScheduler({...schedulerOptions,readInput:readLegacy});
+ const scheduler=['browser','bound-workspace','pointer-workspace'].includes(composed)?s.createMoveSchedulerForBrowser({window:{requestAnimationFrame:requestFrame,cancelAnimationFrame:cancelFrame},...editingSchedulerOptions}):composed?s.createMoveSchedulerForEditing(schedulerOptions):s.createMoveScheduler({...schedulerOptions,readInput:readLegacy});
  function move(){scheduler.schedule({offsetX:7,offsetY:9,shiftKey:true});return scheduler.flush();}
  f.source.authoring.createBlankGesture=()=>{step('blank');const blank=Object.freeze({resetCandidate(){assert.equal(this,blank);return blank;}});lastBlank=blank;return blank;};
  f.source.sceneQueries.createInteraction=()=>{step('query');return {press:{},hover:{},isBlankCommandPanelPoint:()=>true};};
@@ -852,41 +852,47 @@ function inputLifecycleFixture(composed) {
  const projection={toggle:f.source.toggleSketchProjectionSource,commit:function(){assert.equal(this,undefined);assert.equal(arguments.length,0);trace.push('projection-commit');return marker;}};
  const commands={...f.source.drawingCommands,hatch:ports.hatch,spline:ports.spline,blockPlacement:ports.blockPlacement,dimensions:ports.dimensions,projection,constraints};
  const bindingOptions={...ports,readKeyboardOwners,dimensionInput};
+ const pointerOptions={presentation:{updateUI:f.source.updateUI},viewport:f.source.viewport};
+ const entries=Object.freeze({geometry:f.source.geometryDragging,command:f.source.geometryDragging.command,input:f.source.constraintInputFeature,
+  dragging:f.source.dimensionDragging,dimensionCommand:f.source.dimensionDragging.command,blockDragging:f.source.blockDragging});
+ let creationPorts;
+ const preparation=Object.freeze({createPointerEntriesForWorkspace(options){assert.equal(this,preparation);assert.equal(arguments.length,1);creationPorts=options;return entries;}});
+ const pointerWorkspace=composed==='pointer-workspace'?s.createPointerWorkspaceForEditing(preparation,pointerOptions):null;
  function assemble(){
-  if(composed==='bound-workspace'){
+  if(composed==='bound-workspace'||composed==='pointer-workspace'){
    const {drawingCommands,toggleSketchProjectionSource,...inputOptions}=f.source;
-   cohort=s.createBoundInputForWorkspace({...inputOptions,commands},()=>prepare,bindingOptions);return cohort.binding;
+   cohort=(pointerWorkspace||s).createBoundInputForWorkspace({...inputOptions,commands},()=>prepare,bindingOptions);return cohort.binding;
   }
   const prepared=f.inputs.preparePointerForEditing(prepare);
   if(composed==='workspace'||composed==='browser')return prepared.bindForWorkspace(ports,readKeyboardOwners,dimensionInput);
   if(composed)return prepared.bindForEditing(ports,readKeyboardOptions,dimensionInput);
   const binding=prepared.createBinding(ports);legacyBinding={value:binding};binding.bind();dimensionInput.bind();const keyboard=f.inputs.createKeyboard(readKeyboardOptions());keyboard.start();return binding;
  }
- return {...f,modelScope:f.state.scope,trace,state,marker,scheduler,move,assemble,frames,commands,bindingOptions,get cohort(){return cohort;},get lastBlank(){return lastBlank;}};
+ return {...f,modelScope:f.state.scope,trace,state,marker,scheduler,move,assemble,frames,commands,bindingOptions,pointerWorkspace,pointerOptions,entries,get creationPorts(){return creationPorts;},get cohort(){return cohort;},get lastBlank(){return lastBlank;}};
 }
 
 test('Canvas input lifecycle publishes the actual binding before listeners, then binds dimensions before reading and starting keyboard',()=>{
- const observations=[];for(const composed of [false,true,'workspace','browser','bound-workspace']){const f=inputLifecycleFixture(composed);assert.deepEqual(f.trace,[]);
+ const observations=[];for(const composed of [false,true,'workspace','browser','bound-workspace','pointer-workspace']){const f=inputLifecycleFixture(composed);assert.deepEqual(f.trace,[]);
   assert.throws(f.move,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'canvasInputBinding' before initialization");
   const binding=f.assemble();assert.ok(Object.isFrozen(binding));assert.deepEqual(f.trace.slice(0,4),['blank','query','native','native-bind']);
   assert.deepEqual(f.trace.slice(-4),['dimension-bind','keyboard-options','keyboard-create','keyboard-start']);
   assert.equal(f.trace.indexOf('dimension-bind')>f.trace.findIndex(v=>Array.isArray(v)),true);f.trace.length=0;
   f.sessions.pending.replace({type:'distance-value'});assert.equal(f.move(),true);assert.equal(f.trace.at(-1),'sync');assert.equal(f.trace[0][1],1);
   assert.equal(f.modelScope.points[0],f.point);observations.push(JSON.stringify(f.trace));}
- assert.equal(observations[1],observations[0]);assert.equal(observations[2],observations[0]);assert.equal(observations[3],observations[0]);assert.equal(observations[4],observations[0]);
+ assert.equal(observations[1],observations[0]);assert.equal(observations[2],observations[0]);assert.equal(observations[3],observations[0]);assert.equal(observations[4],observations[0]);assert.equal(observations[5],observations[0]);
 });
 
 test('Canvas input lifecycle retains original failure identity and partial publication at each construction and binding boundary',()=>{
  for(const stage of ['blank','query','native','native-bind','dimension-bind','keyboard-options','keyboard-create','keyboard-start']){const observations=[];
-  for(const composed of [false,true,'workspace','browser','bound-workspace']){const f=inputLifecycleFixture(composed);f.state.fail=stage;assert.throws(f.assemble,e=>e===f.marker);f.state.fail=null;
+  for(const composed of [false,true,'workspace','browser','bound-workspace','pointer-workspace']){const f=inputLifecycleFixture(composed);f.state.fail=stage;assert.throws(f.assemble,e=>e===f.marker);f.state.fail=null;
    const before=f.trace.slice();if(['blank','query','native'].includes(stage))assert.throws(f.move,e=>e.name==='ReferenceError');else {assert.equal(f.move(),true);assert.equal(f.trace.at(-1)[1],1);}
    assert.equal(f.modelScope.points[0],f.point);observations.push(JSON.stringify({before,after:f.trace}));}
-  assert.equal(observations[1],observations[0],stage);assert.equal(observations[2],observations[0],stage);assert.equal(observations[3],observations[0],stage);assert.equal(observations[4],observations[0],stage);
+  assert.equal(observations[1],observations[0],stage);assert.equal(observations[2],observations[0],stage);assert.equal(observations[3],observations[0],stage);assert.equal(observations[4],observations[0],stage);assert.equal(observations[5],observations[0],stage);
  }
 });
 
 test('Canvas input binding replacement follows successful native construction while constructor failure retains the previous scheduler target',()=>{
- for(const composed of [false,true,'workspace','browser','bound-workspace']){const f=inputLifecycleFixture(composed),first=f.assemble();f.state.fail='native';assert.throws(f.assemble,e=>e===f.marker);
+ for(const composed of [false,true,'workspace','browser','bound-workspace','pointer-workspace']){const f=inputLifecycleFixture(composed),first=f.assemble();f.state.fail='native';assert.throws(f.assemble,e=>e===f.marker);
   f.state.fail=null;f.trace.length=0;f.move();assert.equal(f.trace.at(-1)[1],1);const second=f.assemble();assert.notEqual(second,first);f.trace.length=0;f.move();assert.equal(f.trace.at(-1)[1],2);
   f.state.fail='move';assert.throws(f.move,e=>e===f.marker);f.state.fail=null;f.trace.length=0;f.move();assert.equal(f.trace.at(-1)[1],2);
  }
@@ -1003,4 +1009,29 @@ test('scene-backed authoring preparation and preview failures keep prior pending
   w.CanvasHitInteraction=hit;w.DrawingPreview={create(){throw marker;}};assert.throws(()=>f.foundation.createOperationSessionsWithSceneForAuthoring({...f.sessionOptions,authoringPreview}),error=>error===marker);
  }finally{w.CanvasHitInteraction=hit;w.DrawingPreview=preview;w.PendingCommandSession=pending;}
  assert.equal(builds,0);const command={type:'distance-value'};f.sessions.pending.replace(command);f.foundation.cancelPendingCommand('');assert.equal(f.sessions.pending.current,null);assert.equal(f.state.scope.points[0],f.point);
+});
+
+test('Canvas pointer workspace reuses the same actual drag entries, viewport and UI owner instead of competing input actors',()=>{
+ const f=inputLifecycleFixture('pointer-workspace'),shared=f.creationPorts,entries=f.entries,viewport=f.source.viewport,updateUI=f.source.updateUI;
+ assert.equal(shared.interaction,f.foundation);assert.equal(shared.readServices,f.readServices);assert.equal(shared.clearSelection,f.probe.ports.clearSelection);
+ assert.equal(shared.viewport,viewport);assert.equal(shared.presentation,f.pointerOptions.presentation);assert.ok(Object.isFrozen(f.pointerWorkspace));
+ assert.equal(f.pointerWorkspace.geometry,entries.geometry);assert.equal(f.pointerWorkspace.dragging,entries.dragging);assert.equal(f.pointerWorkspace.blockDragging,entries.blockDragging);
+ for(const name of ['constraintInputFeature','dimensionDragging','geometryDragging','blockDragging','viewport','updateUI'])f.source[name]={foreign:true};
+ const binding=f.assemble(),ports=f.probe.ports;assert.equal(f.cohort.binding,binding);
+ assert.equal(ports.constraintInputFeature,entries.input);assert.equal(ports.dimensionDragging,entries.dragging);assert.equal(ports.beginDimensionDrag,entries.dragging.command.begin);
+ assert.equal(ports.buildDragSession,entries.geometry.build);assert.equal(ports.geometryDrag,entries.geometry.command);assert.equal(ports.beginBlockDrag,entries.blockDragging.begin);
+ assert.equal(ports.viewport,viewport);assert.equal(ports.updateUI,updateUI);assert.equal(f.modelScope.points[0],f.point);
+});
+
+test('Canvas pointer workspace construction and late binding failures preserve the previously published native input',()=>{
+ const f=inputLifecycleFixture('pointer-workspace'),marker=new Error('pointer workspace'),first=f.assemble();f.trace.length=0;let reads=0,ports;
+ const presentation={get updateUI(){reads++;throw marker;}};
+ const failed={createPointerEntriesForWorkspace(){assert.equal(this,failed);throw marker;}};
+ assert.throws(()=>f.sessions.createPointerWorkspaceForEditing(failed,{presentation,viewport:f.pointerOptions.viewport}),error=>error===marker);assert.equal(reads,0);assert.deepEqual(f.trace,[]);
+ const preparation={createPointerEntriesForWorkspace(options){assert.equal(this,preparation);ports=options;return f.entries;}};
+ const workspace=f.sessions.createPointerWorkspaceForEditing(preparation,{presentation,viewport:f.pointerOptions.viewport,interaction:{},readServices:{},clearSelection(){assert.fail('owner clearing must be shared');}});
+ assert.equal(ports.interaction,f.foundation);assert.equal(ports.readServices,f.readServices);assert.equal(ports.clearSelection,f.probe.ports.clearSelection);assert.equal(reads,0);
+ assert.throws(()=>workspace.createBoundInputForWorkspace({...f.source,commands:f.commands},()=>assert.fail('gesture must not be read'),f.bindingOptions),error=>error===marker);
+ assert.equal(reads,1);assert.equal(f.cohort.binding,first);assert.deepEqual(f.trace,[]);f.move();assert.equal(f.trace.at(-1)[1],1);
+ const independent=inputLifecycleFixture('pointer-workspace');assert.throws(independent.move,error=>error.name==='ReferenceError');assert.equal(f.modelScope.points[0],f.point);
 });
