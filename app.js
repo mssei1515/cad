@@ -117,21 +117,14 @@
   });
   const operationSessions = canvasSessions.sessions;
   const { preview: drawingPreview, pending: pendingCommandSession, targets: constraintTargetSession,
-    pointer: pointerInteractionController, createSelectionPresentation } = operationSessions;
+    pointer: pointerInteractionController } = operationSessions;
   const constructionCommand = operationSessions.createConstruction({
     projection: sketchProjectionFeature, cancelConstraintTargetCommand, updateUI, recordHistory,
     synchronizeSketchProjectionMetadata: sketchProjectionFeature.synchronizeConstructionMetadata, clearSnap: () => clearSnap(), updateToolbar,
   });
-  const { highlight: selectionHighlight, documentReset: documentCanvasReset } = createSelectionPresentation({
-    projections: blockProjections, constraintReferences,
-  });
-  const fixedStateQueries = window.ConstraintReferences.createFixedState({
-    currentScope: documentWorkspace.readEditingScope, sameConstraintDisplayElement: selectionHighlight.sameConstraintDisplayElement,
-  });
+  const { highlight: selectionHighlight, documentReset: documentCanvasReset, fixedState: fixedStateQueries,
+    offset: offsetSelection } = canvasSessions.createSelectionForEditing({ editingScope: editingScopeBinding });
   const { findArcEndpointFixedConstraint, findLineFixedConstraint } = fixedStateQueries;
-  const offsetSelection = window.OffsetFeature.createSelectionForEditing({
-    editingScope: editingScopeBinding, sketches: sketchContext, selection: canvasSelection,
-  });
   const constraintRebinding = createRebinding();
   const blockEditingFeature = createBlockEditingFeature({
     documentWorkspace, persistence: documentPersistence, readServices: geometryReadServices, rebinding: constraintRebinding, editingScope: editingScopeBinding, normalizeGeometryInstance,

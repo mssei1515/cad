@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のCanvas表示段階組立て単位ではapp.jsは1,034行、非空白665行。AST監査ではroot171文・330束縛、構築391非空白行とbind8行、別名・設定72行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30のCanvas Selection組立て単位ではapp.jsは1,027行、非空白658行。AST監査ではroot169文・329束縛、構築384非空白行とbind8行、別名・設定72行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,20 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### Canvas Selection表示・固定拘束照会・Offset選択の組立て（2026-11-30）
+
+開始基準developはad2df608a8faac635a95f0697109863454f46734、作業branchはcodex/canvas-selection-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureの操作session段階へcreateSelectionForEditingを追加した。既存createSelectionPresentation→ConstraintReferences.createFixedState→OffsetFeature.createSelectionForEditingの順に、同じCanvas Selectionへ表示・クリア、固定拘束照会、Offsetの元形状選択を接続する。rootが持っていたprojections／constraintReferences／sameConstraintDisplayElement／sketches／Selectionの対応付けを同じCanvas入口へ集約し、highlight・documentReset・fixedState・offsetの実actorをreadonlyなcohortで返す。
+
+固定照会はDocumentWorkspace.readEditingScope、OffsetはeditingScope.currentを操作時に読む。二つの入口を統一せず、モデル・Geometry Object・制約・Offset entriesを複製しない。通常SelectionのclearとOffset.resetの独立性も維持する。生成時のモデル読取りはなく、native Selection／固定拘束／Offsetと七つのCanvas leaf module、script一覧・UI・保存v26は不変。初期化の開始位置と原例外・receiver・引数数・先行するSelection clearingの公開を維持し、新mutable slot・global・全体context・rollbackは加えない。返却cohortができるまでrootの別名公開は遅れるが、三つのnative constructorはそのroot別名を読まず、既存のcoldな接続だけを行う。
+
+app.jsは1,034→1,027行（7行減）、非空白665→658行（7行減）、空行削減はない。root171→169文、束縛330→329、構築391→384非空白行。別名設定72行・bind8行・test hooks149行は不変。旧rootへの逆変換一致、既存九moduleとscript一覧不変、新しい未束縛参照なしを照合した。全体目標200〜500行は未完了。
+
+構文641ファイル・全単体2,739件・関連単体148件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存九moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は970d024まで。この関連検証と区別する。次はCanvas scene／入力等の共有依存と既存ownerを再監査する。段階ごとの境界を守り、全体contextや巨大な別のrootへ集約しない。
 
 ### Canvas描画計測・scheduler・Viewport・寸法入力の段階組立て（2026-11-30）
 

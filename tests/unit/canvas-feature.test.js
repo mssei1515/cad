@@ -10,7 +10,7 @@ function fixture(){
  const sync=function(){assert.equal(this,undefined);step('sync');return marker;},hide=function(){assert.equal(this,undefined);step('hide');return marker;};
  const prepareDisplay=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('display');calls.display=options;return state.display;};
  const buildSessions=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('sessions');calls.sessionOptions=options;return state.session;};
- const interaction=Object.freeze({createOperationSessionsWithSceneForAuthoring:buildSessions});
+ const interaction=Object.freeze({selection:{},createOperationSessionsWithSceneForAuthoring:buildSessions});
  const w={CanvasDisplay:{prepare(){assert.equal(this,w.CanvasDisplay);step('prepare');return Object.freeze({prepareForWorkspace:prepareDisplay,syncDimensionValueInput:sync,hideDimensionValueInput:hide});},
   prepareRenderingForWorkspace(options){assert.equal(this,w.CanvasDisplay);assert.equal(arguments.length,1);step('render');calls.render=options;return render;}},
  CanvasInteractionFeature:{createGeometryWorkspace(options){assert.equal(this,w.CanvasInteractionFeature);assert.equal(arguments.length,1);step('interaction');calls.interaction=options;return interaction;}},
@@ -109,4 +109,28 @@ test('Canvas view composition keeps earlier view capabilities attached to their 
  assert.equal(firstView.scheduler,f.scheduler);assert.equal(secondView.scheduler,secondScheduler);assert.notEqual(firstRender,secondRender);
  f.state.fail='workspace';assert.throws(()=>first.createWorkspace({},{}),error=>error===f.marker);f.state.fail=null;assert.equal(second.createWorkspace({},{}),f.modelWorkspace);
  const independent=viewFixture();assert.deepEqual(independent.trace,[]);assert.notEqual(independent.session,f.session);
+});
+
+function selectionFixture(){
+ const f=fixture(),{calls,step,state}=f,highlight={sameConstraintDisplayElement(){}},reset={},fixed={},offset={};
+ f.options.documentWorkspace.readEditingScope=()=>{};f.options.readServices.projections={};
+ f.session.createSelectionPresentation=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);step('selection');calls.selection=options;state.published=highlight;return{highlight,documentReset:reset};};
+ f.w.ConstraintReferences={createFixedState(options){assert.equal(this,f.w.ConstraintReferences);assert.equal(arguments.length,1);step('fixed');calls.fixed=options;return fixed;}};
+ f.w.OffsetFeature={createSelectionForEditing(options){assert.equal(this,f.w.OffsetFeature);assert.equal(arguments.length,1);step('offset');calls.offset=options;return offset;}};
+ return Object.assign(f,{highlight,reset,fixed,offset});
+}
+
+test('Canvas Selection assembly shares native selection, projections and exact scope capabilities without eager reads',()=>{
+ const f=selectionFixture(),{workspace}=assemble(f),session=workspace.createOperationSessions({}),editingScope=new Proxy({},{get(){assert.fail('editing scope must remain live');}});
+ const selection=session.createSelectionForEditing({editingScope});assert.ok(Object.isFrozen(selection));assert.equal(selection.highlight,f.highlight);assert.equal(selection.documentReset,f.reset);assert.equal(selection.fixedState,f.fixed);assert.equal(selection.offset,f.offset);
+ assert.equal(f.calls.selection.projections,f.options.readServices.projections);assert.equal(f.calls.selection.constraintReferences,f.options.references);assert.equal(f.calls.fixed.currentScope,f.options.documentWorkspace.readEditingScope);assert.equal(f.calls.fixed.sameConstraintDisplayElement,f.highlight.sameConstraintDisplayElement);
+ assert.equal(f.calls.offset.editingScope,editingScope);assert.equal(f.calls.offset.sketches,f.options.documentWorkspace.sketches);assert.equal(f.calls.offset.selection,f.interaction.selection);
+ assert.deepEqual(f.trace,['prepare','canvas','context','interaction','sessions','selection','fixed','offset']);
+});
+
+test('Canvas Selection assembly preserves original stage errors and earlier Selection publication',()=>{
+ const order=['prepare','canvas','context','interaction','sessions','selection','fixed','offset'];
+ for(const name of ['selection','fixed','offset']){const f=selectionFixture();f.state.fail=name;const{workspace}=assemble(f),session=workspace.createOperationSessions({});
+  assert.throws(()=>session.createSelectionForEditing({editingScope:{}}),error=>error===f.marker);assert.deepEqual(f.trace,order.slice(0,order.indexOf(name)+1));assert.equal(f.state.published,name==='selection'?undefined:f.highlight);
+ }
 });

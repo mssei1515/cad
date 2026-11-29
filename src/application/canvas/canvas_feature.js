@@ -20,6 +20,15 @@
         }
         function createOperationSessions(options) {
           const sessions = buildSessions(options);
+          function createSelectionForEditing({ editingScope }) {
+            const { createSelectionPresentation } = sessions;
+            const { highlight, documentReset } = createSelectionPresentation({ projections: readServices.projections, constraintReferences: references });
+            const fixedState = window.ConstraintReferences.createFixedState({
+              currentScope: documentWorkspace.readEditingScope, sameConstraintDisplayElement: highlight.sameConstraintDisplayElement,
+            });
+            const offset = window.OffsetFeature.createSelectionForEditing({ editingScope, sketches: documentWorkspace.sketches, selection: interaction.selection });
+            return Object.freeze({ highlight, documentReset, fixedState, offset });
+          }
           function prepareRendering({ annotations, pngExport }) {
             return window.CanvasDisplay.prepareRenderingForWorkspace({ presentation, readServices, interaction, sessions, annotations, pngExport });
           }
@@ -53,7 +62,7 @@
             }
             return Object.freeze({ probe, drawCanvas, prepareHatchFrame, prepareView });
           }
-          return Object.freeze({ sessions, prepareRendering, createDisplay, prepareRenderingForScene });
+          return Object.freeze({ sessions, createSelectionForEditing, prepareRendering, createDisplay, prepareRenderingForScene });
         }
         return Object.freeze({ interaction, createContextMenu, createOperationSessions });
       }

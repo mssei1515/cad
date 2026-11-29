@@ -2538,3 +2538,7 @@ CanvasFeature.prepare → createForBrowser → createForWorkspace → createOper
 ### Canvas描画計測・scheduler・Viewport・寸法入力の段階組立て（2026-11-30）
 
 CanvasFeatureのprepareRenderingForScene → prepareView → createViewport → createWorkspaceが、実RenderProbe・描画関数・session scheduler・Viewport・寸法入力の接続を各段階で共有する。rootは各段階と途中の他機能を元の順に開始する。raw APIと既存leaf owner、状態・UI・保存v26を維持し、app.jsは1,034行／非空白665行。
+
+### Canvas Selection表示・固定拘束照会・Offset選択の組立て（2026-11-30）
+
+CanvasFeatureのsession段階createSelectionForEditingが、実Selection表示／クリア→固定拘束照会→Offset選択を元の順に共有接続する。固定照会はDocumentWorkspace.readEditingScope、OffsetはeditingScope.currentを遅延して読み、通常Selection.clearとOffset.resetは独立する。既存ownerとUI・保存v26は不変。app.jsは1,027行／非空白658行。
