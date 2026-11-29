@@ -285,6 +285,14 @@
             clearSelection: interaction.clearSelection, hitReferenceImageAt: sceneHits.hitReferenceImageAt, recordHistory });
           return Object.freeze({ annotations, sceneHits, referenceImages });
         }
+        function createSceneLayersForEditing({ scene, prepareHatchFrame, readHatchCommand, blockPlacementCommand, geometryInstanceCommand, ...options }) {
+          const { prepareFrameWithPlacements } = prepareHatchFrame(scene, { readCommand: readHatchCommand });
+          const media = createSceneMediaForEditing(options);
+          const frame = prepareFrameWithPlacements(createPlacementPreview, () => ({
+            annotations: media.annotations.renderer, blockPlacementCommand, geometryInstanceCommand,
+          }));
+          return Object.freeze({ ...media, ...frame });
+        }
         function createPlacementPreview(options) {
           const defaults = {};
           if (!("createBlockProjectionBundle" in options)) defaults.createBlockProjectionBundle = readServices.projections.createBlockProjectionBundle;
@@ -320,7 +328,7 @@
           dimensionPreview = preview;
           return preview;
         }
-        return Object.freeze({ ...displayWorkspace, createSceneForEditing, createSceneWithAppearance, createSceneMediaForEditing, createPlacementPreview, createInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview });
+        return Object.freeze({ ...displayWorkspace, createSceneForEditing, createSceneWithAppearance, createSceneMediaForEditing, createSceneLayersForEditing, createPlacementPreview, createInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview });
       }
       function createEditingWorkspaceForBrowser({ dimensionInput, ...options }) {
         const scheduleFrame = callback => {

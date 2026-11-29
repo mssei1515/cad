@@ -9,6 +9,18 @@
 
 
 
+## Canvasの媒体と配置frame準備を表示Workspaceへ集約（2026-11-29）
+
+CanvasDisplayの表示WorkspaceにcreateSceneLayersForEditingを加え、注入したprepareHatchFrameでHatch内容／layerを準備し、既存createSceneMediaForEditingで注記・hit準備・参照画像を生成してから、同じ描画順stackと配置プレビューを生成する。createPlacementPreviewは表示Workspaceの既存factoryを利用し、rootのprepareCanvasFrame／createPlacementPreview別名と中間結線を除いた。実mediaとframe準備recordの各componentを返し、最終描画frameの生成・公開は引き続き後段のcreateFrameが担当する。新たなモデル状態・global・公開slotは追加しない。
+
+Hatch内容／layer→注記→hit準備→参照画像resource／interaction／input→DrawingStack→PlacementPreviewRenderer／Layerの順を維持する。注記rendererと同じgeometry／Hatch painterを配置プレビューへ渡し、same viewport・surface・sessionから接続する。readHatchCommandとclearSnapは遅延arrowで、即時の入力十四参照は初期化済みconst。結果のannotationFeature・sceneHitPreparation・referenceImageFeature・createCanvasFrame・placementPreviewLayerに先行参照はない。annotationCommandの先行一参照は従来の取消arrow内で、native constructorは操作やモデル読取りを開始しない。原factory本体とrootの逆変換が一致し、新たな未束縛参照はない。
+
+app.jsは1,099→1,095行（4行減）、非空白704→700行（4行減）。空行削減はない。root178→176文、352→350束縛。構築101→99文・415→411非空白行。別名72行・bind21行・test hooks151行は不変。200〜500行の全体目標は未完了。
+
+native HatchRenderer・AnnotationFeature・ReferenceImageFeature・DrawingStack・PlacementPreviewRenderer／Layerを用い、実componentの同一性、冷たい生成、live Hatch command／pointerと最終native frameの後段公開を旧接続と比較した。十六失敗段階で順・原例外・完成済み注記・以前のframeの保持を検証し、最終frame生成が失敗したときも以前のnative frameを描画することを確認した。既存application owner内の組立てであり、フォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,694件・関連単体80件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E157件（5file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## Canvasの注記・参照画像の組立てを表示Workspaceへ集約（2026-11-29）
 
 CanvasDisplayの表示WorkspaceにcreateSceneMediaForEditingを加えた。同じctx・viewport・surface・DocumentWorkspace・操作session・Presentation・外観と選択を使い、既存の注記factory→注記対応hit準備→参照画像featureの順で生成し、実annotations／sceneHits／referenceImagesを返す。注記の値編集・モデル処理と画像のdrag・入力・描画resourceはそれぞれAnnotationFeature／ReferenceImageFeatureの既存ownerに残す。CanvasDisplayは組立てを担当し、新たな状態slotや全app contextは持たない。

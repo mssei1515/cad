@@ -2458,3 +2458,7 @@ ConstraintEditing.prepare().prepareForWorkspaceが拘束操作と寸法入力で
 ## Canvasの注記・参照画像の組立て
 
 CanvasDisplayの表示WorkspaceがcreateSceneMediaForEditingで既存注記factory、sessionの注記hit準備、ReferenceImageFeatureを同じviewport・surface・DocumentWorkspace・session・Presentationへ接続する。AnnotationFeature／ReferenceImageFeatureが引き続き編集・resource・入力状態を所有し、CanvasDisplayは生成順と共通依存の組立てだけを担当する。export frameは操作時に読む。
+
+## Canvasの媒体・配置レイヤーの段階構築
+
+CanvasDisplayのcreateSceneLayersForEditingが、注入したHatch準備→既存媒体生成→DrawingStack／PlacementPreviewの順を組み立てる。各componentは既存ownerに残し、準備したcreateFrameが後段で最終native rendererを生成・公開する。Hatch commandと配置pointerは操作時に読み、準備中にはモデルやframeを公開しない。
