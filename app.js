@@ -17,7 +17,7 @@
 
   // Browser and Document workspace.
   const canvasHost = canvasFeature.createForBrowser({ document, window });
-  const { canvas, ctx } = canvasHost;
+  const { canvas } = canvasHost;
   const pngExportLifecycle = window.PngExport.prepare();
   const presentation = window.PresentationFeature.create({
     document, storage: () => localStorage, readDuplicateCount,
@@ -180,10 +180,10 @@
     submitOffsetValue: () => submitOffsetValue(), submitDistanceValue: () => submitDistanceValue(),
     closeContextMenu: closeCanvasContextMenu, applySketchTreeWidth: () => applySketchTreeWidth(),
   });
-  const { surface: canvasSurface, exportRenderer: pngRendering, layout: canvasWorkspaceLayout,
+  const { exportRenderer: pngRendering, layout: canvasWorkspaceLayout,
     createPngExport, createDimensionTraversal, createDimensionPreview, dragPointer,
     dimensions: { display: dimensionDisplay, labels: { label: dimensionLabelForConstraint }, input: dimensionInput, element: dimensionValueInput } } = canvasSceneWorkspace.workspace;
-  const { placement: dimensionPlacement, painter: { drawDimension }, layout: dimensionLayout } = dimensionDisplay;
+  const { placement: dimensionPlacement, layout: dimensionLayout } = dimensionDisplay;
   const { controller: dimensionInputController } = dimensionInput;
   const canvasSceneFeature = canvasSceneWorkspace.createScene({
     solveState: sketchSolveResultState, analysis: constraintAnalysis, instances: instanceCommands, projection: sketchProjectionFeature,
@@ -219,9 +219,8 @@
   const { snap: drawingSnap, spline: { command: splineCommand }, snapConstraints, tools: basicDrawingTools } = authoringTools;
   const { clear: clearSnap } = drawingSnap;
   const { addPointSnapConstraints } = snapConstraints;
-  const offsetFeature = authoringTools.createOffsetForEditing({
-    editingScope: editingScopeBinding, placement: dimensionPlacement, sourceSelection: offsetSelection,
-    valueInput: dimensionInputController, ctx, surface: canvasSurface, drawDimension,
+  const offsetFeature = canvasSceneFeature.createOffsetForAuthoring(authoringTools, {
+    editingScope: editingScopeBinding, sourceSelection: offsetSelection,
     commitNewConstraint, offsetChainErrorText: authoringFeedback.offsetChainErrorText, analysis: constraintAnalysis,
   });
   const { command: offsetCommand, previewLayer: offsetPreviewLayer, chainDraft: offsetChainDraft } = offsetFeature;
@@ -266,12 +265,8 @@
     acceptError: CONSTRAINT_ACCEPT_ERROR, loadDocument: loadModelData, clearSelection,
   });
   const { centerline: centerlineCommand, renderer: { drawFilletArc: drawFilletPreviewArc },
-    layer: authoringPreviewLayer } = drawing.createCenterlineWithPreview({ commitNewConstraint }, {
-    ctx, surface: canvasSurface, geometry: geometryDisplay, canvas,
-  });
-  const { initialize: initializePresentation } = presentation.createStartup({
-    canvasSurface, resizeCanvas: canvasWorkspaceLayout.resizeCanvas, readVersion: () => window.__JOT2D_RUNTIME_VERSION__,
-  });
+    layer: authoringPreviewLayer } = canvasSceneFeature.createCenterlineWithPreview({ commitNewConstraint });
+  const { initialize: initializePresentation } = canvasSceneFeature.createStartup({ readVersion: () => window.__JOT2D_RUNTIME_VERSION__ });
 
   const toolbarControls = toolbarPresentation.prepareControls({ canvas });
   const { fixPointBtn, createForSelection: createToolbarControls } = toolbarControls;
@@ -285,9 +280,8 @@
   const { refreshStatus: updateDocumentNameUI } = documentFileFeature;
 
   // Editing tools, Selection and workspace views.
-  const { controller: annotationInputController, commitParameterEdit: commitAnnotationParameterEdit } = annotationPreparation.createEditorForCheckpoint({
-    document, host: canvas.parentElement, checkpoint: editingCheckpoint, guardDimensionSymbolDeletion,
-    stabilize: stabilizeDocumentParameters,
+  const { controller: annotationInputController, commitParameterEdit: commitAnnotationParameterEdit } = canvasSceneFeature.createAnnotationEditor({
+    checkpoint: editingCheckpoint, guardDimensionSymbolDeletion, stabilize: stabilizeDocumentParameters,
   });
 
   const sceneHitInteraction = createSceneHitInteraction({
@@ -564,7 +558,7 @@
       document, canvas, viewport, readServices: geometryReadServices,
       interaction: canvasInteraction, sessions: operationSessions,
       authoring: { tools: basicDrawingTools, snap: drawingSnap, offsetSelection },
-      display: canvasScene, ctx, selectionRectangle,
+      display: canvasScene, ctx: canvasHost.ctx, selectionRectangle,
       layers: { authoringPreviewLayer, offsetPreviewLayer, placementPreviewLayer },
       blocks: blockEditingFeature, blockPlacement: blockPlacementCommand, annotations: annotationFeature.renderer, frame: canvasFrame,
       resizeCanvas: canvasWorkspaceLayout.resizeCanvas, resetModelState, sceneQueries: sceneHitQueries,
@@ -593,7 +587,7 @@
       geometry: geometryCreation, display: dimensionDisplay, readServices: geometryReadServices,
       viewport, resetModelState, addDistanceConstraintFromTarget,
       dimensions: dimensionPlacementCommand, serializeModel, persistence: persistenceComponents,
-      dimensionValueInput, ctx, layer: dimensionLayer, dimensionLabelForConstraint,
+      dimensionValueInput, ctx: canvasHost.ctx, layer: dimensionLayer, dimensionLabelForConstraint,
     }, {
       canvasDriver: canvasTestDriver, dimensionValues: dimensionValueCommand, clearSelection, presentation, fit: canvasScene.fit, references: constraintReferences, canvas,
       solving: sketchSolving, checkpoint: editingCheckpoint, analysis: constraintAnalysis, dimensionDrag,
