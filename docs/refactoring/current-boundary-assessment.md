@@ -1,24 +1,18 @@
 # app.jsの現在の責務境界の再監査
 
-追記（2026-11-30、Toolbar履歴接続）: 実履歴featureからToolbarが三操作を選ぶ接続に変え、app.jsは633行／非空白585行・root301束縛となった。以下の表は元の634行時点のsnapshotであり、現物の最新検証は[再開手順](refactoring-policy-and-resume.md)を参照する。
-
-追記（2026-11-30、Document操作接続）: 以下の数値と全E2E証跡は6679a0d時点の監査snapshotである。その後、既存Documentテスト支援から保存・履歴操作のreadonly参照を返し、Hatch／描画順支援が必要分だけ受ける接続を追加した。この単位時点のapp.jsは634行／非空白586行であり、最新単位の検証範囲は[再開手順](refactoring-policy-and-resume.md)に記録する。以前の全E2E結果を今回の変更後の全体検証とは扱わない。
-
-基準コードはdevelop 6679a0d6915c05d18405413ae70308f453602346（コードcommit 5e639212c4362618baaa126a9d6bc827d8d0cd19）。2026-11-30に現物を確認した。この文書は完了を宣言せず、残る接続と200〜500行の目安の扱いを判断する根拠をまとめる。
+基準コードはdevelop 636c8d954f17b214b579ac8d5c97a5892434700e（実装commit 5d08f548364fbfdb5f784a0971472f38e68ee3bc）。2026-11-30の全体検証と並行して現物を再監査した。Documentテスト支援の操作接続とToolbar履歴接続を含む。全体目標の完了を宣言する文書ではない。
 
 ## 現物の構成
 
 | 対象 | 物理行 | 非空白行 | 責務 |
 | --- | ---: | ---: | --- |
-| app.js全体 | 634 | 586 | 機能の生成・接続・起動と条件付きテスト組立て |
-| createTestApi本体（488〜614行） | 127 | 127 | 各driverの選択・依存接続・公開recordの組合せ |
-| 上記factory本体を除く部分 | 507 | 459 | 起動段階、共有参照、遅延接続、bindと開始 |
+| app.js全体 | 633 | 585 | 機能の生成・接続・起動と条件付きテスト組立て |
+| createTestApi本体（487〜613行） | 127 | 127 | 各driverの選択・依存接続・公開recordの組合せ |
+| 上記factory本体を除く部分 | 506 | 458 | 起動段階、共有参照、遅延接続、bindと開始 |
 
-507行にもtest factoryの登録呼出しと段階コメント・空行を含む。この内訳へ集計範囲を変えることで「app.jsが500行以下になった」とは扱わない。全体の物理行は634行であり、目安200〜500行には届いていない。
+506行にもtest factoryの登録呼出しと段階コメント・空行を含む。全体の物理行は633行であり、集計範囲を変えて500行以下になったとは扱わない。目安200〜500行は未達である。
 
-rootは164文・304束縛。構築339非空白行、別名と設定66行、bind8行、その他の呼出し21行、開始12行、test factory127行。通常起動側のarrow callbackは42個、別にcreateTestApiというnamed factoryが一つある。未使用のroot bindingはゼロ。通常起動側に直接の代入・update式・if文・三項分岐は見つからない。
-
-ASTは構文の監査であり、calleeやcallbackが何を実行するかまで証明しない。下の所有者と、実行時の引数・操作・保存・失敗境界の検証を組み合わせて判断する。
+rootは164文・301束縛。構築339非空白行、別名と設定65行、bind8行、その他の呼出し21行、開始12行、test factory127行。通常起動側のarrow callbackは42個、別にcreateTestApiというnamed factoryが一つある。未使用のroot bindingはゼロ。通常起動側に直接の代入・update式・if文・三項分岐はない。ASTは構文の監査であり、calleeやcallbackが何を実行するかまでは証明しない。所有者、実行時の引数、操作・保存・失敗境界の検証と組み合わせて判断する。
 
 ## 所有者と操作入口
 
@@ -50,16 +44,21 @@ ASTは構文の監査であり、calleeやcallbackが何を実行するかまで
 
 共有serviceは実actorへの参照であり、model・Selection・scopeのsnapshotではない。Workspace.currentとbound editing、初期Solverと後のbinding.solverを同一視しない。Documentのread contextとload application、resetの準備と最終bind、Blockの編集生成とView公開はそれぞれの段階を維持する。
 
+構文上の即時参照だけでは循環componentはゼロで、遅延参照を含めると82文からなるcomponentが一つある。これは静的な参照graphの結果であり、82文を一つのownerへ移す指示でも、constructorがcallbackを即時実行しないことの証明でもない。段階ごとの公開・bind・startと実行時queryを確認して境界を切る。
+
 ## 追加分離の評価
 
-- Canvas入力とToolbarのコマンド表を共通の大きなrecordにまとめるだけでは、rootの対応付けが別の表へ移り、利用する機能の所有者は変わらない。現状では採用しない。
-- DocumentWorkspaceのediting recordはすでに四つの実actorをまとめている。これをさらにSolving側へ重ねて公開するだけの案は、初期Solverとbound scopeの区別を複雑にし、同じ依存の別表現と追加APIを増やすため、実consumer側の責務上の利点が明らかになるまでは採用しない。
-- createTestApiを全driver registryと巨大contextへ置き換えるだけでは、127行が移るだけで依存が不明確になる。既存方針のままでは採用しない。
-- 名前の短縮、複数行の詰込み、空行削除を責務分離の成果として扱わない。
+| 候補 | 利点 | 増える依存・失う見通し | 今回の扱い |
+| --- | --- | --- | --- |
+| 全TestDriverへDocument操作を一括配布 | rootの個別接続をまとめられる | loadや履歴観測を使わない支援にも渡し、消費するcapabilityが不明確になる | 採用しない。既存operationsからHatchは三操作、描画順は四操作だけを選ぶ |
+| 作図actorの共有record | Canvas入力とToolbarの対応表を共有できる | Toolbarが使わないTrimの準備に依存し、追加APIが必要 | 過去の試作では634→635行となり未採用 |
+| Document編集recordとSolving recordの重ね合わせ | constructorに渡す表記を短縮できる | 初期Solverとbinding.solver、Workspace.currentとbound editingの区別が見えにくくなる | 実consumer側の責務上の利点が明らかになるまで追加しない |
+| rootの各段階をそのまま別fileへ移す | app.jsだけの行数は減る | 後段constを読むcallbackと公開→bind／start順、循環した依存を隠す | 単純移動として採用しない |
+| Browser bridgeの組立てを独立させる | テスト起動を通常起動から切り離して検証できる | 現127行を全driver registryと巨大contextへ移すだけでは所有境界が改善しない | 全ownerを詰めない具体的な境界の設計が必要。未採用 |
 
-500行以下へ進めるなら、これらの制約を保った新しい機能境界の設計が必要である。現在の公開APIを包むだけの小分けを重ねることを、進捗のための既定路線にはしない。
+現在rootに残るのは、環境・実actorの構築、後段への遅延接続、公開と起動の順序である。わずかな行数のために中継APIや全体contextを増やすことを既定路線にしない。500行以下へ進める場合も、実consumerが必要な責務をまとめられ、状態・例外・初期化時機の所有が明確になる単位を先に示す。
 
-## 作図コマンド参照を共有する案の一時試作
+## 過去の未採用試作（基準634行）
 
 基準develop e929b54b8eea3e45cc5efdde957c4044cacceaf2に対し、実コードを変更せず、起動時のscriptを一時ファイルの内容へ差し替えて比較した。既存BasicDrawingToolsが保持するcenterline・fillet・trim・splineの四actorをreadonly recordへまとめ、Canvas入力とToolbarへ渡す案である。外部のBlock・投影・寸法・Offset等はこのrecordへ混ぜていない。
 
@@ -73,18 +72,16 @@ ASTは構文の監査であり、calleeやcallbackが何を実行するかまで
 
 試作ではproducer側へactor参照の新APIを一つ、consumer二箇所へ追加の受取りとfallback対応を置く必要があった。所有するmodel状態や操作の実装は変わらず、外部featureとの接続も残る。さらに四actorの一括取得は、Toolbarが利用しないTrimの準備まで要求する。consumerごとにrecordを分けるなら、この不要な依存は除けるが、さらにAPI面と対応付けが増える。
 
-この案は追加の間接化に対して責務上の利点が小さく、目安500行にも近づかないため採用しない。空行や改行を詰めて行数を減らすこともしない。試作の実装はTEMP内だけに置き、Gitの実コードへは含めていない。検討後も実アプリは634行で、既存の711 tracked入力と二つのローカルfixtureは全E2E成功時から不変である。
+この案は追加の間接化に対して責務上の利点が小さく、目安500行にも近づかないため採用しない。空行や改行を詰めて行数を減らすこともしない。試作の実装はTEMP内だけに置き、Gitの実コードへは含めていない。この試作の検討時点では実アプリは634行で、既存の711 tracked入力と二つのローカルfixtureは当時の全E2E成功時から不変だった。現在の633行とは区別する。
 
-## 現在までの検証
+## 最新の検証
 
-コードcommit 5e639212に対して、構文641ファイル・全単体2,766件・全E2E589件（全50file、25.4分）が成功。713入力と開始HEADを固定し、全spec一覧一致、filter三つ未設定、CLI exit 0、server listener 0、last-run passed／failedTests空を確認した。GeometryReadModelとproduct／test factory40回の引数・参照関係、公開test API204項目の順序・descriptor・関数名・引数数も旧／新で一致した。
+単体・構文・起動確認は、5d08f548で成功したコードと基準636c8d95の全tree一致、Git管理外の二fixtureのSHA-256一致を確認して再利用した。全E2Eはこの最新コードで改めて実行した。製品・test・loader・設定・検証toolの713入力と開始HEAD、全50fileのCLI一覧、filter三つ、終了receiptとlast-runを照合した。Git管理外fixtureを新しく追跡したり変更したりしない。
 
-713入力のうち追跡中の711入力は検証済みコードcommitのblobと、Git管理外の既存fixture二件は全E2E時のraw SHA-256と照合する。Git管理外fixtureを新しくGitへ含めたり、変更したりしない。
+最新コード636c8d95に対する性能回帰を含む全E2E589件（全50file、23.2m、exit 0）が成功。713入力と開始HEAD不変、全spec一覧一致、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を確認した。構文641ファイル・全単体2,769件・関連単体53件、起動5条件とnative factory42回／公開API204項目の比較は、直前の実装5d08f548と636c8d95の全tree一致および二つのローカルfixture不変を確認して再利用した。この単位では製品・testの変更と単体の再実行は行っていない。全体目標はactive・未完了、mainは最後に反映する。
 
-develop 6679a0d6の全treeはコードcommit 5e639212と一致し、local／tracking／実際のorigin/developが同じcommitを指す。mainはbb01203のままdevelopの祖先である。両worktreeの実行versionは各HEADを示し、未コミット変更はない状態を確認した。この再監査はコードを変更せず、同じコードへの既存検証を根拠とする。
+## 未完了の判断と次の境界
 
-## 未完了の判断
+app.jsの目安200〜500行は未達である。633行を最終形とする判断は得られておらず、全体目標はactive・未完了のまま維持する。ここで行った監査と全体検証を、数値目標の達成や新たな責務分離と読み替えない。
 
-機能別の責務分離と既存動作の検証に対しては上記の根拠がある。一方、app.js全体の200〜500行という目安は未達であり、これを達成済みとはしない。634行を過不足のない最終境界として採用するか、500行以下へ新たな機能境界を設計して進めるかは、完了方針として区別する。
-
-方針が決まるまでは全体目標をactive・未完了のまま保持する。mainの追加反映はテスト失敗が理由ではなく、合意した「最後に反映」の段階に達していないため保留する。週枠残量2%未満時の停止・検証・Commit・Push・main最後・develop同期の手順は変更しない。
+通常の生成・接続に必要な境界は残し、追加分離には上表の具体的な利点と依存上の負担を評価する。残るtest bridgeを移す場合も、全アプリcontextへの詰込みを前提にしない。mainは合意した最後の段階で反映する。週枠残量2%未満時は新規分離を止め、現在単位の検証・Commit・Push後、最新全体検証を確認してmain反映とdevelop同期を行う。
