@@ -627,7 +627,7 @@
   createToolbarControls({ selection: propertiesSelection, sketches: sketchContext });
 
   const { selectionQuery: constraintSelectionQuery, targets: constraintTargetCommand, dimensions: dimensionPlacementCommand,
-    createCommitWithIntentForWorkspace: createConstraintCommit, createFixedForWorkspace, constraintTargetHint, readOnlyDimensions,
+    createCommitWithIntentForWorkspace: createConstraintCommit, createFixedFromCommitForWorkspace: createFixedForWorkspace, constraintTargetHint, readOnlyDimensions,
     input: { updateHover: updatePendingDistanceRetargetHover, createWithDraggingForWorkspace: createConstraintInputWithDragging },
     controls: { bindForEditing: bindConstraintControls } } = createConstraintEditing({
     document, controls: toolbarControls, readServices: geometryReadServices,
@@ -890,10 +890,7 @@
       dxfImport: dxfImportFeature, flushPointerMove: flushScheduledCanvasPointerMove,
     }),
     images: referenceImageInput, tree: sketchTreeView, createSketch,
-    createFixedSelection, readFixedSelection: () => ({
-      checkpoint: editingCheckpoint, insertion: constraintInsertion, solving: sketchSolving,
-      acceptError: CONSTRAINT_ACCEPT_ERROR, refreshConstraintAnalysis, recordHistory,
-    }),
+    createFixedSelection,
     bindConstraints: bindConstraintControls,
   });
   function createTestApi() {

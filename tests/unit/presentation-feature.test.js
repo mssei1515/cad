@@ -834,7 +834,7 @@ test('Toolbar Workspace startup retains the existing repeat behavior and never r
   assert.equal(f.events.filter(e=>e==='editing create').length,1);assert.equal(f.nodes.get('undoBtn').count(),1);
  }
 });
-function browserStartupFixture(combined, failure) {
+function browserStartupFixture(combined, failure, ownedFixed) {
  'use strict';
  const f=toolbarWorkspaceFixture(true,failure),toggleHandlers=[],attrs={},classes=new Set(),exportsOptions={},fixedOptions={},pngCommand={kind:'PNG'};
  function step(name){f.events.push(name);if(name===failure)throw f.marker;}
@@ -855,15 +855,15 @@ function browserStartupFixture(combined, failure) {
  const tree={bindCreation(command){assert.equal(this,tree);assert.equal(arguments.length,1);assert.equal(command,createSketch);step('sketch bind');f.document.addEventListener('sketch-create',()=>command());}};
  const readExports=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);assert.ok(f.probe.drawingBinding);step('exports options');return exportsOptions;};
  const readFixedSelection=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);step('fixed options');return fixedOptions;};
- const createFixedSelection=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);assert.equal(options,fixedOptions);step('fixed create');f.document.addEventListener('fixed-selection',()=>{});};
+ const createFixedSelection=function(options){assert.equal(this,undefined);assert.equal(arguments.length,ownedFixed?0:1);if(!ownedFixed)assert.equal(options,fixedOptions);step('fixed create');f.document.addEventListener('fixed-selection',()=>{});};
  const bindConstraints=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);step('constraints');f.document.addEventListener('constraint-controls',()=>{});};
  f.input.layout.bindWindow=function(){assert.equal(this,f.input.layout);assert.equal(arguments.length,0);step('window bind');f.browserWindow.addEventListener('resize',()=>{});};
  const controls=f.prepare();
  const run=()=>{
-  if(combined)return controls.startBrowserControls({files,readExports,images,tree,createSketch,createFixedSelection,readFixedSelection,bindConstraints});
+  if(combined)return controls.startBrowserControls({files,readExports,images,tree,createSketch,createFixedSelection,...(!ownedFixed?{readFixedSelection}:{}),bindConstraints});
   controls.startWithDrawingTools();
   const {png:{command},start}=files.prepareExportControls(readExports());start();images.bindControls();tree.bindCreation(createSketch);
-  f.w.SidebarController.create({document:f.document,setHint:f.feature.setHint}).bind();createFixedSelection(readFixedSelection());bindConstraints();f.input.layout.bindWindow();return command;
+  f.w.SidebarController.create({document:f.document,setHint:f.feature.setHint}).bind();if(ownedFixed)createFixedSelection();else createFixedSelection(readFixedSelection());bindConstraints();f.input.layout.bindWindow();return command;
  };
  const snapshot=()=>JSON.stringify({events:f.events,listeners:f.listeners,counts:f.counts,nodes:[...f.nodes].map(([id,node])=>[id,node.count()]),toggleBindings:toggleHandlers.length,attrs,collapsed:classes.has('side-collapsed')});
  return {...f,controls,run,snapshot,pngCommand,toggleHandlers,attrs,classes};
@@ -892,6 +892,18 @@ test('browser Workspace startup stops at original errors while preserving every 
  }
 });
 
+
+test('browser startup accepts an owned zero-argument fixed factory at the same phase and preserves all prior listeners on failure',()=>{
+ for(const failure of [undefined,'fixed create','constraints','window bind']){
+  const results=[];
+  for(const combined of [false,true]){
+   const f=browserStartupFixture(combined,failure,true);
+   if(failure)assert.throws(f.run,e=>e===f.marker);else assert.equal(f.run(),f.pngCommand);
+   assert.equal(f.events.includes('fixed options'),false);assert.equal(f.events.includes('fixed create'),true);results.push(f.snapshot());
+  }
+  assert.equal(results[1],results[0]);
+ }
+});
 
 })();
 

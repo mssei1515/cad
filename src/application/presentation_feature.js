@@ -156,7 +156,8 @@
           images.bindControls();
           tree.bindCreation(createSketch);
           window.SidebarController.create({ document, setHint }).bind();
-          createFixedSelection(readFixedSelection());
+          if (readFixedSelection === undefined) createFixedSelection();
+          else createFixedSelection(readFixedSelection());
           bindConstraints();
           layout.bindWindow();
           return command;
