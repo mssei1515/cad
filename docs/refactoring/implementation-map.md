@@ -2620,3 +2620,8 @@ BlockEditingFeatureのprepared入口createForWorkspaceWithLayoutは、既存Geom
 ### 分離済み機能へのroot依存
 
 rootは利用するcapabilityだけを取り出す。presentationのhint／draw、Parameter名前空間、Block投影とGeometry reader、scheduler、拘束候補、PNG rendererの実体は各既存ownerが保持する。現在rootで未使用の十bindingを除き、残るrootの未使用bindingはゼロ。生産側APIは維持し、実行時にgetterを読む箇所やfactory／callback呼出しを削除しない。app.jsは635行／非空白587行。
+
+
+### カテゴリ別の同期計測binding
+
+InteractionProfiler.forCategory(category)は、指定したカテゴリを既存workへ渡すcallbackを返す。binding時には時計・callback・計測状態を読まず、新しいmutable stateを持たない。実行時の有効判定は既存workのparent frame guardが担う。非計測時およびstart後のphase外ではcallbackだけを実行し、計測時は既存の自己時間・入れ子処理・例外時finallyをそのまま使う。callbackをbare call・引数ゼロで一度呼び、実返値と元例外を保持する。複数のカテゴリbindingとProfiler instanceは独立し、binding後のstart／stopを実行時に反映する。 Geometry readerのgeometryReads callbackはこのbindingを利用し、計測中かどうかをcomposition rootで判断しない。既存の計測field・カテゴリ名・集計範囲、UIと保存形式は変更しない。

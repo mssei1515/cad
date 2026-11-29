@@ -1,5 +1,22 @@
 # app.jsを起動・接続専用にする継続作業
 
+### Geometry読取の計測判断をProfilerへ統合（2026-11-30）
+
+開始基準developは034aa88ba8ddf5c0c6c93fd15768b5db81891230、作業branchはcodex/profiling-read-binding。開始週枠残量58%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+InteractionProfiler.forCategory(category)は、指定したカテゴリを既存workへ渡すcallbackを返す。binding時には時計・callback・計測状態を読まず、新しいmutable stateを持たない。実行時の有効判定は既存workのparent frame guardが担う。非計測時およびstart後のphase外ではcallbackだけを実行し、計測時は既存の自己時間・入れ子処理・例外時finallyをそのまま使う。callbackをbare call・引数ゼロで一度呼び、実返値と元例外を保持する。複数のカテゴリbindingとProfiler instanceは独立し、binding後のstart／stopを実行時に反映する。
+
+app.jsはGeometry readerへforCategory("geometryReads")の結果を渡す。Profiler.activeとworkの別名を組み合わせて判定する処理をrootから除く。既存のwork自体に非計測時のpass-throughがあるため、新しい判定や計測区分は追加しない。既存work／phase／start／stop本体、GeometryReadModelと読取cache、Presentation、DocumentWorkspace、UI、保存v26、公開test APIを維持する。カテゴリfactoryのAPI面は一つ増えるが、DOMやモデルへの依存はなく、既存diagnostics/interaction_profiler.jsの責務に置き、新しいfileやloaderは追加しない。
+
+app.jsは635→634行（1行減）、非空白587→586行（1行減）、空行削減はない。root165→164文、束縛305→304、別名設定67→66非空白行。構築339行・bind8行・startup12行・条件付きtest hooks127行とroot可変参照／代入ゼロは不変。200〜500行の全体目標は未完了。
+
+既存active guardの旧callbackと新bindingについて、disabled／phase外・入れ子read／work／phase・callbackのreceiverと引数・結果identity・元例外・後続sample・再startを同じ時計で比較する。binding時に他のProfilerの時計を読まないことと、カテゴリ間の独立も確認する。root／Profilerの逆変換一致、既存work・phase本体と読取module・script一覧不変を照合する。
+
+構文641ファイル・全単体2,766件・関連単体6件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。性能回帰を含む全E2E589件（全50file、25.4m、exit 0）が成功。713入力と開始HEAD不変、全spec一覧一致、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。GeometryReadModelを含むnative factory40回の引数と公開test API204項目が旧／新一致。既存work／phase本体とGeometry reader・script一覧も不変。最新の全E2E成功はこの変更を含むコードであり、過去の4f65f27のcheckpointより後の結果となる。
+
+この単位では性能回帰を含む全specを実行し、関連E2Eだけで全体成功とはしない。次も状態とscopeの所有者を優先し、rootに新しい計測判断や任意のapp contextを持ち込まない。
+
+
 ### 分離後のrootに残る未使用参照を整理（2026-11-30）
 
 開始基準developはc00107b981425a847a40a4c5c4d029eb35a6b94b、作業branchはcodex/root-dependency-pruning。開始週枠残量59%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
