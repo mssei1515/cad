@@ -171,6 +171,18 @@
         const input = createEditingInput(options);
         return input.preparePointerForEditing(readGestureOptions());
       }
+      function createBoundInputForWorkspace({ commands, ...options }, readGestureOptions, bindingOptions) {
+        const { centerline, circleCenterCross, fillet, trim, offset, projection } = commands;
+        const prepared = prepareInputForEditing({ ...options, drawingCommands: { centerline, circleCenterCross, fillet, trim, offset },
+          toggleSketchProjectionSource: projection.toggle }, readGestureOptions);
+        const { readKeyboardOwners, dimensionInput, ...pointerOptions } = bindingOptions;
+        const binding = prepared.bindForWorkspace({ ...pointerOptions, hatch: commands.hatch, spline: commands.spline,
+          blockPlacement: commands.blockPlacement, dimensions: commands.dimensions }, () => {
+          const { deleteSelection, ...owners } = readKeyboardOwners();
+          return { ...owners, projection, constraints: commands.constraints, deleteSelection };
+        }, dimensionInput);
+        return Object.freeze({ blankGesture: prepared.blankGesture, binding });
+      }
       function createCommandCancellation({ instances, constraints, blockPlacementCommand, restoreBlockPlacementPropertiesPanel, updateUI }) {
         return window.CanvasCommandCancellation.create({
           instances, readMode: lifecycle.readMode, selectMode: lifecycle.selectMode, blockPlacementCommand, drawingPreview: preview, restoreBlockPlacementPropertiesPanel,
@@ -180,7 +192,7 @@
           applicationText, setHint, updateUI, draw,
         });
       }
-      const sessions = Object.freeze({ preview, pending, targets, pointer, createSceneWithAnnotations, prepareSceneWithAnnotations, createConstruction, createMoveScheduler, createMoveSchedulerForEditing, createMoveSchedulerForBrowser, createSelectionPresentation, createInputFeature, createInputForEditing, createEditingInput, prepareInputForEditing, bindPointer, bindEditingPointer, createKeyboard, createKeyboardForEditing, createCommandCancellation });
+      const sessions = Object.freeze({ preview, pending, targets, pointer, createSceneWithAnnotations, prepareSceneWithAnnotations, createConstruction, createMoveScheduler, createMoveSchedulerForEditing, createMoveSchedulerForBrowser, createSelectionPresentation, createInputFeature, createInputForEditing, createEditingInput, prepareInputForEditing, createBoundInputForWorkspace, bindPointer, bindEditingPointer, createKeyboard, createKeyboardForEditing, createCommandCancellation });
       preparedPending = pending;
       return sessions;
     }

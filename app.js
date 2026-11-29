@@ -110,7 +110,6 @@
     updateToolbar, normalizeGeometryInstance, refreshConstraintAnalysis, recordHistory,
   });
   const { command: sketchProjectionCommand, sources: sketchProjectionSources } = sketchProjectionFeature;
-  const { toggle: toggleSketchProjectionSource } = sketchProjectionCommand;
   const { prepareGeometryForSolver: prepareDrawingGeometry, createEditing: createDrawingEditing, createCenterlineWithPreview, createTrim, createSplineEditing,
     resetSplineEditing, preview: authoringPreview } = window.BasicDrawingTools.prepare();
   const operationSessions = createOperationSessions({
@@ -123,7 +122,7 @@
     acceptTarget: (...args) => constraintOperandValues.appendTarget(...args),
   });
   const { preview: drawingPreview, pending: pendingCommandSession, targets: constraintTargetSession,
-    pointer: pointerInteractionController, createSelectionPresentation, prepareInputForEditing: prepareCanvasEditingInput } = operationSessions;
+    pointer: pointerInteractionController, createSelectionPresentation, createBoundInputForWorkspace: createCanvasEditingInput } = operationSessions;
   const constructionCommand = operationSessions.createConstruction({
     projection: sketchProjectionFeature, cancelConstraintTargetCommand, updateUI, recordHistory,
     synchronizeSketchProjectionMetadata: sketchProjectionFeature.synchronizeConstructionMetadata, clearSnap: () => clearSnap(), updateToolbar,
@@ -837,31 +836,34 @@
     startHatchBoundaryRepair, fitVisibleGeometryToViewport,
   });
 
-  const { blankGesture: blankCanvasGesture, bindForWorkspace: bindCanvasInput } = prepareCanvasEditingInput({
+  const { blankGesture: blankCanvasGesture } = createCanvasEditingInput({
     document, canvas, updateUI,
     annotationFeature, annotationDrag, constraintInputFeature, dimensionDragging: dimensionDragFeature,
     constraintTargetHint,
-    instanceSourceCommand, geometryInstanceCommand, sceneQueries: sceneHitQueries, operandElement, toggleSketchProjectionSource,
+    instanceSourceCommand, geometryInstanceCommand, sceneQueries: sceneHitQueries, operandElement,
     selectionRectangle, viewport, transientAuthoring, authoring: authoringTools,
-    drawingCommands: { centerline: centerlineCommand, circleCenterCross: circleCenterCrossCommand, fillet: filletCommand, trim: trimFeature, offset: offsetCommand },
+    commands: {
+      centerline: centerlineCommand, circleCenterCross: circleCenterCrossCommand, fillet: filletCommand, trim: trimFeature, offset: offsetCommand,
+      hatch: hatchCommand, spline: splineCommand, blockPlacement: blockPlacementCommand, dimensions: dimensionPlacementCommand,
+      projection: sketchProjectionCommand, constraints: constraintTargetCommand,
+    },
     sameArcEndpoint, topmostDrawingOrderOwner, drawingOrderOwner, geometryDragging: geometryDragFeature, blockDragging, referenceImage: referenceImageInteraction,
   }, () => ({
     splineEditing, dimensionValues: dimensionValueCommand, annotationInput: annotationInputController,
-  }));
-
-  bindCanvasInput({
+  }), {
     canvasNavigation, recordHistory,
     updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
-    hatch: hatchCommand, spline: splineCommand, blockPlacement: blockPlacementCommand, dimensions: dimensionPlacementCommand,
     expressions: expressionInputController, discardMoves: flushScheduledCanvasPointerMove, enterBlock: enterBlockDefinitionEdit,
     closeContextMenu: closeCanvasContextMenu, hitAnnotationTarget,
     createCanvasInputBinding, readPngExportCommand: pngExportLifecycle.readCommand, scheduler: pointerMoveScheduler,
-  }, () => ({
-    window, navigation: sketchNavigation, canvasMenu: canvasContextMenu, closeCanvas: closeCanvasContextMenu,
-    sketchMove: sketchMoveCommand, constraintStatusView, dimensionInput: dimensionInputController,
-    files: documentFileFeature, history: historyController, copy: copySelectionToClipboard, paste: pasteGeometryClipboard,
-    projection: sketchProjectionCommand, constraints: constraintTargetCommand, deleteSelection: deleteCurrentSelection,
-  }), dimensionInput);
+    readKeyboardOwners: () => ({
+      window, navigation: sketchNavigation, canvasMenu: canvasContextMenu, closeCanvas: closeCanvasContextMenu,
+      sketchMove: sketchMoveCommand, constraintStatusView, dimensionInput: dimensionInputController,
+      files: documentFileFeature, history: historyController, copy: copySelectionToClipboard, paste: pasteGeometryClipboard,
+      deleteSelection: deleteCurrentSelection,
+    }),
+    dimensionInput,
+  });
   canvasViewControls.bindWindow();
 
 
