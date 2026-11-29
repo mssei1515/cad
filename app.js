@@ -154,8 +154,7 @@
     annotations: annotationPreparation, pngExport: pngExportLifecycle,
   });
   const { command: geometryInstanceCommand, sources: instanceSourceCommand, createEditingWithTransforms: createInstanceEditing } = createDerivedCommands({
-    cancelConstraintTargetCommand, cancelPendingCommand, clearSelection, normalizeGeometryInstance,
-    commitDraft: (...args) => synchronizedInstanceEditing.commit(...args), updateToolbar, recordHistory,
+    cancelConstraintTargetCommand, normalizeGeometryInstance, recordHistory,
     projectionSources: sketchProjectionSources, guardDimensionSymbolDeletion, solveState: sketchSolveResultState,
   });
   const propertiesPanel = window.CanvasWorkspaceLayout.prepare({ document });
