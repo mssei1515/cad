@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30の作図feature接続単位ではapp.jsは702行、非空白652行（八つの段階コメントを含む）。AST監査ではroot171文・324束縛、構築370非空白行とbind8行、別名・設定74行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。前単位の空行整理と今回の共有依存の分離を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
+2026-11-30の条件付きtest接続単位ではapp.jsは692行、非空白642行（八つの段階コメントを含む）。AST監査ではroot171文・324束縛、構築370非空白行とbind8行、別名・設定74行、条件付きtest hooks139行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,22 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### 条件付きテストdriverの五つの共通owner接続を整理（2026-11-30）
+
+開始基準developはff197e11c3acaabd9e41f8d871d210c7bc497ce6、作業branchはcodex/test-workspace-bindings。開始週枠残量66%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+既存BrowserTestApiへprepareWorkspaceを追加した。DocumentWorkspace・Geometry・読取サービス・Canvas interaction・presentationの五つの実ownerだけを保持し、withOwnersが機能固有のoptionsに接続する。全五ownerを既に受けていた11個のdriverにだけ適用し、55箇所の共有指定を一度の五指定へ整理する。driverの選択・生成位置・receiver・引数数、残る固有の式とcallbackをrootに残し、raw driver APIは変更しない。
+
+接続補助は条件付きcreateTestApiの内部で一度作る。ownerの内部状態は読まず、Object・callbackを包み直さず、モデルをコピーしない。呼出しごとに独立したoptionsを作り、明示された固有値の優先と元例外を保持する。新file・global state・全test registry・全体app contextは加えず、どのdriverを呼ぶかも補助側へ隠さない。通常起動、test query判定と__jot2dTestの公開手順は不変である。
+
+app.jsは702→692行（10行減）、非空白652→642行（10行減）、空行削減はない。root171文・324束縛と通常構築370非空白行、別名設定74行・bind8行・startup12行は不変。条件付きtest hooks149→139非空白行。残るoptionsの整形も含むため、行数だけで責務分離の大きさを評価しない。旧rootへの逆変換一致、BrowserTestApiの既存本体とscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+独立したheadless browserで旧／新appを起動し、19回のnative driver呼出しの引数key・値種別・共有参照関係と、204項目の公開APIの順序・descriptor・関数名／arityを比較して一致した。これは公開／生成の境界比較であり、全操作の検証の代わりとはしない。
+
+構文641ファイル・全単体2,748件・関連単体15件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存API本体とscript一覧不変を照合した。全E2E589件（50file、22.3m、exit 0）も成功。同じ713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を確認した。
+
+この単位の最新コードで全E2E589件が成功した。全体リファクタリングとmain反映は未完了で、全体目標とmain最後の方針を維持する。次は通常featureと条件付きtest組立ての残る意味のある依存境界を確認し、全機能を扱えるcontextや巨大な別rootへ集約しない。
 
 ### 作図featureの共有依存をBasicDrawingToolsへ集約（2026-11-30）
 

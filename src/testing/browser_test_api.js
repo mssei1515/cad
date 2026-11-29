@@ -1,6 +1,12 @@
-/* Build the browser-test public contract from prepared test capabilities. No models or sessions. */
+/* Compose browser-test capabilities and owner bindings; state stays with the existing owners. */
 (() => {
   "use strict";
+  function prepareWorkspace({ documentWorkspace, geometry, readServices, interaction, presentation }) {
+    function withOwners(options) {
+      return { documentWorkspace, geometry, readServices, interaction, presentation, ...options };
+    }
+    return Object.freeze({ withOwners });
+  }
   function create({ canvas, splines, authoring, constraints, clipboard, documents, derived, sketches,
     images, dimensions, parameters, properties, annotations, blocks }) {
     return {
@@ -132,5 +138,5 @@
     if (!new browserWindow.URLSearchParams(browserWindow.location.search).has("test")) return;
     browserWindow.__jot2dTest = createApi();
   }
-  window.BrowserTestApi = Object.freeze({ create, createWithProperties, createFromSupportRecords, installForBrowser });
+  window.BrowserTestApi = Object.freeze({ prepareWorkspace, create, createWithProperties, createFromSupportRecords, installForBrowser });
 })();

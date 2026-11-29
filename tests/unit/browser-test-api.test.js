@@ -267,3 +267,24 @@ test('browser installation propagates gate, construction and publication failure
   f.state.failure=null;Object.defineProperty(browser,'__jot2dTest',{get:()=>old,set(){throw marker;}});
   assert.throws(()=>f.w.BrowserTestApi.installForBrowser(browser,build),error=>error===marker);assert.equal(calls,2);assert.equal(browser.__jot2dTest,old);assert.deepEqual(f.calls,[]);
 });
+
+
+test('test Workspace bindings keep only the five explicit owners and preserve live identities without reading DOM or model state',()=>{
+ const f=fixture(),names=['documentWorkspace','geometry','readServices','interaction','presentation'],state={ready:false,value:1};
+ const owners=Object.fromEntries(names.map(name=>[name,new Proxy({name,get value(){assert.ok(state.ready);return state.value;}},{get(target,key){assert.ok(state.ready,'no eager owner read');return Reflect.get(target,key);}})]));
+ Object.defineProperty(owners,'app',{get(){assert.fail('only the explicit owners are retained');}});
+ const prepared=f.w.BrowserTestApi.prepareWorkspace(owners);assert.ok(Object.isFrozen(prepared));assert.deepEqual(f.events,[]);assert.deepEqual(f.calls,[]);
+ const callback=function(){return this;},first=prepared.withOwners({callback}),second=prepared.withOwners({marker:1});
+ assert.notEqual(first,second);assert.deepEqual(Object.keys(first).sort(),[...names,'callback'].sort());for(const key of names){assert.equal(first[key],owners[key]);assert.equal(second[key],owners[key]);}
+ assert.equal(first.callback,callback);const receiver={};assert.equal(first.callback.call(receiver),receiver);
+ state.ready=true;state.value=8;assert.equal(first.documentWorkspace.value,8);first.geometry={};assert.equal(prepared.withOwners({}).geometry,owners.geometry);
+ const replacement={};assert.equal(prepared.withOwners({geometry:replacement}).geometry,replacement);assert.equal(prepared.withOwners({presentation:null}).presentation,null);
+ assert.equal(Object.hasOwn(f.w,'__jot2dTest'),false);
+});
+
+test('test Workspace option failures retain their identity, stop before the driver and do not change later bindings',()=>{
+ const f=fixture(),owners={documentWorkspace:{},geometry:{},readServices:{},interaction:{},presentation:{}},prepared=f.w.BrowserTestApi.prepareWorkspace(owners),marker=new Error('option read');let calls=0;
+ const driver=options=>{calls++;return options;},options={get broken(){throw marker;}};
+ assert.throws(()=>driver(prepared.withOwners(options)),error=>error===marker);assert.equal(calls,0);
+ const result=driver(prepared.withOwners({marker}));assert.equal(result.marker,marker);assert.equal(result.geometry,owners.geometry);assert.equal(calls,1);
+});

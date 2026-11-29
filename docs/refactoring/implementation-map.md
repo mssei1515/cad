@@ -2558,3 +2558,9 @@ rootの生成・bind・startの既存順を八つのコメントで区切り、�
 ### 作図featureの共有依存をBasicDrawingToolsへ集約（2026-11-30）
 
 BasicDrawingTools.prepareGeometryForSolverのcreateForFeatureは、明示した既存featureからhit・投影・annotation anchor・editor／blank reset・toolbar更新・Selection clearを接続する。既存createForWorkspaceを使い、Geometry／endpoint完成後にoperation固有のreaderを一度呼ぶ。実actor・native生成順・既存五slot・guard・raw APIとUI・保存v26は不変。application親層を維持し、app.jsは702行／非空白652行。
+
+### 条件付きテストdriverの五つの共通owner接続を整理（2026-11-30）
+
+BrowserTestApi.prepareWorkspaceは条件付きテストdriverに共通する五つの実ownerを保持し、withOwnersで機能固有のoptionsへ接続する。11driverだけに適用し、driver選択・順序・固有callbackをrootへ残す。モデル内部読取り・新global／registry／全体contextは加えない。公開API204項目とnative driver生成19回の旧／新browser比較が一致。app.jsは692行／非空白642行、test hooks139行。
+
+この単位の全E2E589件（50file、22.3m、exit 0）が成功。全体目標とmain反映は未完了。

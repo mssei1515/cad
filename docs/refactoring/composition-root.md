@@ -1,5 +1,22 @@
 # app.jsを起動・接続専用にする継続作業
 
+### 条件付きテストdriverの五つの共通owner接続を整理（2026-11-30）
+
+開始基準developはff197e11c3acaabd9e41f8d871d210c7bc497ce6、作業branchはcodex/test-workspace-bindings。開始週枠残量66%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+既存BrowserTestApiへprepareWorkspaceを追加した。DocumentWorkspace・Geometry・読取サービス・Canvas interaction・presentationの五つの実ownerだけを保持し、withOwnersが機能固有のoptionsに接続する。全五ownerを既に受けていた11個のdriverにだけ適用し、55箇所の共有指定を一度の五指定へ整理する。driverの選択・生成位置・receiver・引数数、残る固有の式とcallbackをrootに残し、raw driver APIは変更しない。
+
+接続補助は条件付きcreateTestApiの内部で一度作る。ownerの内部状態は読まず、Object・callbackを包み直さず、モデルをコピーしない。呼出しごとに独立したoptionsを作り、明示された固有値の優先と元例外を保持する。新file・global state・全test registry・全体app contextは加えず、どのdriverを呼ぶかも補助側へ隠さない。通常起動、test query判定と__jot2dTestの公開手順は不変である。
+
+app.jsは702→692行（10行減）、非空白652→642行（10行減）、空行削減はない。root171文・324束縛と通常構築370非空白行、別名設定74行・bind8行・startup12行は不変。条件付きtest hooks149→139非空白行。残るoptionsの整形も含むため、行数だけで責務分離の大きさを評価しない。旧rootへの逆変換一致、BrowserTestApiの既存本体とscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+独立したheadless browserで旧／新appを起動し、19回のnative driver呼出しの引数key・値種別・共有参照関係と、204項目の公開APIの順序・descriptor・関数名／arityを比較して一致した。これは公開／生成の境界比較であり、全操作の検証の代わりとはしない。
+
+構文641ファイル・全単体2,748件・関連単体15件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存API本体とscript一覧不変を照合した。全E2E589件（50file、22.3m、exit 0）も成功。同じ713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を確認した。
+
+この単位の最新コードで全E2E589件が成功した。全体リファクタリングとmain反映は未完了で、全体目標とmain最後の方針を維持する。次は通常featureと条件付きtest組立ての残る意味のある依存境界を確認し、全機能を扱えるcontextや巨大な別rootへ集約しない。
+
+
 ### 作図featureの共有依存をBasicDrawingToolsへ集約（2026-11-30）
 
 開始基準developは3d3350d6dab359bcf05e561b62f689d29eb26ad7、作業branchはcodex/drawing-feature-assembly。開始週枠残量66%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
