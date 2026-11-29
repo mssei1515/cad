@@ -1399,3 +1399,74 @@ test('solver geometry uses the Kernel orientation default only for an omitted ar
   assert.throws(() => f.preparation.prepareGeometryForSolver({ get minLineLength() { throw marker; } }), error => error === marker);
   assert.equal(reads, 4);
 });
+
+function workspaceGeometryAuthoringRun(composed, failure) {
+  const f = projectionAuthoringFixture(true), w = f.w, order = [], marker = new Error('geometry authoring failed');
+  w.SketchProjectionEditing = f.probe.rawEditing; w.DrawingSnap = f.probe.rawSnap;
+  const documentWorkspace = { ...f.owners.documentWorkspace, workspace: { current: f.geometryOptions.currentScope }, geometryIds: f.ids,
+    sketches: { ...f.owners.documentWorkspace.sketches, assignSketchId: f.geometryOptions.assignSketchId } };
+  const interaction = f.owners.interaction, construction = { get enabled() { return f.geometryOptions.currentConstruction(); } };
+  const prepared = f.preparation.prepareGeometryForSolver({ minLineLength: 4 }, 1e-9);
+  const options = { documentWorkspace, interaction, construction,
+    hitEndpointPoint: f.geometryOptions.hitEndpointPoint, hitExplicitPoint: f.geometryOptions.hitExplicitPoint };
+  const step = name => { order.push(name); if (failure === name) throw marker; };
+  let actualGeometry;
+  const rawGeometry = w.GeometryCreation;
+  w.GeometryCreation = { ...rawGeometry, create(ports) {
+    step('geometry'); assert.equal(ports.currentScope, documentWorkspace.workspace.current); assert.equal(ports.ids, f.ids);
+    assert.equal(ports.assignSketchId, documentWorkspace.sketches.assignSketchId); assert.equal(ports.minLineLength, 4); assert.equal(ports.minArcLength, 4);
+    return actualGeometry = rawGeometry.create(ports);
+  }, createEndpointResolver(ports) {
+    step('endpoints'); assert.equal(ports.addPoint, actualGeometry.addPoint); assert.equal(ports.hitEndpointPoint, options.hitEndpointPoint);
+    assert.equal(ports.hitExplicitPoint, options.hitExplicitPoint); return rawGeometry.createEndpointResolver(ports);
+  } };
+  for (const [namespace, name] of [['SketchProjectionEditing', 'projection'], ['DrawingSnap', 'snap'], ['SplineCommand', 'spline'], ['LineCommand', 'line'], ['SlotConstruction', 'slot']]) {
+    const raw = w[namespace]; w[namespace] = { ...raw, create(ports) { step(name); return raw.create(ports); } };
+  }
+  function readAuthoring() {
+    'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); step('read-authoring');
+    const ports = { ...f.ports, ...f.owners }; delete ports.documentWorkspace; delete ports.interaction; return ports;
+  }
+  function build() {
+    if (composed) return prepared.createForWorkspace(options, readAuthoring);
+    const foundation = prepared.createGeometry({ currentScope: documentWorkspace.workspace.current, ids: f.ids,
+      assignSketchId: documentWorkspace.sketches.assignSketchId, currentConstruction: () => construction.enabled,
+      hitEndpointPoint: options.hitEndpointPoint, hitExplicitPoint: options.hitExplicitPoint });
+    const { geometry, createAuthoringWithProjectionForEditing } = foundation;
+    const result = createAuthoringWithProjectionForEditing({ documentWorkspace, interaction, ...readAuthoring() });
+    return { geometry, ...result };
+  }
+  const before = JSON.stringify(f.state.scope), ids = f.ids.snapshot(); f.state.ready = false;
+  let result;
+  if (failure) assert.throws(build, error => error === marker); else result = build();
+  assert.equal(JSON.stringify(f.state.scope), before); assert.deepEqual(f.ids.snapshot(), ids); assert.deepEqual(f.events, []);
+  f.state.ready = true;
+  if (failure) {
+    const pointer = { x: 8, y: 9 };
+    assert.deepEqual(f.preparation.preview.snapForDrawing(pointer), f.tools.snapForDrawing(pointer), 'failed reconstruction retains the completed authoring owner');
+  } else {
+    assert.equal(result.geometry, actualGeometry); assert.equal(typeof result.projectionEditing.synchronizeSketchProjectionMetadata, 'function');
+    if (composed) assert.ok(Object.isFrozen(result));
+    const endpoint = result.geometry.addPoint(0, 0, false, 'endpoint'), explicit = result.geometry.addPoint(10, 0);
+    f.state.endpoint = endpoint; result.authoring.tools.line.click({ x: 0, y: 0 }); assert.equal(result.authoring.tools.line.startPoint, endpoint);
+    f.state.endpoint = null; f.state.explicit = explicit; f.state.construction = true; result.authoring.tools.line.click({ x: 10, y: 0 });
+    const originalScope = f.state.scope, line = originalScope.lines[0]; assert.equal(line.p1, endpoint); assert.notEqual(line.p2, explicit); assert.equal(line.construction, true);
+    result.authoring.tools.line.reset(); f.state.scope = f.empty(); f.state.sketch = 'S2'; f.state.endpoint = f.state.explicit = null;
+    f.state.construction = false; result.authoring.tools.line.click({ x: 20, y: 0 }); result.authoring.tools.line.click({ x: 21, y: 0 });
+    assert.equal(f.state.scope.lines[0].sketchId, 'S2'); assert.equal(f.state.scope.lines[0].construction, false); assert.equal(f.state.scope.lines[0].length(), 4);
+    assert.equal(originalScope.lines[0], line); assert.equal(originalScope.lines.length, 1);
+    assert.deepEqual(f.preparation.preview.snapForDrawing({ x: 0, y: 0 }), result.authoring.snapForDrawing({ x: 0, y: 0 }));
+  }
+  return JSON.parse(JSON.stringify({ order, scope: f.state.scope, ids: f.ids.snapshot(), events: f.events }));
+}
+
+test('workspace drawing assembly shares native Geometry, endpoint resolver, Projection and authoring over live scope and Construction', () => {
+  const result = workspaceGeometryAuthoringRun(true); assert.deepEqual(result, workspaceGeometryAuthoringRun(false));
+  assert.deepEqual(result.order, ['geometry', 'endpoints', 'read-authoring', 'projection', 'snap', 'spline', 'line', 'slot']);
+});
+
+test('workspace drawing assembly preserves constructor and reader failure order without partial authoring publication or ID allocation', () => {
+  for (const failure of ['geometry', 'endpoints', 'read-authoring', 'projection', 'snap', 'spline', 'line', 'slot']) {
+    assert.deepEqual(workspaceGeometryAuthoringRun(true, failure), workspaceGeometryAuthoringRun(false, failure), failure);
+  }
+});

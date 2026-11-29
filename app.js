@@ -41,7 +41,7 @@
     applicationText,
   });
   const { workspace, parameters: parameterNamespace, sketches: sketchContext,
-    geometryIds, createReadContext } = documentWorkspace;
+    createReadContext } = documentWorkspace;
   const { createForWorkspace: createConstraintEditing, cancelConstraintTargetCommand, startDistanceValueInput,
     startDistanceResolution, updateConstraintButtons, commitNewConstraint, addConstraintIfMissing,
     addDistanceConstraintFromTarget } = window.ConstraintEditing.prepare();
@@ -203,7 +203,7 @@
     fromSelection: constraintOperandsFromSelection } = constraintOperandFeature;
   const { sameArcEndpoint } = constraintCandidates;
   const { operandElement } = constraintOperandValues;
-  const { minimumLength: MIN_LINE_LENGTH, createGeometry: createDrawingGeometry } = prepareDrawingGeometry(solver);
+  const { minimumLength: MIN_LINE_LENGTH, createForWorkspace: createDrawingAuthoring } = prepareDrawingGeometry(solver);
   const geometryDragPreparation = window.GeometryDragFeature.prepare();
   const { annotationDrag: constrainedAnnotationDrag, scopeQuery: solveScopeQuery, analysis: constraintAnalysis,
     redundancy: constraintRedundancy, createSolving, createLineCollapseQuery } = createSolveContext({
@@ -266,19 +266,18 @@
   const { createFrame: createCanvasFrame, placements: placementPreviewLayer } = prepareCanvasFrame(createPlacementPreview, () => ({
     annotations: annotationFeature.renderer, blockPlacementCommand, geometryInstanceCommand,
   }));
-  const { geometry: geometryCreation, createAuthoringWithProjectionForEditing: createAuthoringTools } = createDrawingGeometry({
-    currentScope: workspace.current, ids: geometryIds, assignSketchId: sketchContext.assignSketchId, currentConstruction: () => constructionCommand.enabled,
+  const { geometry: geometryCreation, authoring: authoringTools, projectionEditing: sketchProjectionEditing } = createDrawingAuthoring({
+    documentWorkspace, interaction: canvasInteraction, construction: constructionCommand,
     hitEndpointPoint: (x, y) => hitEndpointPoint(x, y), hitExplicitPoint: (x, y) => hitExplicitPoint(x, y),
-  });
-  const { authoring: authoringTools, projectionEditing: sketchProjectionEditing } = createAuthoringTools({
+  }, () => ({
     projectionFeature: sketchProjectionFeature, references: constraintReferences,
-    documentWorkspace, readServices: geometryReadServices, interaction: canvasInteraction, sessions: operationSessions, presentation, viewport,
+    readServices: geometryReadServices, sessions: operationSessions, presentation, viewport,
     annotationAnchors: annotationFeature.drawingAnchors,
     transientAuthoring, pushModelConstraint: constraintInsertion.push, addConstraintIfMissing,
     checkpoint: authoringCheckpoint,
     cancelConstraintTargetCommand, resetEditing: resetSplineEditing, resetBlankCandidate, updateToolbar, projection: sketchProjectionCommand, clearSelection,
     solveAndRefresh, recordHistory,
-  });
+  }));
   const { separateSharedSketchProjectionTargetPoints, synchronizeSketchProjectionMetadata } = sketchProjectionEditing;
   const { snap: drawingSnap, spline: { command: splineCommand }, snapConstraints, tools: basicDrawingTools } = authoringTools;
   const { clear: clearSnap } = drawingSnap;

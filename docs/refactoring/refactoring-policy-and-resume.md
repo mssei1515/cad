@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29の選択context menu準備単位ではapp.jsは1,121行、非空白725行。AST監査ではroot185文・355束縛、構築426非空白行とbind30行、別名・設定73行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の作図Geometry／authoring生成単位ではapp.jsは1,120行、非空白724行。AST監査ではroot184文・353束縛、構築425非空白行とbind30行、別名・設定73行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,23 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：選択context menuの候補・取消・描画順準備を集約（2026-11-29）
+### 最新：作図Geometryと投影・authoringの生成を集約（2026-11-29）
+
+開始基準developはc36a92b32479395f3708f48ccfe65d2928081eb2、作業branchはcodex/drawing-geometry-authoring。開始週枠残量84%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+BasicDrawingToolsのsolver長さpolicyにcreateForWorkspaceを加え、Geometry／端点resolverと、そのGeometryを使う投影編集・Snap・Spline・基本作図コマンドの生成をまとめた。Workspace.current、Geometry IDs、Sketch所属付与、Construction.enabledを既存ownerから接続する。rootの中間authoring factoryと未使用になったGeometry IDs別名を除き、同じ実Geometry・authoring・projectionEditingを返す。
+
+長さpolicyは従来どおりsolverから一度だけ準備する。後段の生成はGeometry→端点resolver→authoring options reader→投影編集→Snap→Spline→Line等の順を保つ。readerはbare・ゼロ引数、既存authoring factoryはbare・一引数で呼ぶ。ConstructionはGeometry操作時の現在値を読み、Workspace.currentと最後にactivateされたediting scopeを統一しない。共通ownerの既定接続は明示的なoptionsの上書きを許す。従来のcreateGeometry／createAuthoringWithProjectionForEditing等の単独APIは不変。
+
+Geometryのroot別名公開は全生成の成功後になるが、Babel scopeでGeometry／authoring／projectionEditingの全参照が新factory呼出しより後と確認した。除去したgeometryIds別名の旧読取りはGeometry生成の一か所だけ。既存のprepared authoring公開と投影metadata公開の段階を保持する。途中失敗では原例外を伝え、ID・モデルを更新せず、以前のauthoring参照を保持する。new global・mutable context・別のGeometry ownerは追加しない。
+
+app.jsは1,121→1,120行（1行減）、非空白725→724行（1行減）。空行整理はない。root185→184文・355→353束縛、構築106→105文・426→425行。別名73行・bind30行・test hooks151行は不変。旧BasicDrawingTools本体の逆変換一致、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native Geometry／投影／Snap／作図を使い、端点の同一性とexplicit pointの分離、Constructionとscope切替、長さpolicy、失敗した再生成での以前のauthoring保持、reader／各constructorの停止段階を比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,678件・関連単体69件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E146件（7file、2.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### 選択context menuの候補・取消・描画順準備を集約（2026-11-29）
 
 開始基準developは3a8dd9463e67105d0af1643f06b0dd893c1a448d、作業branchはcodex/context-selection-preparation。開始週枠残量84%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 
