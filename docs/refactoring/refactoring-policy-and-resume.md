@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のediting test bindings単位ではapp.jsは642行、非空白594行（八つの段階コメントを含む）。AST監査ではroot168文・315束縛、構築343非空白行とbind8行、別名・設定70行、条件付きtest hooks127行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
+2026-11-30のBlock layout ownership単位ではapp.jsは638行、非空白590行（八つの段階コメントを含む）。AST監査ではroot167文・315束縛、構築339非空白行とbind8行、別名・設定70行、条件付きtest hooks127行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,24 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### Blockレイアウトの生成とコマンド接続を所有者へ統合（2026-11-30）
+
+開始基準developは642dada66499328beb4ccc90983b6740e83088f9、作業branchはcodex/block-layout-ownership。開始週枠残量59%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+BlockEditingFeatureのprepared入口createForWorkspaceWithLayoutは、既存GeometryReadServicesを通じてBlockLayoutを一つ生成し、既存の編集・session・queryを組み立て、同じlayoutを公開する。createPlacementForLayoutはProperties panelと、保持するlayout／interactionのgeometry-mode判定・Selection clear／求解・履歴を既存配置factoryへ接続する。createCommandsForLayoutは同じ参照関係・注記boundsから選択queryを組み立て、Block完成処理へlayoutの境界照会を渡す。履歴callbackは生成時の値をdefaultにし、明示command optionは既存spread規則で上書きできる。新入口ではlayoutの境界照会を優先し、raw入口の明示注入APIはそのまま維持する。外部のInstance編集・Properties・drag・fixtureは公開された同じlayoutを共有する。
+
+レイアウトの生成位置だけを、read context生成直後からBlock featureの生成直前へ移す。native BlockLayoutの構築はreadonlyなcapabilityを捕捉するだけで、モデル／annotation bounds／catalogを照会せず、Geometry変更・UI・求解・履歴を実行しないことを確認する。実際の照会は従来どおり操作時であり、モデルやscopeのsnapshotを保持しない。配置、選択query、command、Viewの生成・公開・bind・開始の順序、Block sessionとWorkspace／bound editingの区別、実Geometry同一性、UI・保存v26を維持する。layoutの生成が失敗した場合は後続のBlock actorを生成せず、既存のView publicationも変更しない。新しいmutable slot・global・全機能contextは追加しない。
+
+配置は既存application/block_editing_feature.jsのまま、幾何照会の実装はgeometry/block_layout.jsに維持する。applicationの機能生成とgeometryの計算責務を混ぜず、新しいfile／loaderは追加しない。新APIの入口は増えるが、同じBlock featureに異なるlayoutを接続する余地を減らす。
+
+app.jsは642→638行（4行減）、非空白594→590行（4行減）、空行削減はない。root168→167文・315束縛、構築343→339非空白行。bind8行・別名設定70行・startup12行・条件付きtest hooks127行とroot可変参照／代入ゼロは不変。200〜500行の全体目標は未完了。
+
+既存の実Block actor・遅延Viewport・bound scope、配置anchorと直交回転・preview／pointer／Selection／ID共有・panel復元、権限拒否・取消・求解失敗・constructor失敗へ新経路を追加する。layoutのcold生成と同じcallbackの共有、後からのGeometry変更、独立sessionと失敗時の未公開状態も検証する。旧root／既存BlockEditingFeature本体への逆変換一致、GeometryReadServices／BlockLayout／Canvas／test publication／script一覧不変を照合する。
+
+構文641ファイル・全単体2,764件・関連単体46件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。Block固定・保存安全性・Document bookmarkを含む関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。native Block layout・編集actor・配置・選択・完成と既存product／test支援を含む39回の生成引数、公開test API204項目が旧／新一致。旧rootと既存BlockEditingFeature本体の逆変換一致、GeometryReadServices・BlockLayout・Canvas view・script一覧不変も照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）まで。この単位の関連検証と区別する。次も既存featureの状態とscopeの境界を優先し、constructor列挙の移動や大きなapp contextは作らない。
 
 ### 編集サービスとCanvasから拘束・Block・Offset支援を接続（2026-11-30）
 

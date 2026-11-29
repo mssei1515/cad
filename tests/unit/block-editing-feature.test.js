@@ -443,7 +443,7 @@ test('Block completion confirmation keeps the dialog receiver, one pending reque
 
 
 function workspacePlacementFixture(composed, probe = {}) {
-  probe.order = []; probe.ports = {}; probe.results = {}; let owners;
+  probe.order = []; probe.ports = {}; probe.results = {}; let owners, layoutPorts;
   function constructing(names, action) {
     const originals = new Map();
     for (const [namespace, name] of names) { const original = w[namespace]; originals.set(namespace, original);
@@ -467,20 +467,35 @@ function workspacePlacementFixture(composed, probe = {}) {
       readViewport: options.readViewport, activateScope: options.activateScope, reserveScopeSequences: options.reserveScopeSequences, createHistory: options.createHistory,
       interaction: { selection, lifecycle, access: { canCreateInActiveSketch: () => { ready(); return state.allowed; } } }, sessions: { preview, pointer },
       presentation: { setHint: (...args) => { ready(); events.push(['hint', ...args]); }, updateUI: () => { ready(); events.push('ui'); }, draw: () => { ready(); events.push('draw'); } } };
+    if (composed === 'layout') {
+      owners.readServices.createBlockLayout = function({ annotationBounds }) {
+        assert.equal(this, owners.readServices);
+        return w.BlockLayout.create({ catalog: options.catalog, projections: options.projections, instanceProjections: options.instances,
+          annotationBounds, hatchPrimitivesForScope: () => [] });
+      };
+      layoutPorts = { isGeometryMode: () => { ready(); return state.geometryMode; },
+        clearSelection: () => { events.push('clear'); selection.clear(); },
+        solveAndRefresh: label => { events.push(['solve', label]); if (state.solveError) throw state.solveError; },
+        recordHistory: label => events.push(['placement-history', label]) };
+      Object.assign(owners.interaction, { isGeometryMode: layoutPorts.isGeometryMode, clearSelection: layoutPorts.clearSelection });
+    }
     return constructing([['BlockDefinitionEditing', 'definition'], ['BlockEditorSession', 'session'], ['BlockEditingQueries', 'queries']],
-      () => probe.createWorkspace ? probe.createWorkspace(owners) : composed ? w.BlockEditingFeature.createForWorkspace(owners) : w.BlockEditingFeature.create(options));
+      () => probe.createWorkspace ? probe.createWorkspace(owners) : composed === 'layout'
+        ? w.BlockEditingFeature.prepareCommandsWithView().createForWorkspaceWithLayout({ ...owners, persistence: {}, annotationBounds: () => null, references: {},
+          solveAndRefresh: layoutPorts.solveAndRefresh, recordHistory: layoutPorts.recordHistory })
+        : composed ? w.BlockEditingFeature.createForWorkspace(owners) : w.BlockEditingFeature.create(options));
   } });
   assert.deepEqual(probe.order, ['definition', 'session', 'queries']); assert.deepEqual(f.events, []);
-  const layout = w.BlockLayout.create({ catalog: f.options.catalog, projections: f.options.projections, instanceProjections: f.options.instances,
+  const layout = composed === 'layout' ? f.feature.layout : w.BlockLayout.create({ catalog: f.options.catalog, projections: f.options.projections, instanceProjections: f.options.instances,
     annotationBounds: () => null, hatchPrimitivesForScope: () => [] });
   const input = { layout, isGeometryMode: () => { assert.equal(f.state.ready, true); return f.state.geometryMode; },
     clearSelection: () => { f.events.push('clear'); owners.interaction.selection.clear(); },
     isPropertiesCollapsed: () => { assert.equal(f.state.ready, true); return f.state.collapsed; },
     setPropertiesPanelCollapsed: value => { assert.equal(f.state.ready, true); f.state.collapsed = value; f.events.push(['panel', value]); },
-    solveAndRefresh: label => { f.events.push(['solve', label]); if (f.state.solveError) throw f.state.solveError; }, recordHistory: label => f.events.push(['placement-history', label]) };
+    solveAndRefresh: label => { f.events.push(['solve', label]); if (f.state.solveError) throw f.state.solveError; }, recordHistory: label => f.events.push(['placement-history', label]), ...layoutPorts };
   const { isPropertiesCollapsed, setPropertiesPanelCollapsed, ...placementInput } = input;
   const propertiesPanel = Object.freeze({ isPropertiesCollapsed, setPropertiesPanelCollapsed });
-  const placement = constructing([['BlockPlacementCommand', 'placement']], () => composed === 'properties' ? f.feature.createPlacementWithProperties({ ...placementInput, propertiesPanel }) : composed ? f.feature.createPlacement(input)
+  const placement = constructing([['BlockPlacementCommand', 'placement']], () => composed === 'layout' ? f.feature.createPlacementForLayout(propertiesPanel) : composed === 'properties' ? f.feature.createPlacementWithProperties({ ...placementInput, propertiesPanel }) : composed ? f.feature.createPlacement(input)
     : w.BlockPlacementCommand.create({ ...input, ...layout, canCreateInActiveSketch: owners.interaction.access.canCreateInActiveSketch,
       blockDefinitionById: f.options.catalog.blockDefinitionById, blockDefinitionScopeError: f.feature.queries.blockDefinitionScopeError,
       blockDefinitionDrawableSketchIds: f.options.catalog.blockDefinitionDrawableSketchIds, blockDefinitionGeometrySketchIds: f.options.catalog.blockDefinitionGeometrySketchIds,
@@ -493,7 +508,7 @@ function workspacePlacementFixture(composed, probe = {}) {
 }
 
 test('Block workspace composition preserves actual owners and construction stages and reads the late viewport only during session operations', () => {
-  for (const composed of [false, true, 'properties']) {
+  for (const composed of [false, true, 'properties', 'layout']) {
     const f = workspacePlacementFixture(composed), { ports, results } = f.probe;
     assert.deepEqual(f.probe.order, ['definition', 'session', 'queries', 'placement']);
     assert.equal(f.feature.editing, results.definition); assert.equal(f.feature.session, results.session); assert.equal(f.feature.queries, results.queries); assert.equal(f.placement, results.placement);
@@ -509,7 +524,7 @@ test('Block workspace composition preserves actual owners and construction stage
 });
 
 test('Block workspace placement shares preview, pointer, selection and IDs while preserving anchor, orthogonal rotation and panel restoration', () => {
-  for (const composed of [false, true, 'properties']) {
+  for (const composed of [false, true, 'properties', 'layout']) {
     const f = workspacePlacementFixture(composed); f.state.ready = true; const definition = scope('D1'); f.geometry(definition); f.document.blockDefinitions.push(definition);
     const source = JSON.stringify(definition), pointer = { x: 20, y: 30 }; f.owners.sessions.pointer.setLastPointer(pointer);
     f.placement.start('D1'); assert.equal(f.owners.interaction.lifecycle.mode, 'block-place'); assert.equal(f.state.collapsed, false); assert.equal(f.owners.sessions.preview.pointer, pointer);
@@ -537,7 +552,7 @@ test('Properties placement shares panel ports and preserves explicit callback ov
 });
 
 test('Block workspace placement preserves scope rejection, cancellation, partial state on solver exceptions and factory failure order', () => {
-  for (const composed of [false, true, 'properties']) {
+  for (const composed of [false, true, 'properties', 'layout']) {
     const f = workspacePlacementFixture(composed); f.state.ready = true; const definition = scope('D1'); f.geometry(definition); f.document.blockDefinitions.push(definition);
     f.state.allowed = false; f.placement.start('D1'); assert.equal(f.owners.interaction.lifecycle.mode, 'select'); assert.equal(f.state.collapsed, true);
     f.state.allowed = true; definition.parentDefinitionId = 'OTHER'; f.placement.start('D1'); assert.equal(f.owners.interaction.lifecycle.mode, 'select');
@@ -929,4 +944,48 @@ test('prepared Block Workspace retains ordered selection/dialog/command failures
   assert.throws(independent.update,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'updateBlockView' before initialization");
   assert.equal(Object.isFrozen(f.feature),true);assert.equal(f.workspace.current(),f.document);
  }finally{w.BlockSelectionQuery=original.query;w.BlockDefinitionCommand=original.definition;w.BlockCompletionCommand=original.completion;f.owners.presentation.createChoiceDialog=choice;}
+});
+
+
+test('owned Block layout is cold, shared by selection and commands, and observes later geometry without a second model or layout', () => {
+  const f = commandViewOwnersFixture('workspace'), p = w.BlockEditingFeature.prepareCommandsWithView();
+  const { selectionOptions, commandOptions, persistence } = f.assembly;
+  let made, builds = 0;
+  f.owners.readServices.createBlockLayout = function({ annotationBounds }) {
+    assert.equal(this, f.owners.readServices); assert.equal(annotationBounds, selectionOptions.annotationBounds); builds++;
+    return made = w.BlockLayout.create({ catalog: f.options.catalog, projections: f.options.projections,
+      instanceProjections: f.options.instances, annotationBounds, hatchPrimitivesForScope: () => [] });
+  };
+  const originals = { query: w.BlockSelectionQuery, definition: w.BlockDefinitionCommand, completion: w.BlockCompletionCommand }, ports = {};
+  for (const [key, namespace] of [['query', 'BlockSelectionQuery'], ['definition', 'BlockDefinitionCommand'], ['completion', 'BlockCompletionCommand']]) {
+    w[namespace] = { ...originals[key], create(input) { assert.equal(this, w[namespace]); ports[key] = input; return originals[key].create(input); } };
+  }
+  try {
+    f.events.length = 0; f.state.ready = false;
+    const feature = p.createForWorkspaceWithLayout({ ...f.owners, persistence, ...selectionOptions,
+      solveAndRefresh: f.input.solveAndRefresh, recordHistory: f.input.recordHistory });
+    assert.ok(Object.isFrozen(feature)); assert.equal(feature.layout, made); assert.equal(builds, 1); assert.deepEqual(f.events, []);
+    assert.notEqual(feature.session, f.feature.session); assert.equal(feature.session.current, null);
+    assert.throws(p.update, { name: 'ReferenceError' });
+    const { recordHistory: _commandHistory, ...remainingCommands } = commandOptions;
+    const result = feature.createCommandsForLayout({ ...remainingCommands, blockLocalGeometryBounds: () => assert.fail('layout ownership must win') });
+    assert.equal(ports.query.annotationBounds, selectionOptions.annotationBounds);
+    assert.equal(ports.completion.blockLocalGeometryBounds, feature.layout.blockLocalGeometryBounds);
+    assert.equal(ports.definition.recordHistory, f.input.recordHistory); assert.equal(ports.completion.recordHistory, f.input.recordHistory);
+    assert.ok(result.selectionQuery); assert.ok(result.commands.definition); assert.deepEqual(f.events, []); assert.equal(builds, 1);
+    f.state.ready = true;
+    const definition = scope('layout'); f.geometry(definition); f.document.blockDefinitions.push(definition);
+    const first = feature.layout.blockLocalGeometryBounds(definition); definition.lines[0].p2.x += 100;
+    const next = feature.layout.blockLocalGeometryBounds(definition); assert.ok(next.maxX > first.maxX);
+    assert.equal(builds, 1); assert.equal(f.workspace.current(), f.document); assert.equal(f.feature.session.current, null);
+  } finally { w.BlockSelectionQuery = originals.query; w.BlockDefinitionCommand = originals.definition; w.BlockCompletionCommand = originals.completion; }
+});
+
+test('failed owned layout construction leaves model, Block actors and deferred View publication untouched', () => {
+  const p = w.BlockEditingFeature.prepareCommandsWithView(), marker = new Error('layout failed'), probe = {};
+  probe.createWorkspace = options => p.createForWorkspaceWithLayout({ ...options, persistence: {}, references: {}, annotationBounds: () => null,
+    readServices: { ...options.readServices, createBlockLayout() { throw marker; } } });
+  assert.throws(() => workspacePlacementFixture(true, probe), error => error === marker);
+  assert.deepEqual(probe.order, []); assert.deepEqual(Object.keys(probe.results), []);
+  assert.throws(p.update, { name: 'ReferenceError', message: "Cannot access 'updateBlockView' before initialization" });
 });
