@@ -1,5 +1,18 @@
 # app.jsを起動・接続専用にする継続作業
 
+### app.jsの組立て段階と抽出跡の空行を整理（2026-11-30）
+
+開始基準developは1a47add311d38372755f11f45790b4c0c4437dd7、作業branchはcodex/app-composition-layout。開始週枠残量67%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+これまでの機能抽出跡の空行319行を除き、共有owner準備、Browser／Document、Canvas／editing、作図／scene、編集tool／view、context／input、条件付きtest、最終binding／startupの八つの段階コメントを追加した。並び替えや生成・bind・startの統合は行わず、rootの実行コードを維持する。読みやすさの整理であり、新しい責務分離や実行コード削減として数えない。
+
+app.jsは1,017→706行（311行減）。非空白648→656行はコメント八行の増加で、空行319行の削減と区別する。コメント・位置・parser metadataを除く全semantic ASTが完全一致する。root171文・325束縛、構築374非空白行・別名設定74行・bind8行・startup12行・test hooks149行は不変。model／UI／保存v26、既存module・raw APIと初期化順は不変。正式specの内部設計と整合し、spec変更は不要である。
+
+構文641ファイル・全単体2,744件・起動5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。semantic AST一致、既存script一覧と正式設計spec不変を照合した。この単位では全E2E未実施。
+
+200〜500行の全体目標は未完了。物理行だけで完成とは扱わず、現在の実質的な接続と条件付きtest組立ての責務を続けて再監査する。直近の全E2E589件成功は970d024までで、この関連検証と区別する。全体context・巨大な別rootや全test registryへ移すことで行数だけを満たさない。
+
+
 ### Canvas右クリック・通常入力の共有依存をscene入口へ集約（2026-11-30）
 
 開始基準developは02c29ad209ae9205595213e4c051eb762636bfa7、作業branchはcodex/canvas-interaction-wiring。開始週枠残量67%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。

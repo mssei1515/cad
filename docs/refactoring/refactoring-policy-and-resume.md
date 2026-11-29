@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のCanvas操作結線単位ではapp.jsは1,017行、非空白648行。AST監査ではroot171文・325束縛、構築374非空白行とbind8行、別名・設定74行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-30の組立て表示整理ではapp.jsは706行、非空白656行（八つの段階コメントを含む）。この単位は空行319行の整理とコメント追加であり、実行コードの削減ではない。AST監査ではroot171文・325束縛、構築374非空白行とbind8行、別名・設定74行、委譲0行、条件付きtest hooks149行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -97,6 +97,18 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
 ## 8. 再開地点（2026-11-29）
+
+### app.jsの組立て段階と抽出跡の空行を整理（2026-11-30）
+
+開始基準developは1a47add311d38372755f11f45790b4c0c4437dd7、作業branchはcodex/app-composition-layout。開始週枠残量67%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+これまでの機能抽出跡の空行319行を除き、共有owner準備、Browser／Document、Canvas／editing、作図／scene、編集tool／view、context／input、条件付きtest、最終binding／startupの八つの段階コメントを追加した。並び替えや生成・bind・startの統合は行わず、rootの実行コードを維持する。読みやすさの整理であり、新しい責務分離や実行コード削減として数えない。
+
+app.jsは1,017→706行（311行減）。非空白648→656行はコメント八行の増加で、空行319行の削減と区別する。コメント・位置・parser metadataを除く全semantic ASTが完全一致する。root171文・325束縛、構築374非空白行・別名設定74行・bind8行・startup12行・test hooks149行は不変。model／UI／保存v26、既存module・raw APIと初期化順は不変。正式specの内部設計と整合し、spec変更は不要である。
+
+構文641ファイル・全単体2,744件・起動5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。semantic AST一致、既存script一覧と正式設計spec不変を照合した。この単位では全E2E未実施。
+
+200〜500行の全体目標は未完了。物理行だけで完成とは扱わず、現在の実質的な接続と条件付きtest組立ての責務を続けて再監査する。直近の全E2E589件成功は970d024までで、この関連検証と区別する。全体context・巨大な別rootや全test registryへ移すことで行数だけを満たさない。
 
 ### Canvas右クリック・通常入力の共有依存をscene入口へ集約（2026-11-30）
 
