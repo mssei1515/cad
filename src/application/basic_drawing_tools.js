@@ -28,7 +28,14 @@
       const lengths = window.GeometryCreation.createLengthPolicy(solver.minLineLength,
         arguments.length < 2 ? window.GeometryKernel.MIN_ORIENTATION_LENGTH : minimumOrientationLength);
       function createGeometry(options) { return createPreparedGeometry({ ...lengths, ...options }); }
-      return Object.freeze({ minimumLength: lengths.minLineLength, createGeometry });
+      function createForWorkspace({ documentWorkspace, interaction, construction, ...options }, readAuthoring) {
+        const foundation = createGeometry({ currentScope: documentWorkspace.workspace.current, ids: documentWorkspace.geometryIds,
+          assignSketchId: documentWorkspace.sketches.assignSketchId, currentConstruction: () => construction.enabled, ...options });
+        const { geometry, createAuthoringWithProjectionForEditing } = foundation;
+        const authoring = createAuthoringWithProjectionForEditing({ documentWorkspace, interaction, ...readAuthoring() });
+        return Object.freeze({ geometry, ...authoring });
+      }
+      return Object.freeze({ minimumLength: lengths.minLineLength, createGeometry, createForWorkspace });
     }
     function createEditing(options) {
       const completed = requireComponent(authoring, "authoringTools").createEditing(options);
