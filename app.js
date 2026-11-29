@@ -236,7 +236,7 @@
     placement: dimensionPlacement, valueInput: dimensionInputController, bounds: canvasScene.bounds, minimumLineLength: MIN_LINE_LENGTH,
   });
 
-  const { annotations: annotationFeature, sceneHits: sceneHitPreparation, referenceImages: referenceImageFeature,
+  const { annotations: annotationFeature, createHitSceneForEditing: createSceneHitInteraction, referenceImages: referenceImageFeature,
     createFrameWithSelection: createCanvasFrame, placements: placementPreviewLayer } = createSceneLayers({
     scene: canvasScene, prepareHatchFrame, readHatchCommand: () => hatchCommand, blockPlacementCommand, geometryInstanceCommand,
     createAnnotations: createAnnotationFeature, editingScope: editingScopeBinding, recordHistory,
@@ -359,9 +359,8 @@
 
 
 
-  const sceneHitInteraction = sceneHitPreparation.createScene({
-    documentWorkspace, viewport, dimensionScope: dimensionPresentationScope, dimensions: dimensionDisplay, dimensionLabelForConstraint,
-    annotationBounds: annotationPreparation.annotationBounds, annotationSpatial: annotationFeature.spatial, operandValues: constraintOperandValues,
+  const sceneHitInteraction = createSceneHitInteraction({
+    annotationBounds: annotationPreparation.annotationBounds, operandValues: constraintOperandValues,
   });
   const { policy: { ordinarySelectionMode }, hitAnnotationElement } = sceneHitInteraction;
 
