@@ -1,5 +1,24 @@
 # Composition rootの残存責務と依存監査
 
+### 編集サービスとCanvasから拘束・Block・Offset支援を接続（2026-11-30）
+
+開始基準developはeb9ee341cfa101809f8e4b47578e9dac33694e96、作業branchはcodex/editing-test-bindings。開始週枠残量59%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+ConstraintTestDriver.createBrowserSupportForEditing、BlockTestDriver.createBrowserSupportForEditing、OffsetTestDriver.createForEditingは、既存SketchSolvingFeatureのediting recordとCanvas scene featureから必要な実actorだけを取得し、それぞれの従来入口をnamespaceのmemberとして呼ぶ。拘束支援はgeometry・scope query・求解・analysis・Solver・checkpoint・許容誤差とCanvas座標／寸法placement／Sketch表示／fit、Block支援はgeometry・Solver・求解とCanvas／placement／fit、Offset支援はgeometry・求解・checkpointとCanvas／Selection clear／fitを利用する。計28の対応付けを各支援が所有し、rootが個別に組み合わせる箇所を減らす。依存graph自体が28本減ったという意味ではない。
+
+editing recordの十参照とCanvas viewの十参照は拡張しない。通常機能の生成、実モデル・bound editing scopeとWorkspace.currentの区別、操作時query、既存factoryのreceiver・実引数・返値・元例外・生成順、公開test APIと保存v26を保つ。新しいmutable slot／model snapshot／globalや全driver registryは作らない。driver選択と固有のcommand・履歴・ファイル操作はrootが明示する。
+
+追加入口によるAPI面は増えるが、共有serviceの組み合わせを各fixture ownerへ集約する。配置は既存testingの三fileに留め、通常機能からtestingへの依存や新file／loaderを追加しない。単なるconstructor列挙の移動や一つの巨大なcontextへの統合は行わない。
+
+app.jsは645→642行（3行減）、非空白597→594行（3行減）、空行削減はない。root168文・315束縛、構築343非空白行・bind8行・別名設定70行・startup12行とroot可変参照／代入ゼロは不変。条件付きtest hooks130→127非空白行。200〜500行の全体目標は未完了。
+
+既存拘束の実Geometry／projection同一性・scope差替え・参照依存順序・強制commitのSolver復元・例外、Blockの実Geometry／live Solver・hover・投影寸法・入れ子constraint・placement・失敗、Offsetの実primitive／checkpoint／reload・Workspaceとbound editingの区別・selection／pointer／pending／scale変化・求解失敗へ新経路を加える。旧root／raw driver本体への逆変換一致、product editing record／Canvas view／test publication／script一覧不変も照合する。
+
+構文641ファイル・全単体2,762件・関連単体29件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。Block固定・保存安全性・Document bookmarkを含む関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。native factory31回の引数・公開test API204項目が旧／新一致。旧rootとraw driver本体の逆変換一致、product editing record・Canvas view・script一覧不変も照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）まで。この単位の関連検証とは区別する。次も既存featureが保持するscopeと依存の境界を優先し、各段階の初期化順を根拠なく変更しない。
+
+
 ### Document読込と編集resetの初期化手順を統合（2026-11-30）
 
 開始基準developは72d46d33c7c7b87702a28075a57e10552e122617、作業branchはcodex/document-load-lifecycle。週枠残量60%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。

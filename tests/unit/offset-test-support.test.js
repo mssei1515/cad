@@ -80,7 +80,11 @@ function workspaceSupportFixture(composed) {
   resetHistory:()=>stage('history'),solveAndRefresh:()=>stage('refresh'),canvas,document};
  const owners={documentWorkspace:{workspace:{current},sketches:{activeSketchId}},geometry,insertion:{push},offset,sourceSelection,
   solvePreparation:{precondition:prepare},solving:{solveSketchAndDependents:solve},checkpoint:{captureValues:capture},sessions:{pending,preview},presentation:{draw},viewport};
- const support=composed?w.OffsetTestDriver.createForWorkspace({...options,...owners}):w.OffsetTestDriver.createSupport({...options,
+ const { geometry: ownedGeometry, solving, checkpoint, viewport: ownedViewport, ...remainingOwners } = owners;
+ const { canvas: ownedCanvas, document: ownedDocument, clearSelection, fitAllGeometryToViewport, ...remainingOptions } = options;
+ const support=composed==='editing'?w.OffsetTestDriver.createForEditing(Object.freeze({geometry:ownedGeometry,solving,checkpoint}),
+  Object.freeze({view:{viewport:ownedViewport,canvas:ownedCanvas,document:ownedDocument,interaction:{clearSelection}},scene:{fit:{fitAllGeometryToViewport}}}),
+  {...remainingOwners,...remainingOptions}):composed?w.OffsetTestDriver.createForWorkspace({...options,...owners}):w.OffsetTestDriver.createSupport({...options,
   addPoint:geometry.addPoint,addLine:geometry.addLine,addCircle:geometry.addCircle,addArc:geometry.addArc,pushModelConstraint:push,currentScope:current,
   RadiusConstraint:g.RadiusConstraint,OffsetConstraint:g.OffsetConstraint,OffsetChainConstraint:g.OffsetChainConstraint,HorizontalConstraint:g.HorizontalConstraint,VerticalConstraint:g.VerticalConstraint,Line:g.Line,
   createOffsetGeometry:offset.createGeometry,preconditionNewConstraint:prepare,solveSketchAndDependents:solve,activeSketchId,snapshotModelState:capture,
@@ -93,7 +97,7 @@ function workspaceSupportFixture(composed) {
 
 test('workspace Offset support creates the same nine operations cold and delegates actual primitive construction, checkpoint and reload in order',()=>{
  const results=[];
- for(const composed of [false,true]){
+ for(const composed of [false,true,'editing']){
   const f=workspaceSupportFixture(composed);assert.equal(Object.isFrozen(f.support),true);assert.equal(Object.keys(f.support).length,9);
   const result=f.support.resetForOffsetConstraints();assert.equal(result.restoredCount,3);assert.deepEqual(Array.from(result.restoredTargets),[25,18,12]);
   assert.equal(f.state.model.constraints.filter(c=>c instanceof f.g.OffsetConstraint).length,3);
@@ -101,12 +105,12 @@ test('workspace Offset support creates the same nine operations cold and delegat
   const tail=f.events.filter(name=>['prepare','capture','solve','serialize','load','fit','draw'].includes(name));
   assert.deepEqual(tail,['prepare','prepare','prepare','capture','solve','serialize','load','fit','draw','serialize']);
   results.push(JSON.stringify({result,tail,ids:f.ids.snapshot()}));
- }assert.equal(results[1],results[0]);
+ }for(const result of results.slice(1))assert.equal(result,results[0]);
 });
 
 test('workspace Offset support retains live Workspace, selection, pointer, pending and viewport independently of the construction view',()=>{
  const results=[];
- for(const composed of [false,true]){
+ for(const composed of [false,true,'editing']){
   const f=workspaceSupportFixture(composed);const first=f.support.resetForOffsetUi();assert.equal(first.side.y,90);f.state.scale=3;
   const next=f.support.resetForOffsetDirection('horizontal');assert.equal(f.state.model.constraints[0] instanceof f.g.HorizontalConstraint,true);
   const source=f.state.model.lines[0];f.sourceSelection.add(source);f.preview.setPointer({x:0,y:6});f.pending.replace({type:'offset-value'});f.state.active=true;
@@ -116,11 +120,11 @@ test('workspace Offset support retains live Workspace, selection, pointer, pendi
   assert.equal(observation.toolActive,true);assert.equal(observation.previewDistance,6);assert.equal(f.support.offsetChainUiState().selectedCount,1);
   f.options.resetModelState();const cleared=f.support.offsetUiState();assert.equal(cleared.lineCount,0);assert.equal(cleared.pendingType,null);
   results.push(JSON.stringify({first,next,observation,cleared}));
- }assert.equal(results[1],results[0]);
+ }for(const result of results.slice(1))assert.equal(result,results[0]);
 });
 
 test('workspace Offset support propagates original preparation, capture, solve and load failures without later effects or hidden rollback',()=>{
- for(const composed of [false,true])for(const failAt of ['prepare','capture','solve','load']){
+ for(const composed of [false,true,'editing'])for(const failAt of ['prepare','capture','solve','load']){
   const f=workspaceSupportFixture(composed),error=new Error(failAt);f.state.failAt=failAt;f.state.error=error;
   assert.throws(()=>f.support.resetForOffsetConstraints(),value=>value===error);
   assert.equal(f.events.at(-1),failAt);assert.equal(f.state.model.constraints.filter(c=>c instanceof f.g.OffsetConstraint).length,3);

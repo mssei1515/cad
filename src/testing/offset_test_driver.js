@@ -255,6 +255,11 @@
     });
   }
 
+  function createForEditing({ geometry, solving, checkpoint }, { view, scene }, options) {
+    return window.OffsetTestDriver.createForWorkspace({ ...options, geometry, solving, checkpoint,
+      viewport: view.viewport, canvas: view.canvas, document: view.document, clearSelection: view.interaction.clearSelection,
+      fitAllGeometryToViewport: scene.fit.fitAllGeometryToViewport });
+  }
   function createForWorkspace({ documentWorkspace, geometry, insertion, offset, sourceSelection, solvePreparation,
     solving, checkpoint, sessions, presentation, viewport, ...options }) {
     const { RadiusConstraint, OffsetConstraint, OffsetChainConstraint, HorizontalConstraint, VerticalConstraint, Line } = window.GeometrySolver;
@@ -268,5 +273,5 @@
       offsetDistanceFromPointer: offset.plans.offsetDistanceFromPointer, pendingCommandSession: sessions.pending, addOffsetChainGeometry: sourceSelection.add,
       draw: presentation.draw, worldToCanvasScreen: viewport.worldToCanvasScreen });
   }
-  window.OffsetTestDriver = Object.freeze({ createForWorkspace, createSupport, createPrimitiveFixture, createUiFixture, createUiObservation, createDirectionFixture, createChainFixture, createChainObservation, createChainReload, createChainTargetEdit, createChainReselection });
+  window.OffsetTestDriver = Object.freeze({ createForEditing, createForWorkspace, createSupport, createPrimitiveFixture, createUiFixture, createUiObservation, createDirectionFixture, createChainFixture, createChainObservation, createChainReload, createChainTargetEdit, createChainReselection });
 })();
