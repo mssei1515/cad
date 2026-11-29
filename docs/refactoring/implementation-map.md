@@ -2417,3 +2417,8 @@ CanvasDisplay.prepareRenderingのHatch準備がprepareFrameWithPlacementsを公�
 ### Sketch Treeと削除操作の組立て
 
 SketchEditingFeature.prepareNavigationのbrowser編集APIのcreateTreeWithDeletionが、同じ実削除commandとTree／固定controlsを結線する。削除→remove取得→既存TreeWithFixedControlsの順で生成し、readerへicons／operand／削除commandを渡す。同じremoveを外部の操作portとTreeへ渡し、menuの開始とfixed selection生成はrootの元の段階に残す。既存の単独生成APIは維持する。
+
+
+### Workspaceのブラウザcontrols開始
+
+PresentationFeatureのToolbar WorkspaceのstartBrowserControlsが、既存のmenus／drawing開始からファイル出力、参照画像、Sketch作成、Sidebar、固定選択、拘束controls、layoutのwindow bindingまでを従来順で調整する。readerは各生成の元の段階で呼び、同じPNG commandを返す。モデル編集・保存・履歴や個々のcontrol状態は既存ownerに残す。

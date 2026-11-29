@@ -669,7 +669,7 @@ function workspaceControlsFixture(composed, failure = null, observe = {}, assemb
   close=controls.close;return controls;
  }
  const snapshot=()=>JSON.stringify({events,counts,listeners,menus:menus.map(m=>m.open)});
- return {...f,prepare,events,counts,listeners,menus,menuButton,browserWindow,marker,snapshot,get actualMenus(){return actualMenus;}};
+ return {...f,prepare,events,counts,listeners,menus,menuButton,browserWindow,marker,snapshot,input,get actualMenus(){return actualMenus;}};
 }
 
 test('workspace controls keep preparation separate from navigation and later startup over the actual menu and flyout owners',()=>{
@@ -834,6 +834,65 @@ test('Toolbar Workspace startup retains the existing repeat behavior and never r
   assert.equal(f.events.filter(e=>e==='editing create').length,1);assert.equal(f.nodes.get('undoBtn').count(),1);
  }
 });
+function browserStartupFixture(combined, failure) {
+ 'use strict';
+ const f=toolbarWorkspaceFixture(true,failure),toggleHandlers=[],attrs={},classes=new Set(),exportsOptions={},fixedOptions={},pngCommand={kind:'PNG'};
+ function step(name){f.events.push(name);if(name===failure)throw f.marker;}
+ const toggle={dataset:{},addEventListener(type,handler){assert.equal(this,toggle);toggleHandlers.push(handler);f.listeners.push(['sidebar-toggle',type]);},setAttribute(name,value){attrs[name]=value;}};
+ const app={classList:{contains:name=>classes.has(name),toggle(name,on){if(on)classes.add(name);else classes.delete(name);}}};
+ const get=f.document.getElementById,query=f.document.querySelector;
+ f.document.getElementById=id=>id==='toggleSideBtn'?toggle:get(id);
+ f.document.querySelector=selector=>selector==='.app'?app:query(selector);
+ vm.runInNewContext(fs.readFileSync('src/ui/sidebar_controller.js','utf8'),{window:f.w});
+ const sidebar=f.w.SidebarController;
+ f.w.SidebarController={create(options){assert.equal(this,f.w.SidebarController);assert.equal(options.document,f.document);assert.equal(options.setHint,f.feature.setHint);step('sidebar create');const native=sidebar.create(options);const owner={bind(){assert.equal(this,owner);assert.equal(arguments.length,0);step('sidebar bind');return native.bind();}};return owner;}};
+ const files={prepareExportControls(options){assert.equal(this,files);assert.equal(arguments.length,1);assert.equal(options,exportsOptions);step('exports prepare');return {
+  get png(){step('png');return {get command(){step('command');return pngCommand;}};},
+  get start(){step('exports start port');return function(){assert.equal(this,undefined);assert.equal(arguments.length,0);step('exports start');f.browserWindow.addEventListener('export',()=>{});};},
+ };}};
+ const images={bindControls(){assert.equal(this,images);assert.equal(arguments.length,0);step('images');f.document.addEventListener('paste',()=>{});}};
+ const createSketch=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);f.counts.createdSketch=(f.counts.createdSketch||0)+1;};
+ const tree={bindCreation(command){assert.equal(this,tree);assert.equal(arguments.length,1);assert.equal(command,createSketch);step('sketch bind');f.document.addEventListener('sketch-create',()=>command());}};
+ const readExports=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);assert.ok(f.probe.drawingBinding);step('exports options');return exportsOptions;};
+ const readFixedSelection=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);step('fixed options');return fixedOptions;};
+ const createFixedSelection=function(options){assert.equal(this,undefined);assert.equal(arguments.length,1);assert.equal(options,fixedOptions);step('fixed create');f.document.addEventListener('fixed-selection',()=>{});};
+ const bindConstraints=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);step('constraints');f.document.addEventListener('constraint-controls',()=>{});};
+ f.input.layout.bindWindow=function(){assert.equal(this,f.input.layout);assert.equal(arguments.length,0);step('window bind');f.browserWindow.addEventListener('resize',()=>{});};
+ const controls=f.prepare();
+ const run=()=>{
+  if(combined)return controls.startBrowserControls({files,readExports,images,tree,createSketch,createFixedSelection,readFixedSelection,bindConstraints});
+  controls.startWithDrawingTools();
+  const {png:{command},start}=files.prepareExportControls(readExports());start();images.bindControls();tree.bindCreation(createSketch);
+  f.w.SidebarController.create({document:f.document,setHint:f.feature.setHint}).bind();createFixedSelection(readFixedSelection());bindConstraints();f.input.layout.bindWindow();return command;
+ };
+ const snapshot=()=>JSON.stringify({events:f.events,listeners:f.listeners,counts:f.counts,nodes:[...f.nodes].map(([id,node])=>[id,node.count()]),toggleBindings:toggleHandlers.length,attrs,collapsed:classes.has('side-collapsed')});
+ return {...f,controls,run,snapshot,pngCommand,toggleHandlers,attrs,classes};
+}
+
+test('browser Workspace startup retains native menu/Toolbar/Sidebar behavior, call contracts and actual PNG identity',()=>{
+ const snapshots=[];
+ for(const combined of [false,true]){
+  const f=browserStartupFixture(combined);assert.equal(f.probe.drawing,undefined);assert.equal(f.toggleHandlers.length,0);
+  assert.equal(f.run(),f.pngCommand);
+  assert.deepEqual(f.events.slice(-14),['exports options','exports prepare','png','command','exports start port','exports start','images','sketch bind','sidebar create','sidebar bind','fixed options','fixed create','constraints','window bind'].slice(-14));
+  assert.equal(f.toggleHandlers.length,1);f.toggleHandlers[0]();assert.equal(f.classes.has('side-collapsed'),true);assert.equal(f.attrs['aria-label'],'サイドバーを開く');
+  f.document.dispatch('sketch-create');assert.equal(f.counts.createdSketch,1);assert.equal(f.nodes.get('toolHatch').dispatch(),f.result);
+  snapshots.push(f.snapshot());
+ }
+ assert.equal(snapshots[1],snapshots[0]);
+});
+
+test('browser Workspace startup stops at original errors while preserving every prior listener and partial start',()=>{
+ for(const stage of ['menu start','parameters','blocks','drawing create','drawing bind','drawing-partial','exports options','exports prepare','png','command','exports start port','exports start','images','sketch bind','sidebar create','sidebar bind','fixed options','fixed create','constraints','window bind']){
+  const snapshots=[];
+  for(const combined of [false,true]){
+   const f=browserStartupFixture(combined,stage);assert.throws(f.run,error=>error===f.marker);snapshots.push(f.snapshot());
+  }
+  assert.equal(snapshots[1],snapshots[0],stage);
+ }
+});
+
+
 })();
 
 test('toolbar icon composition stays lazy, returns the actual View API and shares current SVG and constraint classification',()=>{
