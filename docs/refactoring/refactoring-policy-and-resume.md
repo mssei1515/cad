@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-29の派生編集commit公開単位ではapp.jsは1,073行、非空白694行。AST監査ではroot175文・348束縛、構築406非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29の寸法drag完了公開単位ではapp.jsは1,073行、非空白694行。AST監査ではroot175文・348束縛、構築406非空白行とbind21行、別名・設定71行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -98,7 +98,19 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 ## 8. 再開地点（2026-11-29）
 
-### 最新：派生Instanceのdraft commitと編集公開を生成ownerへ移管（2026-11-29）
+### 最新：寸法dragの完了公開と参照先を既存drag準備ownerへ移管（2026-11-29）
+
+開始基準developは0dcd8a6e08942bb3d6f0b7b6251caa8ae73c85dd、作業branchはcodex/dimension-drag-publication。開始週枠残量76%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+GeometryDragFeature.prepareが寸法dragの完了済みcommandを保持し、readDraggedDimensionとresetDimensionDragを公開する。Geometry本体、constraint input、Dimension command getter、Block entryと戻り値freezeの完了後だけ公開先を更新する。途中失敗時は以前の公開先を保ち、Geometry本体の先行公開時機は従来どおり維持する。未公開時のdimensionDragのReferenceErrorと、公開済みundefined／nullのTypeErrorを区別する。prepareごとの独立したholderであり、モデル・sessionは複製しない。
+
+rootの三つのreset矢印と一つのconstraint参照矢印を、この既存ownerのAPIへ接続した。実commandをmember呼出しするreceiver、引数ゼロ、返却値・原例外とliveなconstraint参照を維持する。raw factoryの生成本体は変更しない。app.jsは1,073→1,073行（増減0）、非空白694→694行（増減0）。root175文・348束縛、構築406非空白行・bind21行・別名71行・test hooks151行も不変。後段のdimensionDragを生成前に捕捉するcallbackは四つからゼロになった。rootの逆変換と新規未束縛参照なし、生成本体の不変、Block／freeze後の公開を照合した。行数削減の成果とは扱わず、200〜500行の全体目標は未完了。
+
+native Geometry／Dimension／Blockの既存比較テストへ、生成途中のguardと操作中の同じconstraint参照を追加した。別の境界テストでzero-argument member呼出し・liveな値・原例外・input／command getter／Block生成失敗時の以前の公開先・次世代更新・prepare間の独立性・公開済み不正値を検証した。既存applicationの生成ownerを利用するためフォルダ構造は変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,706件・関連単体24件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E167件（5file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+### 派生Instanceのdraft commitと編集公開を生成ownerへ移管（2026-11-29）
 
 開始基準developは8f4fd7693cb80577e8458c7f821765145e3534b4、作業branchはcodex/derived-editing-lifecycle。開始週枠残量77%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
 

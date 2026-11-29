@@ -3,6 +3,7 @@
   "use strict";
   function prepare() {
     let feature = null;
+    let completedDimensionCommand;
     function requireFeature(binding) {
       if (!feature) throw new ReferenceError(`Cannot access '${binding}' before initialization`);
       return feature;
@@ -25,8 +26,16 @@
       const feature = createWithConstraintInputForWorkspace(options);
       const { command: dimensionCommand } = feature.dragging;
       const blockDragging = feature.geometry.createBlockEntry();
-      return Object.freeze({ ...feature, dimensionCommand, blockDragging });
+      const completed = Object.freeze({ ...feature, dimensionCommand, blockDragging });
+      completedDimensionCommand = { value: completed.dimensionCommand };
+      return completed;
     }
+    function requireDimensionCommand() {
+      if (completedDimensionCommand === undefined) throw new ReferenceError("Cannot access 'dimensionDrag' before initialization");
+      return completedDimensionCommand.value;
+    }
+    function readDraggedDimension() { return requireDimensionCommand().constraint; }
+    function resetDimensionDrag() { return requireDimensionCommand().reset(); }
     function build(...args) {
       const { build } = requireFeature("buildDragSession");
       return build(...args);
@@ -39,7 +48,7 @@
       isDraggingCenter(point) { return requireFeature("geometryDrag").command.isCenter(point); },
     });
     return Object.freeze({ createForWorkspace: createPreparedWorkspace, createForWorkspaceWithProjection: createWorkspaceWithProjection,
-      createWithConstraintInputForWorkspace, createPointerEntriesForWorkspace, build, begin, reset, queries });
+      createWithConstraintInputForWorkspace, createPointerEntriesForWorkspace, readDraggedDimension, resetDimensionDrag, build, begin, reset, queries });
   }
   function create({ solver, currentScope, activeSketchId, sketchSolveVariables, sketchSolveConstraints, solveSketchById,
     viewScale, arcEndpointPoint, acceptError, previewMaxModelError,
