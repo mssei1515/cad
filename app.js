@@ -715,18 +715,16 @@
 
 
 
-  const sketchDeletionCommand = sketchEditing.createDeletionForEditing({
+
+
+  const { remove: deleteSketch, icons: toolbarIcons, createFixedSelection, tree: { view: sketchTreeView } } = sketchEditing.createTreeWithDeletion({
     deletion: deletionFeature, guardDimensionSymbolDeletion, solveState: sketchSolveResultState,
     solving: sketchSolving, analysis: constraintAnalysis,
-  });
-  const { remove: deleteSketch } = sketchDeletionCommand;
-
-
-  const { icons: toolbarIcons, createFixedSelection, tree: { view: sketchTreeView } } = sketchEditing.createTreeWithFixedControls({
+  }, {
     toolbar: toolbarPresentation, createFixed: createFixedForWorkspace,
   }, () => ({
     projection: sketchProjectionFeature, selectionHighlight, deleteElements, commitNewConstraint, solveAndRefresh,
-  }), (toolbarIcons, fixedOperandCommand) => ({
+  }), (toolbarIcons, fixedOperandCommand, sketchDeletionCommand) => ({
     document, window, selectionHighlight,
     selection: propertiesSelection, analysis: constraintAnalysis, redundancy: constraintRedundancy, referenceState: referenceConstraintState,
     projection: sketchProjectionFeature, icons: toolbarIcons, feedback: authoringFeedback, fixedState: fixedStateQueries,
