@@ -1073,18 +1073,20 @@ function preparedWorkspaceFixture(composed, probe) {
   }
   let prepared, controls, color, display, workspace, scene, placement, binding, png;
   try {
-    if (composed) { prepared = w.CanvasDisplay.prepareForWorkspace({ canvas: f.canvas, document: f.document, window: f.browser, ctx: f.ctx, documentWorkspace, readServices, interaction, sessions, presentation }); controls = prepared.controls; color = prepared.canvasThemeColor; }
+    if (composed) { prepared = (probe.lifecycle || w.CanvasDisplay).prepareForWorkspace({ canvas: f.canvas, document: f.document, window: f.browser, ctx: f.ctx, documentWorkspace, readServices, interaction, sessions, presentation }); controls = prepared.controls; color = prepared.canvasThemeColor; }
     else { controls = w.CanvasViewControls.create({ document: f.document, window: f.browser, setHint: presentation.setHint, draw: presentation.draw }); color = value => w.CanvasThemeColors.color(value, settings.theme); }
     assert.deepEqual(probe.order, ['controls']); assert.deepEqual(f.reads, []);
     const displayOptions = { initialScale: 2, minLength: 1e-6, fitVisibleGeometry: () => true, flushPointerMoves: () => f.calls.push('flush'), syncDimensionValueInput: () => f.calls.push('sync') };
+    if (probe.lifecycle) delete displayOptions.syncDimensionValueInput;
     if (probe.configureDisplay) probe.configureDisplay(displayOptions);
-    display = composed ? (composed === 'scale' ? prepared.createForBrowser(displayOptions) : prepared.createForEditing(displayOptions)) : w.CanvasDisplay.create({ ...displayOptions, canvas: f.canvas, document: f.document, minZoom: .002, maxZoom: 20000000, draw: presentation.draw, setHint: presentation.setHint });
+    display = composed ? (composed === 'scale' || probe.lifecycle ? prepared.createForBrowser(displayOptions) : prepared.createForEditing(displayOptions)) : w.CanvasDisplay.create({ ...displayOptions, canvas: f.canvas, document: f.document, minZoom: .002, maxZoom: 20000000, draw: presentation.draw, setHint: presentation.setHint });
     if (probe.afterDisplay) probe.afterDisplay(display);
     const dimensionInput = { syncHighlight() {}, scheduleFrame() {}, evaluateDimensionExpressionDraft: (_c,text) => Number(text), expressionFromUserInput: text => text,
       cancelPendingCommand() {}, startDistanceValueInput() {}, submitOffsetValue() {}, submitDistanceValue() {} };
     if (probe.configureInput) probe.configureInput(dimensionInput);
     const workspaceOptions = { dimensionScene: { onExpressionMark() {} }, dimensionInput, drawCanvas: () => f.calls.push('content'), closeContextMenu: () => f.calls.push('close'), applySketchTreeWidth: () => f.calls.push('tree') };
-    const createWorkspace = options => composed === 'browser' ? display.createEditingWorkspaceForBrowser(options) : display.createEditingWorkspace(options);
+    const createWorkspace = options => probe.lifecycle ? display.createWorkspaceForPanel(probe.panel || w.CanvasWorkspaceLayout.prepare({ document: f.document }), options)
+      : composed === 'browser' ? display.createEditingWorkspaceForBrowser(options) : display.createEditingWorkspace(options);
     const buildWorkspace = probe.wrapWorkspace ? options => probe.wrapWorkspace(createWorkspace, options, f.document) : createWorkspace;
     workspace = buildWorkspace(composed ? workspaceOptions : { ...workspaceOptions,
       dimensionScene: { ...workspaceOptions.dimensionScene, currentLines: () => documentWorkspace.workspace.current().lines, minLineLength: 1e-6, canvasThemeColor: color, appearance: readServices.dimensionAppearance, sketches: seed.sketches },
@@ -1538,4 +1540,54 @@ test('owned placement preview captures the projection function without drawing e
   const layer = f.workspace.createPlacementPreview(inherited);
   assert.throws(() => layer.drawBlockPlacementPreview(), error => error.name === 'TypeError');
   owned.drawBlockPlacementPreview(); assert.equal(gets, 1);
+});
+
+test('prepared Canvas input publishes after the Properties panel and drives native input through live pending and zoom', () => {
+  const lifecycle = sceneWindow.CanvasDisplay.prepare(), classes = new Set(), phases = [];
+  const cold = () => { for (const name of ['syncDimensionValueInput', 'hideDimensionValueInput']) assert.throws(() => lifecycle[name](), { name: 'ReferenceError', message: `Cannot access '${name}' before initialization` }); };
+  cold();
+  const input = { hidden: true, value: '', style: { setProperty() {} }, classList: { contains: name => classes.has(name), remove: name => classes.delete(name), toggle: (name, on) => on ? classes.add(name) : classes.delete(name) }, addEventListener() {} };
+  const shell = { hidden: true, style: { setProperty() {} } }, probe = { lifecycle,
+    configureOwners({ f }) {
+      const get = f.document.getElementById;
+      f.document.getElementById = function(id) { return id === 'dimensionValueInput' ? input : id === 'dimensionValueInputShell' ? shell : get.call(this, id); };
+      const panel = sceneWindow.CanvasWorkspaceLayout.prepare({ document: f.document });
+      probe.panel = { createWorkspace(factory, options) { cold(); const workspace = panel.createWorkspace(factory, options); cold(); phases.push('panel-complete'); return workspace; } };
+    },
+    beforeCreate(name) { if (['controls','viewport','navigation','zoom','surface','export','layout','dragPointer','dimensions','input'].includes(name)) cold(); },
+  };
+  const f = preparedWorkspaceFixture(true, probe);
+  assert.deepEqual(probe.order, preparedWorkspaceFixture('browser').probe.order); assert.deepEqual(phases, ['panel-complete']);
+  assert.equal(f.workspace.dimensions.element, input); assert.equal(input.hidden, true);
+  const g = sceneWindow.GeometrySolver, target = { kind: 'point-point', p1: new g.Point('A', 0, 0), p2: new g.Point('B', 100, 0), value: 100 };
+  const dimension = f.workspace.dimensions.display.placement.dimensionFromAnchor(target, { x: 50, y: 20 });
+  const pending = { type: 'distance-value', target, dimension, buffer: '11' }; f.pending.replace(pending);
+  assert.equal(lifecycle.syncDimensionValueInput(), undefined); assert.equal(input.value, '11'); assert.equal(input.hidden, false);
+  pending.buffer = '12'; f.probe.ports.zoom.applyPercent(200); assert.equal(input.value, '12'); assert.equal(f.display.viewport.scale, 4);
+  pending.buffer = 'invalid'; lifecycle.syncDimensionValueInput(); assert.equal(classes.has('is-invalid'), true);
+  lifecycle.hideDimensionValueInput(); assert.equal(input.hidden, true); assert.equal(shell.hidden, true); assert.equal(classes.has('is-invalid'), false);
+  f.pending.replace(null); lifecycle.syncDimensionValueInput(); assert.equal(input.hidden, true);
+});
+
+test('prepared Canvas input retains completed callbacks after panel or getter failure and preserves bare calls and invalid values', () => {
+  const lifecycle = sceneWindow.CanvasDisplay.prepare(), f = preparedWorkspaceFixture(true, { lifecycle }), marker = new Error('input publication'), value = {}, calls = [];
+  const controller = { hide() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); calls.push('hide'); return value; }, sync() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); calls.push('sync'); if (calls.fail) throw marker; return value; } };
+  const workspace = { dimensions: { input: { controller } } }, one = {}, two = {};
+  const panel = { createWorkspace(factory, ...options) { assert.equal(this, panel); assert.equal(factory, f.display.createEditingWorkspaceForBrowser); assert.deepEqual(options, [one, two]); return workspace; } };
+  assert.equal(f.display.createWorkspaceForPanel(panel, one, two), workspace); assert.deepEqual(calls, []);
+  const { syncDimensionValueInput: sync, hideDimensionValueInput: hide } = lifecycle;
+  assert.equal(sync.name, 'syncDimensionValueInput'); assert.equal(hide.name, 'hideDimensionValueInput'); assert.equal(sync.length, 0); assert.equal(hide.length, 0);
+  assert.equal(sync.call({}, 'ignored'), value); assert.equal(hide.call({}, 'ignored'), value);
+  calls.fail = true; assert.throws(sync, error => error === marker); calls.fail = false;
+  for (const failing of [
+    { createWorkspace() { throw marker; } },
+    { createWorkspace() { return { dimensions: { input: { controller: { get hide() { throw marker; } } } } }; } },
+    { createWorkspace() { return { dimensions: { input: { controller: { hide: controller.hide, get sync() { throw marker; } } } } }; } },
+  ]) { assert.throws(() => f.display.createWorkspaceForPanel(failing), error => error === marker); assert.equal(sync(), value); assert.equal(hide(), value); }
+  const independent = sceneWindow.CanvasDisplay.prepare(); assert.throws(independent.syncDimensionValueInput, error => error.name === 'ReferenceError');
+  for (const invalid of [undefined, null]) {
+    f.display.createWorkspaceForPanel({ createWorkspace() { return { dimensions: { input: { controller: { hide: invalid, sync: invalid } } } }; } });
+    assert.throws(sync, { name: 'TypeError', message: 'syncDimensionValueInput is not a function' });
+    assert.throws(hide, { name: 'TypeError', message: 'hideDimensionValueInput is not a function' });
+  }
 });

@@ -5,6 +5,23 @@
 
 
 
+
+## Canvas寸法入力の完成公開と同期・非表示の所有（2026-11-29）
+
+CanvasDisplay.prepareは寸法入力のsyncDimensionValueInput／hideDimensionValueInputを先に返し、Canvas／Properties panelを含むWorkspaceの生成完了後に実Controllerのhide・syncだけを取得して公開する。app.jsの後段変数参照を読む三つのsync callbackと一つのhide callbackを除き、Canvas生成の同期接続も同じportへ集約した。入力Controller・DOM・モデルを複製せず、新しいglobal・汎用setter・app全体contextは設けない。追加状態は同じprepareに閉じた二つの完成関数参照だけで、入力値やscopeのcacheではない。
+
+preparedなcreateForBrowserは既存createForBrowserを呼び、通常のsync callbackを接続する。返すcreateWorkspaceForPanel(panel, ...options)はpanel.createWorkspaceへ既存browser Workspace factoryとoptionsを渡す。panelのreceiverと引数、native ViewControls→Viewport→Surface／Layout→Dimensions→Inputの生成順、PropertiesPanelの完成公開を保つ。panelから実Workspaceが返った後でhide・syncを取得し、両方の取得成功後に公開する。返すWorkspaceと内包actorは元の実体である。通常起動では後続のroot別名抽出は不変な公開data fieldだけを読むため、間に操作が発火しない。
+
+公開前は従来のsyncDimensionValueInput／hideDimensionValueInput初期化前ReferenceErrorを維持する。公開後は取得済みの実関数をbare・ゼロ引数で呼び、返値と元例外をそのまま返す。panel生成やhide／sync取得失敗では前の完成参照を保つ。正常に取得したundefined／nullは未完成状態と区別し、操作時の元のTypeError名を維持する。個別prepareの状態は独立し、既存のraw prepareForWorkspace／create APIと明示sync注入を変更しない。
+
+寸法入力のPending読取り、数式検証、Canvas座標への配置、ズーム後の再同期、非表示時のinvalid表示解除は実DimensionInputController／Viewの責務に残る。低水準CanvasDisplay／DimensionInput／PropertiesPanelの生成・Controller本体は逆変換照合で不変。生成→公開→bind／startの順、UI・履歴・保存形式v26を維持する。既存application ownerへ生成の完成管理を集めるためフォルダ移動は不要。
+
+app.jsは1,166→1,166行（0行変化）、非空白733行。root198文・359→360束縛、構築109→110文・421→422行、別名75→74行・bind35行・test hooks151行。準備factoryの別名一つが増えるが、rootの後段sync／hide参照と完成管理はCanvas ownerへ移る。新しい未束縛参照・root可変状態は追加しない。200〜500行の目標は未完了。
+
+関連単体72件が成功。実WorkspaceとProperties panelを使い、panel内部の生成完了時点でも未公開であることとnative生成順の一致、実入力・Pendingの変更・ズーム後の同期・invalid／非表示を確認した。panelのreceiver・factoryとvariadic options・Workspace同一性、bare呼出し・引数／返値・元例外、panel／getter失敗時の前回保持、別prepareの分離とinvalid callbackも検証した。
+
+構文639ファイル・全単体2,668件・関連単体72件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E175件（7file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## 停止checkpoint：週枠残量49%・最新全E2E成功（2026-11-12）
 
 週枠usedPercent 51・残量49%を確認し、合意した「残量50%未満」の停止条件を満たしたため、新しい責務分離を停止した。残量回復後にユーザーの再開指示で再開する。無料reset creditは使用していない。200〜500行の目標と責務境界を縮小せず、全体完了とはしない。

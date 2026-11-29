@@ -10,7 +10,7 @@
 
 ユーザーは長時間の段階的な実装を許可している。「無理に終わらせる必要はない」「今後の開発に過不足なく良い単位で分離する」が最新方針であり、残りクレジットに合わせて設計を急いだり、分離数を固定したりしない。
 
-2026-11-11の最新再開指示に従い、週枠の残量が50%を下回った時点で新たな分離を停止する。残量はusage toolの100−usedPercentとして確認する。停止時は現在の単位の検証・Commit・Pushを終え、developの後にmainへ反映して同期する。全体目標や責務境界を縮小しない。直前の5%条件と停止checkpointは過去の記録として扱う。
+2026-11-29の最新再開指示に従い、週枠の残量が2%を下回った時点で新たな分離を停止する。残量はusage toolの100−usedPercentとして確認する。停止時は現在の単位の検証・Commit・Pushを終え、developの後にmainへ反映して同期する。全体目標や責務境界を縮小しない。以前の50%／5%条件と停止checkpointは過去の記録として扱う。
 
 ## 2. 維持するもの
 
@@ -54,7 +54,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-12のCanvas読取り接続単位ではapp.jsは1,166行、非空白733行。AST監査ではroot198文・359束縛、構築421非空白行とbind35行、別名・設定75行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標は未完了で、残量条件による停止checkpointである。最新の検証・基準ref・作業場所はsection 8を参照する。
+2026-11-29のCanvas寸法入力単位ではapp.jsは1,166行、非空白733行。AST監査ではroot198文・360束縛、構築422非空白行とbind35行、別名・設定74行、委譲0行、条件付きtest hooks151行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時実行callbackや初期化順の安全性を単独で証明しない。全体目標はactive・未完了で、最新の残量2%条件で再開している。最新の検証・基準ref・作業場所はsection 8を参照する。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -71,7 +71,7 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 ## 6. 実装・検証・履歴の進め方
 
 - サブエージェントは使わない（ユーザーの明示指示）。
-- 2026-11-11の最新指示による停止条件は週枠残量50%未満。直前の5%条件や以前の70%／60%条件は過去の記録として扱う。停止時は検証・Commit・Push後、develop先行・main最後・両ブランチ同期の手順を守る。
+- 2026-11-29の最新指示による停止条件は週枠残量2%未満。以前の50%／5%／70%／60%条件は過去の記録として扱う。停止時は検証・Commit・Push後、develop先行・main最後・両ブランチ同期の手順を守る。
 - 開始時にAGENTS.md、Gitのbranch／status、関連仕様・テストを確認する。既存の無関係な変更を混ぜない。
 - 責務としてまとまった単位で実装し、差分を確認し、関連仕様を更新して検証・Commit・Pushする。将来の原因調査で区切りを追える履歴を残す。
 - 構文は`npm run check`、単体は`npm run test:unit`。関連E2Eを実施し、全体完了前には全体E2Eも確認する。
@@ -96,9 +96,29 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 仕様と実装配置が一致し、未解決の不具合・未検証項目を隠していない。
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
-## 8. 再開地点（2026-11-12）
+## 8. 再開地点（2026-11-29）
 
-### 最新：停止checkpoint：週枠残量49%・最新全E2E成功（2026-11-12）
+### 最新：Canvas寸法入力の完成公開と同期・非表示の所有（2026-11-29）
+
+開始基準はlocal／originのmain・developが一致したbb01203bedfe469959fb57ce89eda593d7531a91、作業branchはcodex/canvas-dimension-input-lifecycle。開始週枠usedPercent 7・残量93%。最新の停止条件は残量2%未満で、mainは停止時または全体完了時の最後に反映する。11月12日の全E2E589件成功は当時のコードに対する記録で、今回の変更へ流用しない。
+
+CanvasDisplay.prepareは寸法入力のsyncDimensionValueInput／hideDimensionValueInputを先に返し、Canvas／Properties panelを含むWorkspaceの生成完了後に実Controllerのhide・syncだけを取得して公開する。app.jsの後段変数参照を読む三つのsync callbackと一つのhide callbackを除き、Canvas生成の同期接続も同じportへ集約した。入力Controller・DOM・モデルを複製せず、新しいglobal・汎用setter・app全体contextは設けない。追加状態は同じprepareに閉じた二つの完成関数参照だけで、入力値やscopeのcacheではない。
+
+preparedなcreateForBrowserは既存createForBrowserを呼び、通常のsync callbackを接続する。返すcreateWorkspaceForPanel(panel, ...options)はpanel.createWorkspaceへ既存browser Workspace factoryとoptionsを渡す。panelのreceiverと引数、native ViewControls→Viewport→Surface／Layout→Dimensions→Inputの生成順、PropertiesPanelの完成公開を保つ。panelから実Workspaceが返った後でhide・syncを取得し、両方の取得成功後に公開する。返すWorkspaceと内包actorは元の実体である。通常起動では後続のroot別名抽出は不変な公開data fieldだけを読むため、間に操作が発火しない。
+
+公開前は従来のsyncDimensionValueInput／hideDimensionValueInput初期化前ReferenceErrorを維持する。公開後は取得済みの実関数をbare・ゼロ引数で呼び、返値と元例外をそのまま返す。panel生成やhide／sync取得失敗では前の完成参照を保つ。正常に取得したundefined／nullは未完成状態と区別し、操作時の元のTypeError名を維持する。個別prepareの状態は独立し、既存のraw prepareForWorkspace／create APIと明示sync注入を変更しない。
+
+寸法入力のPending読取り、数式検証、Canvas座標への配置、ズーム後の再同期、非表示時のinvalid表示解除は実DimensionInputController／Viewの責務に残る。低水準CanvasDisplay／DimensionInput／PropertiesPanelの生成・Controller本体は逆変換照合で不変。生成→公開→bind／startの順、UI・履歴・保存形式v26を維持する。既存application ownerへ生成の完成管理を集めるためフォルダ移動は不要。
+
+app.jsは1,166→1,166行（0行変化）、非空白733行。root198文・359→360束縛、構築109→110文・421→422行、別名75→74行・bind35行・test hooks151行。準備factoryの別名一つが増えるが、rootの後段sync／hide参照と完成管理はCanvas ownerへ移る。新しい未束縛参照・root可変状態は追加しない。200〜500行の目標は未完了。
+
+関連単体72件が成功。実WorkspaceとProperties panelを使い、panel内部の生成完了時点でも未公開であることとnative生成順の一致、実入力・Pendingの変更・ズーム後の同期・invalid／非表示を確認した。panelのreceiver・factoryとvariadic options・Workspace同一性、bare呼出し・引数／返値・元例外、panel／getter失敗時の前回保持、別prepareの分離とinvalid callbackも検証した。
+
+構文639ファイル・全単体2,668件・関連単体72件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E175件（7file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+次は残る構築422行・110文の生成依存を再評価し、Canvasのscene／frame／previewを同じ表示ownerへまとまって集約できる範囲を調べる。単一fieldの省略を繰り返すことを全体目標の代替にせず、入力・描画と編集commandを接続する責務境界を整理する。GeometryMutationの生成位置、実Workspaceと注記を含む寸法scope、完成公開とbind／startを保つ。大きなapp context・全test registry・余白削除による見かけの達成はしない。
+
+### 停止checkpoint：週枠残量49%・最新全E2E成功（2026-11-12）
 
 週枠usedPercent 51・残量49%を確認し、合意した「残量50%未満」の停止条件を満たしたため、新しい責務分離を停止した。残量回復後にユーザーの再開指示で再開する。無料reset creditは使用していない。200〜500行の目標と責務境界を縮小せず、全体完了とはしない。
 

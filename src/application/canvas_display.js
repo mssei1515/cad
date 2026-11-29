@@ -1,6 +1,34 @@
 /* Compose shared viewport services, then Canvas surfaces and workspace presentation. */
 (() => {
   "use strict";
+  function prepare() {
+    let completedInput;
+    function syncDimensionValueInput() {
+      if (completedInput === undefined) throw new ReferenceError("Cannot access 'syncDimensionValueInput' before initialization");
+      const syncDimensionValueInput = completedInput.sync;
+      return syncDimensionValueInput();
+    }
+    function hideDimensionValueInput() {
+      if (completedInput === undefined) throw new ReferenceError("Cannot access 'hideDimensionValueInput' before initialization");
+      const hideDimensionValueInput = completedInput.hide;
+      return hideDimensionValueInput();
+    }
+    function prepareWorkspace(options) {
+      const prepared = prepareForWorkspace(options);
+      function createForBrowser(options) {
+        const display = prepared.createForBrowser({ syncDimensionValueInput, ...options });
+        function createWorkspaceForPanel(panel, ...options) {
+          const workspace = panel.createWorkspace(display.createEditingWorkspaceForBrowser, ...options);
+          const { hide, sync } = workspace.dimensions.input.controller;
+          completedInput = Object.freeze({ hide, sync });
+          return workspace;
+        }
+        return Object.freeze({ ...display, createWorkspaceForPanel });
+      }
+      return Object.freeze({ ...prepared, createForBrowser });
+    }
+    return Object.freeze({ prepareForWorkspace: prepareWorkspace, syncDimensionValueInput, hideDimensionValueInput });
+  }
   function create({ canvas, document, initialScale, minZoom, maxZoom, minLength,
     draw, setHint, fitVisibleGeometry, flushPointerMoves, syncDimensionValueInput }) {
     const viewport = window.CanvasViewport.create({ canvasRect: () => canvas.getBoundingClientRect(), initialScale, minZoom, maxZoom, minLength });
@@ -321,5 +349,5 @@
     }
     return Object.freeze({ drawCanvas, createFrame, prepareHatchFrame });
   }
-  window.CanvasDisplay = Object.freeze({ prepareForWorkspace, create, createRendering, prepareRendering });
+  window.CanvasDisplay = Object.freeze({ prepareForWorkspace, create, createRendering, prepareRendering, prepare });
 })();
