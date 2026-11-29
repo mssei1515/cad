@@ -9,6 +9,18 @@
 
 
 
+## 拘束Workspaceと寸法入力の共通接続を集約（2026-11-29）
+
+ConstraintEditing.prepareのprepareForWorkspaceで、同じDocumentWorkspace・interaction・sessions・Presentation・viewport・placement・valueInputを一度受け取る。既存FirstDimensionScalingを同じ時点で準備し、後段のcreateDimensionValuesはDocumentWorkspace.parametersとsessions.pending、既存のguard付きaddDistanceConstraintFromTargetを接続する。createEditingは同じprepared Workspace生成を呼び、完成後のfeature公開を維持する。新しいモデル状態やglobal、アプリ全体contextは持たない。controls・readServices・operand・annotation等は必要な後段の生成へ明示的に渡す。
+
+初期化はFirstDimensionScaling→ConstraintSolvePreparation／DimensionValueCommand→拘束操作の順で不変。共有引数は初期化済みconstで、二つの生成factoryに先行参照はない。Workspace.currentと編集scopeの区別、実commandの同一性、例外・guard・失敗時に以前の完成済みWorkspaceを保持する公開契約は既存ownerに残す。従来のstandalone APIと既存factory本体は変更していない。新規フォルダは追加せず、既存applicationの拘束機能に接続責務を集約する。UI・操作・履歴・保存形式v26は不変。
+
+app.jsは1,108→1,107行（1行減）、非空白713→712行（1行減）。root180文は不変、351→352束縛。構築424→423非空白行、別名72行・bind21行・test hooks151行は不変。共通依存を一度結線する責務整理であり、数百行への全体目標は未完了。単なるfactory追加だけでは目標へ届かないため、次はより大きい機能の所有境界と段階構築の必要性を再監査する。
+
+既存native寸法編集の成功・拒否・求解例外、live scope、viewport receiver、constructor失敗の比較に新経路を加え、拘束のnative操作・可変長引数・原例外・未生成guardと生成失敗時の公開維持を検証した。
+
+構文639ファイル・全単体2,690件・関連単体55件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E140件（5file、11.8m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
 ## 寸法境界と矩形選択の接続を集約（2026-11-29）
 
 CanvasHitInteractionのWorkspace sceneにcreateRectangleWithDimensionsを加え、呼出し側の寸法traversal factoryから同じDimension scopeの境界／描画layerを生成し、その境界を既存矩形選択へ接続する。rootのdimensionSelectionBounds別名を除き、実query／rectangle／dimensionLayerを返す。描画はDimensionDisplay、選択sessionはRectangleSelectionFeatureの既存ownerに残し、新たなglobal・可変状態・モデル処理を追加しない。

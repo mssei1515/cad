@@ -884,8 +884,15 @@ function dimensionStagesFixture(composed, failFactory = null, constructionEvents
   };
   const early = { workspace, sketches, bounds, minimumLineLength: 0.01 };
   let support, scaleSketchForFirstDimension;
-  if (composed) support = w.ConstraintEditing.prepareDimensionValues(early);
-  else ({ scaleSketchForFirstDimension } = w.FirstDimensionScaling.create({
+  if (composed === "workspace") {
+    const prepared = w.ConstraintEditing.prepare();
+    const shared = prepared.prepareForWorkspace({ documentWorkspace: { ...early, parameters },
+      interaction: input.interaction, sessions: { pending }, presentation: input.presentation,
+      viewport: input.viewport, placement: input.placement, valueInput: input.valueInput, ...early });
+    support = { createForEditing: shared.createDimensionValues };
+  }
+  if (composed && composed !== "workspace") support = w.ConstraintEditing.prepareDimensionValues(early);
+  else if (!composed) ({ scaleSketchForFirstDimension } = w.FirstDimensionScaling.create({
     currentScope: workspace.current, ...sketches, sketchGeometryBounds: bounds.sketchGeometryBounds, minLength: 0.01,
   }));
   assert.deepEqual(constructionEvents, [['FirstDimensionScaling', 'early']]);
@@ -912,7 +919,7 @@ function dimensionStagesFixture(composed, failFactory = null, constructionEvents
 }
 
 test('dimension value stages keep cold construction order and share actual scaling, command and solver preparation', () => {
-  for (const composed of [false, true]) {
+  for (const composed of [false, true, "workspace"]) {
     const f = dimensionStagesFixture(composed);
     assert.deepEqual(f.constructionEvents, [['FirstDimensionScaling', 'early'], ['ConstraintSolvePreparation', 'late'], ['DimensionValueCommand', 'late']]);
     assert.equal(f.command, f.owners.DimensionValueCommand);
@@ -972,7 +979,7 @@ test('staged dimension values preserve real first-dimension scaling, live scope,
 test('staged existing dimension edits preserve rollback boundaries, temporary solver settings and exceptions', () => {
   for (const scenario of ['accepted', 'rejected', 'solver-threw']) {
     const results = [];
-    for (const composed of [false, true]) {
+    for (const composed of [false, true, "workspace"]) {
       const f = dimensionStagesFixture(composed), failure = new Error('solver');
       const constraint = { sketchId: 'S1', expression: '10', error: () => [8] };
       f.state.pending = { type: 'distance-value', constraint, target: {}, buffer: '25', dimension: {} };
@@ -989,12 +996,13 @@ test('staged existing dimension edits preserve rollback boundaries, temporary so
       results.push(f.snapshot());
     }
     assert.deepEqual(results[1], results[0], scenario);
+    assert.deepEqual(results[2], results[0], scenario);
   }
 });
 
 test('dimension value stages propagate constructor failures and do not build later components', () => {
   const names = ['FirstDimensionScaling', 'ConstraintSolvePreparation', 'DimensionValueCommand'];
-  for (const composed of [false, true]) for (const [index, name] of names.entries()) {
+  for (const composed of [false, true, "workspace"]) for (const [index, name] of names.entries()) {
     const events = [], error = new Error(name);
     assert.throws(() => dimensionStagesFixture(composed, { name, error }, events), value => value === error);
     assert.deepEqual(events.map(event => event[0]), names.slice(0, index + 1));
@@ -1202,9 +1210,16 @@ function ownedConstraintFixture(composed) {
  const f=editingOwnersFixture(true,probe,(w,input)=>{
   const pending=input.sessions.pending;
   pending.cancel=function(...args){assert.equal(this,pending);calls.push(['cancel',...args]);if(state.actionError)throw state.actionError;return state.result;};
-  if(composed==='prepared'){
+  if(composed==='prepared'||composed==='workspace'){
    probe.preparation=w.ConstraintEditing.prepare();
    probe.preparedOptions={...input,documentWorkspace:{sketches:input.sketches,workspace:{current:()=>({})}}};
+   if(composed==='workspace') {
+    const {documentWorkspace,interaction,sessions,presentation,viewport,placement,valueInput,...late}=probe.preparedOptions;
+    probe.shared=probe.preparation.prepareForWorkspace({documentWorkspace,interaction,sessions,presentation,viewport,placement,valueInput,
+      bounds:{sketchGeometryBounds(){throw new Error('eager bounds');}},minimumLineLength:.01});
+    probe.late=late;
+    return probe.shared.createEditing(late);
+   }
    return probe.preparation.createForWorkspace(probe.preparedOptions);
   }
   return composed?w.ConstraintEditing.createForWorkspace({...input,documentWorkspace:{sketches:input.sketches,workspace:{current:()=>({})}}})
@@ -1488,4 +1503,36 @@ test('dimension editing uses the Kernel orientation default, preserves explicit 
     assert.equal(reads, omitted ? 1 : 0);
   }
   assert.deepEqual(results[1], results[0]);
+});
+
+
+test('constraint Workspace assembly shares native owners and keeps publication guards and action boundaries',()=>{
+ const results=[];
+ for(const mode of ['prepared','workspace']){
+  const f=ownedConstraintFixture(mode),p=f.probe.preparation;
+  try{
+   assert.throws(()=>p.commitNewConstraint(),e=>e.name==='ReferenceError'&&e.message==="Cannot access 'constraintCommitCommand' before initialization");
+   const complete=f.publishCommit();assert.equal(f.feature.commitCommand,complete.command);
+   const args=[undefined,null,{},'extra'];assert.equal(p.addDistanceConstraintFromTarget(...args),f.state.result);
+   assert.deepEqual(f.calls.at(-1).slice(3),args);
+   const marker=new Error('owned failure');f.state.actionError=marker;
+   assert.throws(()=>p.commitNewConstraint('horizontal'),e=>e===marker);f.state.actionError=null;
+   results.push(JSON.stringify(f.calls));
+  }finally{f.restore();}
+ }
+ assert.equal(results[1],results[0]);
+});
+
+test('constraint Workspace assembly retains the published owner after late construction fails',()=>{
+ const f=ownedConstraintFixture('workspace'),w=f.w,p=f.probe.preparation,original=w.ConstraintControlsView,marker=new Error('view failed');
+ try{
+  const command=f.publishCommit().command;
+  w.ConstraintControlsView={...original,create(){throw marker;}};
+  assert.throws(()=>f.probe.shared.createEditing(f.probe.late),e=>e===marker);
+  assert.equal(f.feature.commitCommand,command);assert.equal(p.commitNewConstraint('retained'),f.state.result);
+  // Preparing another Workspace cannot publish a partial editing feature or replace the active owner.
+  const input=f.probe.preparedOptions;
+  assert.throws(()=>p.prepareForWorkspace({...input,bounds:{get sketchGeometryBounds(){throw marker;}}}),e=>e===marker);
+  assert.equal(p.addConstraintIfMissing('still retained'),f.state.result);
+ }finally{w.ConstraintControlsView=original;f.restore();}
 });
