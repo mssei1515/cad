@@ -146,7 +146,10 @@
     function clearTreeHover() { return requireTree("sketchTreeController").controller.clearHoverSketch(); }
     function startContext() { return requireTree("sketchContextController").menu.start(); }
     function createEditing(options) {
-      const feature = createForInteraction({ clearInteractionForSketchChange, clearTreeHover, ...options, resetSketchMove: resetMove });
+      const defaults = {};
+      if (!Object.hasOwn(options, "clearSelection")) defaults.clearSelection = options.interaction.clearSelection;
+      if (!Object.hasOwn(options, "updateToolbar")) defaults.updateToolbar = options.presentation.updateToolbar;
+      const feature = createForInteraction({ clearInteractionForSketchChange, clearTreeHover, ...defaults, ...options, resetSketchMove: resetMove });
       function createMoveWithInput(options) {
         const result = feature.editing.createMoveWithInput(options);
         move = result.command;
@@ -177,7 +180,23 @@
       function createDeletionForEditing(options) {
         return editing.createDeletionForEditing({ confirmDeletion: message => browserWindow.confirm(message), ...options });
       }
-      return Object.freeze({ ...feature, editing: Object.freeze({ ...editing, createDeletionForEditing }) });
+      function createTreeWithDeletion(deletionOptions, controls, readFixed, readTree) {
+        const deletion = createDeletionForEditing(deletionOptions);
+        const { remove } = deletion;
+        const tree = editing.createTreeWithFixedControls(controls, readFixed, (icons, operand) => readTree(icons, operand, deletion));
+        return Object.freeze({ ...tree, remove });
+      }
+      function createTreeForWorkspace(deletionOptions, { toolbar, createFixed, projection, selectionHighlight,
+        commitNewConstraint, solveAndRefresh }, readTree) {
+        return createTreeWithDeletion(deletionOptions, { toolbar, createFixed }, () => ({
+          projection, selectionHighlight, deleteElements: deletionOptions.deletion.remove, commitNewConstraint, solveAndRefresh,
+        }), (icons, fixedOperands, deletion) => ({
+          window: browserWindow, moveCommand: move, analysis: deletionOptions.analysis, solveState: deletionOptions.solveState,
+          projection, selectionHighlight, deleteElements: deletionOptions.deletion.remove, deleteCurrentSelection: deletionOptions.deletion.removeSelection,
+          ...readTree(), icons, fixedOperands, deletion,
+        }));
+      }
+      return Object.freeze({ ...feature, editing: Object.freeze({ ...editing, createDeletionForEditing, createTreeWithDeletion, createTreeForWorkspace }) });
     }
     return Object.freeze({ resetMove, closeContext, readMoving, clearInteractionForSketchChange, toggleSketchVisibility,
       isSidebarHighlightedElement, startContext, createForInteraction: createEditing, createForBrowser });

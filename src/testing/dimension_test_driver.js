@@ -1,6 +1,12 @@
 /* Dimension browser observations through live scope, appearance and rendering owners. */
 (() => {
   "use strict";
+  function createBrowserSupportForCanvas({ view, scene }, options, interactionOptions) {
+    return window.DimensionTestDriver.createBrowserSupportFromOwners({ ...options, interaction: view.interaction,
+      display: view.dimensions.display, viewport: view.viewport, dimensionValueInput: view.dimensions.element,
+      ctx: view.ctx, dimensionLabelForConstraint: view.dimensions.labels.label }, {
+      ...interactionOptions, clearSelection: view.interaction.clearSelection, fit: scene.fit, canvas: view.canvas });
+  }
   function createBrowserSupportFromOwners({ documentWorkspace, interaction, sessions, geometry, display, readServices,
     viewport, resetModelState, addDistanceConstraintFromTarget, dimensions, serializeModel, persistence,
     dimensionValueInput, ctx, layer, dimensionLabelForConstraint }, interactionOptions) {
@@ -970,5 +976,5 @@
     const dimensionDisplaySupport = support.createDisplayForEditing({ canvasHover: interaction.hover, readDocument: () => documentModel, appearance: dimensionAppearance });
     return Object.freeze({ dimensionDisplaySupport, dimensionFixtureSupport: support.fixtures, dimensionInteractionSupport });
   }
-  window.DimensionTestDriver = Object.freeze({ createBrowserSupportFromOwners, createForEditing, createBrowserSupportForWorkspace, createSupport, createFixtureSupport, createInteractionSupport, createDisplaySupport, createAppearanceObservation, createRenderObservation, createRadiusFixture, createTerminatorFixture, createColorObservation, createReadOnlyDuplicateFixture, createReadOnlyPlacementFixture, createExtensionVisibilityFixture, createDisplayCases, createTextAngleCases, createAngleLabelFixture, createSketchVisibilityFixture, createPositionObservation, createExpressionAction, createSelectionDriver, createCommandLineDragFixture, createClickPlacementFixture, createLineCircleFixture, createLineCircleObservation, createRadiusDifferenceRecovery, createClickPlacementObservation, createCommandLineDragObservation });
+  window.DimensionTestDriver = Object.freeze({ createBrowserSupportFromOwners, createBrowserSupportForCanvas, createForEditing, createBrowserSupportForWorkspace, createSupport, createFixtureSupport, createInteractionSupport, createDisplaySupport, createAppearanceObservation, createRenderObservation, createRadiusFixture, createTerminatorFixture, createColorObservation, createReadOnlyDuplicateFixture, createReadOnlyPlacementFixture, createExtensionVisibilityFixture, createDisplayCases, createTextAngleCases, createAngleLabelFixture, createSketchVisibilityFixture, createPositionObservation, createExpressionAction, createSelectionDriver, createCommandLineDragFixture, createClickPlacementFixture, createLineCircleFixture, createLineCircleObservation, createRadiusDifferenceRecovery, createClickPlacementObservation, createCommandLineDragObservation });
 })();

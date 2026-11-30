@@ -15,12 +15,42 @@
       const commands = createForFeature(feature, readCommands(selectionQuery, choiceDialog));
       return Object.freeze({ selectionQuery, commands });
     }
+    function createPreparedWorkspace({ persistence, ...options }) {
+      const feature = createForWorkspace(options);
+      function createCommandsWithSelection(selectionOptions, commandOptions) {
+        const { references, annotationBounds } = selectionOptions;
+        const serializeConstraint = Object.hasOwn(selectionOptions, "serializeConstraint") ? selectionOptions.serializeConstraint : persistence.serializeConstraint;
+        const createChoiceDialog = Object.hasOwn(selectionOptions, "createChoiceDialog") ? selectionOptions.createChoiceDialog : options.presentation.createChoiceDialog;
+        return createWithSelection(feature, { references, annotationBounds, serializeConstraint, createChoiceDialog }, (selectionQuery, choiceDialog) => {
+          const defaults = {};
+          if (!Object.hasOwn(commandOptions, "references")) defaults.references = references;
+          if (!Object.hasOwn(commandOptions, "isGeometryMode")) defaults.isGeometryMode = options.interaction.isGeometryMode;
+          if (!Object.hasOwn(commandOptions, "clearSelection")) defaults.clearSelection = options.interaction.clearSelection;
+          if (!Object.hasOwn(commandOptions, "prepareBlocks")) defaults.prepareBlocks = persistence.ensureBlockState;
+          return { ...defaults, ...commandOptions, selectionQuery, choiceDialog };
+        });
+      }
+      return Object.freeze({ ...feature, createCommandsWithSelection });
+    }
+    function createForWorkspaceWithLayout({ annotationBounds, references, solveAndRefresh, recordHistory, ...options }) {
+      const layout = options.readServices.createBlockLayout({ annotationBounds });
+      const feature = createPreparedWorkspace(options);
+      function createPlacementForLayout(propertiesPanel) {
+        return feature.createPlacementWithProperties({ propertiesPanel, layout,
+          isGeometryMode: options.interaction.isGeometryMode, clearSelection: options.interaction.clearSelection, solveAndRefresh, recordHistory });
+      }
+      function createCommandsForLayout(commandOptions) {
+        return feature.createCommandsWithSelection({ references, annotationBounds },
+          { recordHistory, ...commandOptions, blockLocalGeometryBounds: layout.blockLocalGeometryBounds });
+      }
+      return Object.freeze({ ...feature, layout, createPlacementForLayout, createCommandsForLayout });
+    }
     function updateBlockUI() {
       if (published === undefined) throw new ReferenceError("Cannot access 'updateBlockView' before initialization");
       const updateBlockView = published.value;
       updateBlockView();
     }
-    return Object.freeze({ createForFeature, createWithSelection, update: updateBlockUI });
+    return Object.freeze({ createForFeature, createWithSelection, createForWorkspace: createPreparedWorkspace, createForWorkspaceWithLayout, update: updateBlockUI });
   }
   function create({ workspace, documentModel, ids, catalog, projections, instances, rebinding, readEditingScope,
     normalizedSketchCopy, normalizeGeometryInstance, isDimensionConstraint, isReadOnlyDimension,

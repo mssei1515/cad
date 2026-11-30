@@ -1,6 +1,25 @@
 /* Browser-test viewport focus and world-to-client positions through existing display owners. */
 (() => {
   "use strict";
+  function prepareBrowserSupportForWorkspace({ documentWorkspace, geometry, presentation, modelTypes, ...dragOptions }) {
+    const { execution: dragExecutionSupport, createResponsiveFromPersistence } = window.GeometryDragTestDriver.createForWorkspace({ documentWorkspace, geometry, modelTypes, ...dragOptions });
+    function createScene(options) {
+      const support = createBrowserSupportForWorkspace({ ...options, documentWorkspace, geometry, presentation });
+      function createSupportRecord(responsiveOptions, canvasRenderProbe) {
+        const responsiveDragFixture = createResponsiveFromPersistence({ ...responsiveOptions, presentation, modelTypes,
+          fit: options.display.fit, resetModelState: options.resetModelState });
+        return Object.freeze({ support, responsiveDragFixture, dragExecutionSupport, canvasRenderProbe });
+      }
+      return Object.freeze({ display: support.display, createSupportRecord });
+    }
+    function createSceneForCanvas({ view, scene }, options) {
+      return api.createScene({ ...options, document: view.document, canvas: view.canvas, viewport: view.viewport,
+        interaction: view.interaction, display: scene, ctx: view.ctx, resizeCanvas: view.layout.resizeCanvas,
+        observations: { ...options.observations, viewControls: view.controls, scheduler: view.scheduler } });
+    }
+    const api = Object.freeze({ createScene, createSceneForCanvas });
+    return api;
+  }
   function createBrowserSupportForWorkspace(options) {
     const { document, canvas, viewport, documentWorkspace, readServices, geometry, interaction, sessions, authoring, presentation,
     display, ctx, selectionRectangle, layers, blocks, blockPlacement, annotations, frame, sceneQueries,
@@ -339,5 +358,5 @@
     return Object.freeze({ state });
   }
 
-  window.CanvasTestDriver = Object.freeze({ createBrowserSupportForWorkspace, createBrowserSupportForScene, create, createDisplaySupport, createForScene, createZoomObservation, createHitObservation, createGeometryPosition, createSnapObservation, createAuthoringObservation, createSelectableLinePosition, createAllGeometryFitFixture, createMiddleButtonFitFixture, createFitObservation, createFitOperation, createFixedPointFixture, createViewObservation, createInteractionProfiling });
+  window.CanvasTestDriver = Object.freeze({ prepareBrowserSupportForWorkspace, createBrowserSupportForWorkspace, createBrowserSupportForScene, create, createDisplaySupport, createForScene, createZoomObservation, createHitObservation, createGeometryPosition, createSnapObservation, createAuthoringObservation, createSelectableLinePosition, createAllGeometryFitFixture, createMiddleButtonFitFixture, createFitObservation, createFitOperation, createFixedPointFixture, createViewObservation, createInteractionProfiling });
 })();

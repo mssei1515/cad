@@ -669,7 +669,7 @@ function workspaceControlsFixture(composed, failure = null, observe = {}, assemb
   close=controls.close;return controls;
  }
  const snapshot=()=>JSON.stringify({events,counts,listeners,menus:menus.map(m=>m.open)});
- return {...f,prepare,events,counts,listeners,menus,menuButton,browserWindow,marker,snapshot,get actualMenus(){return actualMenus;}};
+ return {...f,prepare,events,counts,listeners,menus,menuButton,browserWindow,marker,snapshot,input,get actualMenus(){return actualMenus;}};
 }
 
 test('workspace controls keep preparation separate from navigation and later startup over the actual menu and flyout owners',()=>{
@@ -834,6 +834,77 @@ test('Toolbar Workspace startup retains the existing repeat behavior and never r
   assert.equal(f.events.filter(e=>e==='editing create').length,1);assert.equal(f.nodes.get('undoBtn').count(),1);
  }
 });
+function browserStartupFixture(combined, failure, ownedFixed) {
+ 'use strict';
+ const f=toolbarWorkspaceFixture(true,failure),toggleHandlers=[],attrs={},classes=new Set(),exportsOptions={},fixedOptions={},pngCommand={kind:'PNG'};
+ function step(name){f.events.push(name);if(name===failure)throw f.marker;}
+ const toggle={dataset:{},addEventListener(type,handler){assert.equal(this,toggle);toggleHandlers.push(handler);f.listeners.push(['sidebar-toggle',type]);},setAttribute(name,value){attrs[name]=value;}};
+ const app={classList:{contains:name=>classes.has(name),toggle(name,on){if(on)classes.add(name);else classes.delete(name);}}};
+ const get=f.document.getElementById,query=f.document.querySelector;
+ f.document.getElementById=id=>id==='toggleSideBtn'?toggle:get(id);
+ f.document.querySelector=selector=>selector==='.app'?app:query(selector);
+ vm.runInNewContext(fs.readFileSync('src/ui/sidebar_controller.js','utf8'),{window:f.w});
+ const sidebar=f.w.SidebarController;
+ f.w.SidebarController={create(options){assert.equal(this,f.w.SidebarController);assert.equal(options.document,f.document);assert.equal(options.setHint,f.feature.setHint);step('sidebar create');const native=sidebar.create(options);const owner={bind(){assert.equal(this,owner);assert.equal(arguments.length,0);step('sidebar bind');return native.bind();}};return owner;}};
+ const files={prepareExportControls(options){assert.equal(this,files);assert.equal(arguments.length,1);assert.equal(options,exportsOptions);step('exports prepare');return {
+  get png(){step('png');return {get command(){step('command');return pngCommand;}};},
+  get start(){step('exports start port');return function(){assert.equal(this,undefined);assert.equal(arguments.length,0);step('exports start');f.browserWindow.addEventListener('export',()=>{});};},
+ };}};
+ const images={bindControls(){assert.equal(this,images);assert.equal(arguments.length,0);step('images');f.document.addEventListener('paste',()=>{});}};
+ const createSketch=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);f.counts.createdSketch=(f.counts.createdSketch||0)+1;};
+ const tree={bindCreation(command){assert.equal(this,tree);assert.equal(arguments.length,1);assert.equal(command,createSketch);step('sketch bind');f.document.addEventListener('sketch-create',()=>command());}};
+ const readExports=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);assert.ok(f.probe.drawingBinding);step('exports options');return exportsOptions;};
+ const readFixedSelection=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);step('fixed options');return fixedOptions;};
+ const createFixedSelection=function(options){assert.equal(this,undefined);assert.equal(arguments.length,ownedFixed?0:1);if(!ownedFixed)assert.equal(options,fixedOptions);step('fixed create');f.document.addEventListener('fixed-selection',()=>{});};
+ const bindConstraints=function(){assert.equal(this,undefined);assert.equal(arguments.length,0);step('constraints');f.document.addEventListener('constraint-controls',()=>{});};
+ f.input.layout.bindWindow=function(){assert.equal(this,f.input.layout);assert.equal(arguments.length,0);step('window bind');f.browserWindow.addEventListener('resize',()=>{});};
+ const controls=f.prepare();
+ const run=()=>{
+  if(combined)return controls.startBrowserControls({files,readExports,images,tree,createSketch,createFixedSelection,...(!ownedFixed?{readFixedSelection}:{}),bindConstraints});
+  controls.startWithDrawingTools();
+  const {png:{command},start}=files.prepareExportControls(readExports());start();images.bindControls();tree.bindCreation(createSketch);
+  f.w.SidebarController.create({document:f.document,setHint:f.feature.setHint}).bind();if(ownedFixed)createFixedSelection();else createFixedSelection(readFixedSelection());bindConstraints();f.input.layout.bindWindow();return command;
+ };
+ const snapshot=()=>JSON.stringify({events:f.events,listeners:f.listeners,counts:f.counts,nodes:[...f.nodes].map(([id,node])=>[id,node.count()]),toggleBindings:toggleHandlers.length,attrs,collapsed:classes.has('side-collapsed')});
+ return {...f,controls,run,snapshot,pngCommand,toggleHandlers,attrs,classes};
+}
+
+test('browser Workspace startup retains native menu/Toolbar/Sidebar behavior, call contracts and actual PNG identity',()=>{
+ const snapshots=[];
+ for(const combined of [false,true]){
+  const f=browserStartupFixture(combined);assert.equal(f.probe.drawing,undefined);assert.equal(f.toggleHandlers.length,0);
+  assert.equal(f.run(),f.pngCommand);
+  assert.deepEqual(f.events.slice(-14),['exports options','exports prepare','png','command','exports start port','exports start','images','sketch bind','sidebar create','sidebar bind','fixed options','fixed create','constraints','window bind'].slice(-14));
+  assert.equal(f.toggleHandlers.length,1);f.toggleHandlers[0]();assert.equal(f.classes.has('side-collapsed'),true);assert.equal(f.attrs['aria-label'],'サイドバーを開く');
+  f.document.dispatch('sketch-create');assert.equal(f.counts.createdSketch,1);assert.equal(f.nodes.get('toolHatch').dispatch(),f.result);
+  snapshots.push(f.snapshot());
+ }
+ assert.equal(snapshots[1],snapshots[0]);
+});
+
+test('browser Workspace startup stops at original errors while preserving every prior listener and partial start',()=>{
+ for(const stage of ['menu start','parameters','blocks','drawing create','drawing bind','drawing-partial','exports options','exports prepare','png','command','exports start port','exports start','images','sketch bind','sidebar create','sidebar bind','fixed options','fixed create','constraints','window bind']){
+  const snapshots=[];
+  for(const combined of [false,true]){
+   const f=browserStartupFixture(combined,stage);assert.throws(f.run,error=>error===f.marker);snapshots.push(f.snapshot());
+  }
+  assert.equal(snapshots[1],snapshots[0],stage);
+ }
+});
+
+
+test('browser startup accepts an owned zero-argument fixed factory at the same phase and preserves all prior listeners on failure',()=>{
+ for(const failure of [undefined,'fixed create','constraints','window bind']){
+  const results=[];
+  for(const combined of [false,true]){
+   const f=browserStartupFixture(combined,failure,true);
+   if(failure)assert.throws(f.run,e=>e===f.marker);else assert.equal(f.run(),f.pngCommand);
+   assert.equal(f.events.includes('fixed options'),false);assert.equal(f.events.includes('fixed create'),true);results.push(f.snapshot());
+  }
+  assert.equal(results[1],results[0]);
+ }
+});
+
 })();
 
 test('toolbar icon composition stays lazy, returns the actual View API and shares current SVG and constraint classification',()=>{
@@ -1021,4 +1092,116 @@ test('Presentation preserves explicit own and inherited version refresh override
     if (typeof value === 'function') assert.equal(f.created.settings.refreshVersion(), 17);
     else assert.throws(() => f.created.settings.refreshVersion(), error => error.name === 'TypeError');
   }
+});
+
+function workspaceRefreshRun(composed, profiled, failure) {
+  const f = fixture(), marker = new Error('workspace refresh'), result = {}, reads = [];
+  f.state.marker = marker;
+  f.w.ToolbarView = { createHistory: () => ({ update() {} }), create: () => ({ update: f.ui.updateToolbar }),
+    createCommandStatus: () => ({ update: f.ui.updateStatusUI }) };
+  f.feature.createToolbar({ lifecycle: { readMode: () => 'select' } }).createControls({});
+  const bare = callback => function() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); return callback(); };
+  const annotations = { syncResizeSelection: bare(f.ui.syncAnnotationResize) };
+  const properties = { render: bare(() => { f.ui.renderProperties(); return result; }) };
+  const navigation = { readMoving: bare(() => { f.events.push('moving'); if (f.state.fail === 'moving') throw marker; return f.ui.readSketchMoving(); }) };
+  let tree;
+  function readSketchTree() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); reads.push('tree'); if (f.state.fail === 'tree-reader') throw marker; return tree; }
+  const options = { prepareParameterNamespace: f.ui.prepareParameterNamespace, refreshConstraintAnalysis: f.ui.refreshConstraintAnalysis,
+    updateDocumentName: f.ui.updateDocumentName, updateBlockUI: f.ui.updateBlockUI, updateConstraintButtons: f.ui.updateConstraintButtons,
+    syncDimensionInput: f.ui.syncDimensionInput };
+  const localize = f.settings.localizeApplicationUI;
+  f.settings.localizeApplicationUI = () => { localize(); if (f.state.fail === 'localize') throw marker; };
+  const raw = f.w.ApplicationRefresh; let captured, actual;
+  f.w.ApplicationRefresh = { create(input) { captured = input; return actual = raw.create(input); } };
+  f.events.length = 0;
+  const refresh = composed ? f.feature.bindWorkspaceUI({ annotations, properties, navigation, readSketchTree, ...options }) : f.feature.bindUI({ ...options,
+    syncAnnotationResize: annotations.syncResizeSelection, renderProperties: properties.render, readSketchMoving: navigation.readMoving,
+    updateToolbar: f.feature.updateToolbar, updateStatusUI: f.feature.updateStatusUI,
+    renderSketch: () => readSketchTree().render(), refreshSketchSelection: () => readSketchTree().refreshSelection() });
+  assert.equal(refresh, actual); assert.equal(captured.updateToolbar, f.feature.updateToolbar); assert.equal(captured.updateStatusUI, f.feature.updateStatusUI);
+  assert.equal(captured.renderProperties, properties.render); assert.equal(captured.syncAnnotationResize, annotations.syncResizeSelection);
+  assert.deepEqual(reads, []); assert.deepEqual(f.events, []); assert.equal(f.state.domReads, 0);
+  const createTree = generation => ({ render() { assert.equal(this, tree); assert.equal(arguments.length, 0); f.ui.renderSketch(); f.events.push(['tree', generation]); return result; },
+    refreshSelection() { assert.equal(this, tree); assert.equal(arguments.length, 0); f.ui.refreshSketchSelection(); f.events.push(['selection', generation]); return result; } });
+  tree = createTree(1); f.profiler.active = profiled; f.state.moving = f.state.dialog = true;
+  if (failure) {
+    f.state.fail = failure;
+    assert.throws(() => failure === 'selection' ? f.feature.updateGeometrySelectionUI() : f.feature.updateUI(), error => error === marker);
+  } else {
+    f.feature.updateUI({ refreshAnalysis: false }); tree = createTree(2); f.feature.updateGeometrySelectionUI();
+    assert.equal(f.feature.updateSketchUI('ignored'), result); assert.equal(f.feature.updatePropertiesUI('ignored'), result);
+    assert.equal(reads.length, 3); assert.equal(f.state.properties.inert, true);
+  }
+  return { events: f.events, inert: f.state.properties.inert, reads };
+}
+
+test('Workspace UI binding shares actual refresh and toolbar owners with live Tree methods, profiling and original callback contracts', () => {
+  for (const profiled of [false, true]) assert.deepEqual(workspaceRefreshRun(true, profiled), workspaceRefreshRun(false, profiled));
+});
+
+test('Workspace UI binding keeps full and selection refresh failure boundaries and prior refresh after binding failures', () => {
+  for (const failure of ['annotation', 'prepare', 'analysis', 'name', 'toolbar', 'tree-reader', 'sketch', 'blocks', 'properties', 'moving', 'status', 'buttons', 'localize', 'dimension', 'selection']) {
+    for (const profiled of [false, true]) assert.deepEqual(workspaceRefreshRun(true, profiled, failure), workspaceRefreshRun(false, profiled, failure), failure);
+  }
+  for (const failure of ['annotations', 'properties', 'navigation', 'constructor']) {
+    const f = fixture(), marker = new Error(failure); f.feature.bindUI(f.ui); f.events.length = 0;
+    const options = { annotations: { syncResizeSelection: f.ui.syncAnnotationResize }, properties: { render: f.ui.renderProperties },
+      navigation: { readMoving: f.ui.readSketchMoving }, readSketchTree: () => assert.fail('no eager Tree read') };
+    if (failure === 'constructor') f.w.ApplicationRefresh = { create() { throw marker; } };
+    else Object.defineProperty(options[failure], { annotations: 'syncResizeSelection', properties: 'render', navigation: 'readMoving' }[failure], { get() { throw marker; } });
+    assert.throws(() => f.feature.bindWorkspaceUI(options), error => error === marker); assert.deepEqual(f.events, []);
+    f.feature.updateGeometrySelectionUI(); assert.deepEqual(f.events, ['annotation', 'toolbar', 'buttons', 'selection', 'properties']);
+  }
+});
+
+
+test('Toolbar history ownership preserves actual Document and Block stacks, live UI, listener identities and disposal', () => {
+  const snapshots = [];
+  for (const owned of [false, true]) {
+    const f = toolbarPresentationFixture(), buttons = new Map();
+    for (const id of ['undoBtn', 'redoBtn']) {
+      const listeners = new Set(), button = { disabled: null,
+        addEventListener(type, callback) { assert.equal(type, 'click'); listeners.add(callback); },
+        removeEventListener(type, callback) { assert.equal(type, 'click'); listeners.delete(callback); },
+        dispatch() { const event = { type: 'click' }; for (const listener of listeners) listener.call(button, event); }, listeners };
+      buttons.set(id, button);
+    }
+    f.document.getElementById = id => buttons.get(id) || null;
+    const history = Object.freeze({ controller: f.controller });
+    const toolbar = f.feature.createToolbar({ ...(owned ? { history } : { readHistory: f.controller.active }), updateDocumentStatus() {} });
+    const binding = toolbar.createEditingBinding(owned ? {} : { undo: f.controller.undo, redo: f.controller.redo });
+    binding.bind(); binding.bind();
+    assert.equal([...buttons.get('undoBtn').listeners][0], f.controller.undo);
+    assert.equal([...buttons.get('redoBtn').listeners][0], f.controller.redo);
+    assert.equal(buttons.get('undoBtn').listeners.size, 1);
+    f.controller.resetDocument(); f.state.snapshot = 1; f.controller.record(); toolbar.updateHistory();
+    assert.equal(buttons.get('undoBtn').disabled, false);
+    buttons.get('undoBtn').dispatch(); toolbar.updateHistory(); assert.equal(f.state.snapshot, 0);
+    assert.equal(buttons.get('redoBtn').disabled, false);
+    buttons.get('redoBtn').dispatch(); assert.equal(f.state.snapshot, 1);
+    f.state.block = f.blockHistory; f.controller.resetBlock(); f.state.snapshot = 2; f.controller.record();
+    buttons.get('undoBtn').dispatch(); assert.equal(f.state.snapshot, 1);
+    assert.equal(f.documentHistory.undoCount, 2, 'the initial snapshot remains on the Document stack'); assert.equal(f.blockHistory.redoCount, 1);
+    f.state.block = null; toolbar.updateHistory(); assert.equal(buttons.get('redoBtn').disabled, true);
+    binding.dispose(); assert.equal(buttons.get('undoBtn').listeners.size, 0); buttons.get('undoBtn').dispatch();
+    snapshots.push({ snapshot: f.state.snapshot, undo: f.documentHistory.undoCount, blockRedo: f.blockHistory.redoCount, disabled: [...buttons.values()].map(b => b.disabled) });
+  }
+  assert.deepEqual(snapshots[1], snapshots[0]);
+});
+
+test('Toolbar explicit history ports win even when undefined or null without reading the supplied history owner', () => {
+  const f = fixture(), reads = [], captures = [], marker = new Error('history owner must stay unused');
+  const history = { get controller() { throw marker; } };
+  const raw = f.w.ToolbarView;
+  f.w.ToolbarView = { ...raw, createHistory(options) { captures.push(options); return raw.createHistory(options); },
+    createEditingBinding(options) { captures.push(options); return raw.createEditingBinding(options); } };
+  for (const inherited of [false, true]) for (const explicit of [undefined, null, function() { reads.push(this); return { undoCount: 0, redoCount: 0 }; }]) {
+    const input = { history, readHistory: explicit, updateDocumentStatus() {} }, editing = { undo: explicit, redo: explicit };
+    const toolbar = f.feature.createToolbar(inherited ? Object.create(input) : input);
+    toolbar.createEditingBinding(inherited ? Object.create(editing) : editing);
+    assert.equal(captures.at(-2).readHistory, explicit); assert.equal(captures.at(-1).undo, explicit); assert.equal(captures.at(-1).redo, explicit);
+    if (typeof explicit === 'function') toolbar.updateHistory();
+    else assert.throws(() => toolbar.updateHistory(), error => error.name === 'TypeError');
+  }
+  assert.equal(reads.length, 2);
 });

@@ -28,18 +28,41 @@
       const lengths = window.GeometryCreation.createLengthPolicy(solver.minLineLength,
         arguments.length < 2 ? window.GeometryKernel.MIN_ORIENTATION_LENGTH : minimumOrientationLength);
       function createGeometry(options) { return createPreparedGeometry({ ...lengths, ...options }); }
-      return Object.freeze({ minimumLength: lengths.minLineLength, createGeometry });
+      function createForWorkspace({ documentWorkspace, interaction, construction, ...options }, readAuthoring) {
+        const foundation = createGeometry({ currentScope: documentWorkspace.workspace.current, ids: documentWorkspace.geometryIds,
+          assignSketchId: documentWorkspace.sketches.assignSketchId, currentConstruction: () => construction.enabled, ...options });
+        const { geometry, createAuthoringWithProjectionForEditing } = foundation;
+        const authoring = createAuthoringWithProjectionForEditing({ documentWorkspace, interaction, ...readAuthoring() });
+        return Object.freeze({ geometry, ...authoring });
+      }
+      function createForFeature({ documentWorkspace, interaction, construction, projection, references, readServices, sessions, presentation, viewport, annotations }, readAuthoring) {
+        return createForWorkspace({ documentWorkspace, interaction, construction, ...sessions.authoringHits }, () => ({
+          projectionFeature: projection, references, readServices, sessions, presentation, viewport,
+          annotationAnchors: annotations.drawingAnchors, ...readAuthoring(),
+          resetEditing: resetSplineEditing, resetBlankCandidate: interaction.resetBlankCandidate,
+          updateToolbar: presentation.updateToolbar, projection: projection.command, clearSelection: interaction.clearSelection,
+        }));
+      }
+      return Object.freeze({ minimumLength: lengths.minLineLength, createGeometry, createForWorkspace, createForFeature });
     }
     function createEditing(options) {
       const completed = requireComponent(authoring, "authoringTools").createEditing(options);
       editing = completed;
       return completed;
     }
+    function createEditingWithSolving({ checkpoint, solving, parameters, analysis, editingScope, solver, acceptError }, options) {
+      return createEditing({ ...options, checkpoint, solving, parameters, analysis, editingScope, solver, acceptError });
+    }
     function createCenterline(options) {
       const { createCenterline } = requireComponent(editing, "createCenterline");
       const completed = createCenterline(options);
       centerline = completed;
       return completed;
+    }
+    function createCenterlineWithPreview(centerlineOptions, previewOptions) {
+      const command = createCenterline(centerlineOptions);
+      const preview = requireComponent(authoring, "authoringTools").createPreviewForEditing({ ...previewOptions, centerlineCommand: command });
+      return Object.freeze({ ...preview, centerline: command });
     }
     function createTrim(options) {
       const { createTrim } = requireComponent(editing, "createTrim");
@@ -54,6 +77,11 @@
       return completed;
     }
     function resetSplineEditing() { return requireComponent(splineEditing, "splineEditing").reset(); }
+    const editingQueries = Object.freeze({
+      editedFitPoints() { return requireComponent(splineEditing, "splineEditing").current?.spline?.fitPoints; },
+      readSplineEditing() { return Boolean(requireComponent(splineEditing, "splineEditing").current); },
+      editedSpline() { return requireComponent(splineEditing, "splineEditing").current?.spline; },
+    });
     const preview = Object.freeze({
       snapForDrawing(point) { return requireComponent(authoring, "authoringTools").snapForDrawing(point); },
       linePreviewPoint(point, shiftKey) { return requireComponent(authoring, "lineCommand").tools.line.previewPoint(point, shiftKey); },
@@ -64,7 +92,7 @@
       },
       computeTrimPreview(pointer) { return requireComponent(trim, "trimFeature").computePreview(pointer); },
     });
-    return Object.freeze({ createGeometry: createPreparedGeometry, createEditing, createCenterline, createTrim, createSplineEditing, resetSplineEditing, preview, prepareGeometryForSolver });
+    return Object.freeze({ createGeometry: createPreparedGeometry, createEditing, createEditingWithSolving, createCenterline, createCenterlineWithPreview, createTrim, createSplineEditing, resetSplineEditing, editingQueries, preview, prepareGeometryForSolver });
   }
   function createCanvasInput({ point, drawing }) {
     const pointCommand = window.PointCommand.create(point);

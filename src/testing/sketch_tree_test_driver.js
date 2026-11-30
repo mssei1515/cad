@@ -1,6 +1,10 @@
 /* Browser-test Sketch Tree fixtures delegate geometry, ownership and display to product owners. */
 (() => {
   "use strict";
+  function createForCanvas({ view, scene }, options) {
+    return window.SketchTreeTestDriver.createForWorkspace({ ...options, sketchPresentation: scene.sketchStyle, overlay: scene.overlay, viewport: view.viewport, canvas: view.canvas, document: view.document,
+      drawingFit: scene.fit, dimensionDisplay: view.dimensions.display, dimensionLayout: view.dimensions.display.layout });
+  }
   function createRootHoverFixture({ resetModelState, addPoint, addLine, addCircle, addArc, currentScope, rootSketchId, createEmptyBlockDefinition, Point, Line, defaultSketchId, appendDefinition, nextInstanceId, invalidateBlockProjectionCache, updateUI, fitAllGeometryToViewport, draw }) {
     function reset() {
       resetModelState();
@@ -373,5 +377,5 @@
       dimensionLayout, targetFromConstraint: window.DimensionQueries.targetFromConstraint, clientPosition: canvasDriver.clientPosition,
       blockInstanceDisplayCenter, canvasHover: interaction.hover, blockProjectionBundle: readServices.projections.blockProjectionBundle });
   }
-  window.SketchTreeTestDriver = Object.freeze({ createForWorkspace, createBrowserApi, createRootHoverFixture, createBlockHoverFixture, createSiblingVisibilityFixture, createInactiveHoverFixture, createIdentityObservation, createSubtreeReferenceFixture, createSubtreeVisibilityObservation, createVisibilityObservation });
+  window.SketchTreeTestDriver = Object.freeze({ createForCanvas, createForWorkspace, createBrowserApi, createRootHoverFixture, createBlockHoverFixture, createSiblingVisibilityFixture, createInactiveHoverFixture, createIdentityObservation, createSubtreeReferenceFixture, createSubtreeVisibilityObservation, createVisibilityObservation });
 })();

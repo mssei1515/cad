@@ -21,6 +21,10 @@
       if (!preparedBlankGesture) throw new ReferenceError("Cannot access 'blankCanvasGesture' before initialization");
       return preparedBlankGesture.resetCandidate();
     }
+    function createOperationSessionsWithSceneForAuthoring(options) {
+      const authoringScene = window.CanvasHitInteraction.prepareAuthoringSceneForWorkspace({ readServices, interaction: feature });
+      return createOperationSessionsForAuthoring({ hits: authoringScene.previewHits, ...options, authoringScene });
+    }
     function createOperationSessionsForAuthoring({ authoringPreview, ...options }) {
       return createOperationSessions({ ...options, snapForDrawing: authoringPreview.snapForDrawing, linePreviewPoint: authoringPreview.linePreviewPoint,
         readCenterline: authoringPreview.readCenterline, projectPointToCenterlineSupport: authoringPreview.projectPointToCenterlineSupport,
@@ -28,7 +32,7 @@
     }
     function createOperationSessions({ snapForDrawing, linePreviewPoint, readCenterline, projectPointToCenterlineSupport,
       readOffsetSelection, computeTrimPreview, hits, clearPlacement, cancelAnnotation, cancelPngExport, resetOffset,
-      hideInput, updateToolbar, updateConstraintButtons, acceptTarget }) {
+      hideInput, updateToolbar, updateConstraintButtons, acceptTarget, authoringScene }) {
       const { Point, Line, Circle, Arc } = window.GeometrySolver;
       const preview = window.DrawingPreview.create({ types: { Point, Line, Circle, Arc }, canvasHover: hover,
         canCreateInActiveSketch: selectionFeature.access.canCreateInActiveSketch, clearSnap, snapForDrawing, draw,
@@ -43,6 +47,7 @@
           viewport, dimensionScope, dimensions, dimensionLabelForConstraint, annotationBounds, annotationSpatial, operandValues });
       }
       function prepareSceneWithAnnotations() {
+        if (authoringScene) return authoringScene.forSessions(sessions);
         return window.CanvasHitInteraction.prepareSceneWithAnnotationsForWorkspace({ readServices, interaction: feature, sessions });
       }
       function createConstruction({ projection, cancelConstraintTargetCommand, synchronizeSketchProjectionMetadata, updateUI, recordHistory, clearSnap, updateToolbar }) {
@@ -171,6 +176,32 @@
         const input = createEditingInput(options);
         return input.preparePointerForEditing(readGestureOptions());
       }
+      function createPointerWorkspaceForEditing(preparation, { presentation, viewport, ...options }) {
+        const entries = preparation.createPointerEntriesForWorkspace({ ...options, presentation, viewport,
+          interaction: feature, readServices, clearSelection });
+        function bindInput(inputOptions, readGestureOptions, bindingOptions) {
+          return createBoundInputForWorkspace({ ...inputOptions, viewport, updateUI: presentation.updateUI,
+            constraintInputFeature: entries.input, dimensionDragging: entries.dragging,
+            geometryDragging: entries.geometry, blockDragging: entries.blockDragging }, readGestureOptions, bindingOptions);
+        }
+        return Object.freeze({ ...entries, createBoundInputForWorkspace: bindInput });
+      }
+      function createPointerWorkspaceWithSolving(preparation, { solver, scopeQuery, solving, checkpoint, geometry, acceptError, parameters }, options) {
+        return createPointerWorkspaceForEditing(preparation, { ...options, solver, scopeQuery, solving, checkpoint, geometry, acceptError,
+          stabilizeActiveParameterNamespace: parameters.stabilize });
+      }
+      function createBoundInputForWorkspace({ commands, ...options }, readGestureOptions, bindingOptions) {
+        const { centerline, circleCenterCross, fillet, trim, offset, projection } = commands;
+        const prepared = prepareInputForEditing({ ...options, drawingCommands: { centerline, circleCenterCross, fillet, trim, offset },
+          toggleSketchProjectionSource: projection.toggle }, readGestureOptions);
+        const { readKeyboardOwners, dimensionInput, ...pointerOptions } = bindingOptions;
+        const binding = prepared.bindForWorkspace({ ...pointerOptions, hatch: commands.hatch, spline: commands.spline,
+          blockPlacement: commands.blockPlacement, dimensions: commands.dimensions }, () => {
+          const { deleteSelection, ...owners } = readKeyboardOwners();
+          return { ...owners, projection, constraints: commands.constraints, deleteSelection };
+        }, dimensionInput);
+        return Object.freeze({ blankGesture: prepared.blankGesture, binding });
+      }
       function createCommandCancellation({ instances, constraints, blockPlacementCommand, restoreBlockPlacementPropertiesPanel, updateUI }) {
         return window.CanvasCommandCancellation.create({
           instances, readMode: lifecycle.readMode, selectMode: lifecycle.selectMode, blockPlacementCommand, drawingPreview: preview, restoreBlockPlacementPropertiesPanel,
@@ -180,12 +211,14 @@
           applicationText, setHint, updateUI, draw,
         });
       }
-      const sessions = Object.freeze({ preview, pending, targets, pointer, createSceneWithAnnotations, prepareSceneWithAnnotations, createConstruction, createMoveScheduler, createMoveSchedulerForEditing, createMoveSchedulerForBrowser, createSelectionPresentation, createInputFeature, createInputForEditing, createEditingInput, prepareInputForEditing, bindPointer, bindEditingPointer, createKeyboard, createKeyboardForEditing, createCommandCancellation });
+      const sessionCapabilities = { preview, pending, targets, pointer, createSceneWithAnnotations, prepareSceneWithAnnotations, createConstruction, createMoveScheduler, createMoveSchedulerForEditing, createMoveSchedulerForBrowser, createSelectionPresentation, createInputFeature, createInputForEditing, createEditingInput, prepareInputForEditing, createBoundInputForWorkspace, createPointerWorkspaceForEditing, createPointerWorkspaceWithSolving, bindPointer, bindEditingPointer, createKeyboard, createKeyboardForEditing, createCommandCancellation };
+      if (authoringScene) sessionCapabilities.authoringHits = authoringScene.endpointHits;
+      const sessions = Object.freeze(sessionCapabilities);
       preparedPending = pending;
       return sessions;
     }
     const capabilities = { lifecycle, selectionFeature, selection: selectionFeature.selection, scope: selectionFeature.scope,
-      identity: selectionFeature.identity, access: selectionFeature.access, pointUsage, hover, createOperationSessions, createOperationSessionsForAuthoring, resetBlankCandidate, cancelPendingCommand };
+      identity: selectionFeature.identity, access: selectionFeature.access, pointUsage, hover, createOperationSessions, createOperationSessionsForAuthoring, createOperationSessionsWithSceneForAuthoring, resetBlankCandidate, cancelPendingCommand };
     if (ownsClearing) capabilities.clearSelection = clearSelection;
     if (exposeMode) capabilities.isGeometryMode = isGeometryMode;
     const feature = Object.freeze(capabilities);

@@ -519,16 +519,26 @@ function applicationCompositionFixture(composed){
   sketchTreeView:{capture:()=>state.tree.capture(),restore:value=>state.tree.restore(value)},
   refreshReferenceConstraintValidity:()=>events.push('references'),enforceMinimumLineLengths:()=>{events.push('lines');return{changed:0,failed:0};},log:message=>events.push(['log',message])};
  const beforeReads=f.state.boundReads||0;
- const application=composed?f.persistence.createApplication(ports):w.DocumentApplication.create({...ports,documentLoading:f.persistence.loading,document:root,model:f.state.bound,
+ let preparedApplication;
+ if (composed === 'lifecycle') {
+  const original=w.DocumentEditingReset;
+  w.DocumentEditingReset={...original,createForWorkspace(){return{reset:ports.resetEditingState};}};
+  try {
+   const preparation=original.prepareApplication({createApplication(options){preparedApplication=f.persistence.createApplication(options);}},
+    {readSketchTree:()=>state.tree,refreshReferenceConstraintValidity:ports.refreshReferenceConstraintValidity,enforceMinimumLineLengths:ports.enforceMinimumLineLengths,log:ports.log});
+   preparation.createForWorkspace({});
+  } finally { w.DocumentEditingReset=original; }
+ }
+ const application=preparedApplication || (composed?f.persistence.createApplication(ports):w.DocumentApplication.create({...ports,documentLoading:f.persistence.loading,document:root,model:f.state.bound,
   ensureDimensionDefaults:ensureDimensions,restoreSequences:sequences=>{f.model.reservation.geometry(sequences.geometry);f.model.documentIds.restore(sequences);},
-  ensureAppearanceState:()=>f.persistence.preparation.appearance(),ensureBlockState:()=>f.persistence.preparation.blocks()});
+  ensureAppearanceState:()=>f.persistence.preparation.appearance(),ensureBlockState:()=>f.persistence.preparation.blocks()}));
  assert.deepEqual(events,[]);assert.equal(state.tree,null);if(composed)assert.equal(f.state.boundReads,beforeReads+1);
  const treeSnapshot={expanded:['S1']};state.tree={capture(){events.push('capture');return treeSnapshot;},restore(value){assert.equal(value,treeSnapshot);events.push('tree');}};
  return{...f,events,application,ensureDimensions:composed?f.persistence.ensureDimensionDefaults:ensureDimensions};
 }
 
 test('persistence application matches direct load, defers Tree access and retains its captured target through reset and ID recovery',()=>{
- const results=[];for(const composed of [false,true]){
+ const results=[];for(const composed of [false,true,'lifecycle']){
   const f=applicationCompositionFixture(composed),root=f.model.document,source=addPersistedLine(root,'L42');source.p1.id='P20';source.p2.id='P21';f.model.documentIds.restore({hatchSeq:12});const data=f.persistence.writer.serialize();
   const local=w.DocumentState.create();addPersistedLine(local,'LOCAL');f.model.workspace.activate(local);f.state.bound=local;const localBefore=JSON.stringify(local);
   f.application.load(data,{preserveSketchTreeState:true});assert.equal(JSON.stringify(local),localBefore);assert.equal(f.state.bound,root);assert.equal(root.lines[0].id,'L42');assert.equal(root.lines[0].p1,root.points[0]);assert.equal(root.constraints[0].p2,root.points[1]);
@@ -539,7 +549,7 @@ test('persistence application matches direct load, defers Tree access and retain
 });
 
 test('persistence application decode failures retain Document, counters and history-facing reset boundary',()=>{
- for(const composed of [false,true]){
+ for(const composed of [false,true,'lifecycle']){
   const f=applicationCompositionFixture(composed);addPersistedLine(f.model.document,'L5');const data=f.persistence.writer.serialize(),before=JSON.stringify(f.model.document),ids=JSON.stringify(f.model.documentIds.snapshot());data.units.length='inch';
   assert.throws(()=>f.application.load(data,{preserveSketchTreeState:true}),/length unit|長さ単位/);assert.deepEqual(f.events,['capture']);assert.equal(JSON.stringify(f.model.document),before);assert.equal(JSON.stringify(f.model.documentIds.snapshot()),ids);
   f.events.length=0;assert.throws(()=>f.application.load({}),/形式/);assert.deepEqual(f.events,[]);assert.equal(JSON.stringify(f.model.document),before);
@@ -548,12 +558,12 @@ test('persistence application decode failures retain Document, counters and hist
 
 test('persistence application retains geometry and attachment reservation before a failed Document counter restore',()=>{
  const original=w.DocumentSequences,results=[];
- try{for(const composed of [false,true]){
+ try{for(const composed of [false,true,'lifecycle']){
   const f=applicationCompositionFixture(composed);addPersistedLine(f.model.document,'L5');const data=f.persistence.writer.serialize(),marker=new Error('counter restore failed');
   w.DocumentSequences={recover(){return{geometry:{points:[{id:'P80'}],hatches:[{id:'H7'}],referenceImages:[{id:'IMG6'}]},get sketchSeq(){throw marker;}};}};
   assert.throws(()=>f.application.load(data),error=>error===marker);assert.equal(f.model.geometryIds.peek('point'),81);assert.equal(f.model.documentIds.peek('hatch'),8);assert.equal(f.model.documentIds.peek('referenceImage'),7);assert.equal(f.model.documentIds.peek('sketch'),2);assert.equal(f.model.document.lines[0].id,'L5');
   results.push(JSON.stringify({events:f.events,geometry:f.model.geometryIds.snapshot(),ids:f.model.documentIds.snapshot()}));w.DocumentSequences=original;
- }}finally{w.DocumentSequences=original;}assert.equal(results[1],results[0]);
+ }}finally{w.DocumentSequences=original;}for(const result of results.slice(1))assert.equal(result,results[0]);
 });
 
 function editingScopeFixture(composed) {

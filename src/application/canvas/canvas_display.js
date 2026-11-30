@@ -1,6 +1,34 @@
 /* Compose shared viewport services, then Canvas surfaces and workspace presentation. */
 (() => {
   "use strict";
+  function prepare() {
+    let completedInput;
+    function syncDimensionValueInput() {
+      if (completedInput === undefined) throw new ReferenceError("Cannot access 'syncDimensionValueInput' before initialization");
+      const syncDimensionValueInput = completedInput.sync;
+      return syncDimensionValueInput();
+    }
+    function hideDimensionValueInput() {
+      if (completedInput === undefined) throw new ReferenceError("Cannot access 'hideDimensionValueInput' before initialization");
+      const hideDimensionValueInput = completedInput.hide;
+      return hideDimensionValueInput();
+    }
+    function prepareWorkspace(options) {
+      const prepared = prepareForWorkspace(options);
+      function createForBrowser(options) {
+        const display = prepared.createForBrowser({ syncDimensionValueInput, ...options });
+        function createWorkspaceForPanel(panel, ...options) {
+          const workspace = panel.createWorkspace(display.createEditingWorkspaceForBrowser, ...options);
+          const { hide, sync } = workspace.dimensions.input.controller;
+          completedInput = Object.freeze({ hide, sync });
+          return workspace;
+        }
+        return Object.freeze({ ...display, createWorkspaceForPanel });
+      }
+      return Object.freeze({ ...prepared, createForBrowser });
+    }
+    return Object.freeze({ prepareForWorkspace: prepareWorkspace, syncDimensionValueInput, hideDimensionValueInput });
+  }
   function create({ canvas, document, initialScale, minZoom, maxZoom, minLength,
     draw, setHint, fitVisibleGeometry, flushPointerMoves, syncDimensionValueInput }) {
     const viewport = window.CanvasViewport.create({ canvasRect: () => canvas.getBoundingClientRect(), initialScale, minZoom, maxZoom, minLength });
@@ -245,6 +273,47 @@
         function createSceneWithAppearance(options) {
           return createSceneForEditing({ constructionAlpha: 0.72, ...options });
         }
+        function createSceneMediaForEditing({ createAnnotations, editingScope, annotationOptions, imageOptions, recordHistory }) {
+          const annotations = createAnnotations({ ...annotationOptions, ctx, viewport: display.viewport, surface: displayWorkspace.surface,
+            editingScope, sessions, placement: displayWorkspace.dimensions.display.placement,
+            readExportFrame: () => displayWorkspace.exportRenderer.frame, canvasThemeColor, recordHistory,
+            cancelPendingCommand: interaction.cancelPendingCommand, clearSelection: interaction.clearSelection, updateToolbar: presentation.updateToolbar });
+          const sceneHits = sessions.prepareSceneWithAnnotations();
+          const referenceImages = window.ReferenceImageFeature.createForBrowserWorkspace({ ...imageOptions,
+            canvas, ctx, viewport: display.viewport, document, window: browserWindow, withCanvasState: displayWorkspace.surface.withCanvasState,
+            documentWorkspace, editingScope, interaction, presentation, appearance: readServices.geometryAppearance,
+            clearSelection: interaction.clearSelection, hitReferenceImageAt: sceneHits.hitReferenceImageAt, recordHistory });
+          function createHitSceneForEditing(options) {
+            return sceneHits.createScene({ documentWorkspace, viewport: display.viewport,
+              dimensionScope: annotations.dimensionScope, dimensions: displayWorkspace.dimensions.display,
+              dimensionLabelForConstraint: displayWorkspace.dimensions.labels.label,
+              annotationSpatial: annotations.spatial, ...options });
+          }
+          return Object.freeze({ annotations, sceneHits, referenceImages, createHitSceneForEditing });
+        }
+        function createSceneLayersForEditing({ scene, prepareHatchFrame, readHatchCommand, blockPlacementCommand, geometryInstanceCommand, ...options }) {
+          const { prepareFrameWithPlacements } = prepareHatchFrame(scene, { readCommand: readHatchCommand });
+          const media = createSceneMediaForEditing(options);
+          const frame = prepareFrameWithPlacements(createPlacementPreview, () => ({
+            annotations: media.annotations.renderer, blockPlacementCommand, geometryInstanceCommand,
+          }));
+          const { createFrame } = frame;
+          function createFrameForScene(options) {
+            const defaults = {};
+            if (!Object.hasOwn(options, "pointer")) defaults.pointer = sessions.pointer;
+            if (!Object.hasOwn(options, "referenceImageLayer")) defaults.referenceImageLayer = media.referenceImages.layer;
+            if (!Object.hasOwn(options, "annotations")) defaults.annotations = media.annotations.layer;
+            if (!Object.hasOwn(options, "placements")) defaults.placements = frame.placements;
+            if (!Object.hasOwn(options, "drawDimensionPreview")) defaults.drawDimensionPreview = drawDimensionPreview;
+            return createFrame({ ...defaults, ...options });
+          }
+          function createFrameWithSelection({ selectionScene, createTraversal, readDraggedDimension, selection }, options) {
+            const selected = selectionScene.createRectangleWithDimensions(createTraversal, readDraggedDimension, selection);
+            const frame = createFrameForScene({ ...options, rectangle: selected.rectangle, dimensions: selected.dimensionLayer });
+            return Object.freeze({ ...selected, frame });
+          }
+          return Object.freeze({ ...media, ...frame, createFrameForScene, createFrameWithSelection });
+        }
         function createPlacementPreview(options) {
           const defaults = {};
           if (!("createBlockProjectionBundle" in options)) defaults.createBlockProjectionBundle = readServices.projections.createBlockProjectionBundle;
@@ -280,7 +349,7 @@
           dimensionPreview = preview;
           return preview;
         }
-        return Object.freeze({ ...displayWorkspace, createSceneForEditing, createSceneWithAppearance, createPlacementPreview, createInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview });
+        return Object.freeze({ ...displayWorkspace, createSceneForEditing, createSceneWithAppearance, createSceneMediaForEditing, createSceneLayersForEditing, createPlacementPreview, createInputBinding, createPngExport, createDimensionTraversal, createDimensionPreview, drawDimensionPreview });
       }
       function createEditingWorkspaceForBrowser({ dimensionInput, ...options }) {
         const scheduleFrame = callback => {
@@ -317,9 +386,22 @@
         function createFrameForDisplay(options) { return createFrame(build, options); }
         return Object.freeze({ stack, createFrame: createFrameForDisplay });
       }
-      return Object.freeze({ layer, prepareFrame });
+      function prepareFrameWithPlacements(createPlacementPreview, readOptions) {
+        const frame = prepareFrame();
+        const { annotations, ...options } = readOptions();
+        const placements = createPlacementPreview({ geometry: scene.geometry, annotations, hatchLayer: layer, ...options });
+        return Object.freeze({ ...frame, placements });
+      }
+      return Object.freeze({ layer, prepareFrame, prepareFrameWithPlacements });
     }
     return Object.freeze({ drawCanvas, createFrame, prepareHatchFrame });
   }
-  window.CanvasDisplay = Object.freeze({ prepareForWorkspace, create, createRendering, prepareRendering });
+  function prepareRenderingForWorkspace({ presentation, readServices, interaction, sessions, annotations, pngExport }) {
+    const rendering = prepareRendering();
+    presentation.bindCanvas({ readPngCommand: pngExport.readCommand, readPending: () => sessions.pending.current,
+      readMode: interaction.lifecycle.readMode, syncAnnotationInput: annotations.syncInput,
+      withGeometryReadCache: readServices.reads.withGeometryReadCache, drawCanvas: rendering.drawCanvas });
+    return rendering;
+  }
+  window.CanvasDisplay = Object.freeze({ prepareForWorkspace, create, createRendering, prepareRendering, prepareRenderingForWorkspace, prepare });
 })();

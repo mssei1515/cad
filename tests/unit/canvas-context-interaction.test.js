@@ -235,6 +235,7 @@ function sceneFixture(composed, probe = {}) {
     probe.feedback = Object.freeze({ geometryInstanceTypeLabel: candidates.geometryInstanceTypeLabel, hatchPatternTypeLabel: candidates.hatchPatternTypeLabel });
     probe.input = input;
     if (owners) { for (const key of ['documentWorkspace', 'readServices', 'interaction', 'presentation']) Object.assign(owners[key], input[key]); }
+    probe.workspaceInteraction = owners?.interaction;
     const originals = new Map();
     for (const [namespace, method, name] of [['CanvasContextPresentation', 'create', 'presentation'], ['CanvasContextMenu', 'createEntry', 'entry'], ['CanvasContextActions', 'create', 'actions']]) {
       const original = w[namespace]; originals.set(namespace, original); w[namespace] = { ...original, [method](ports) {
@@ -498,4 +499,100 @@ test('context-owned preparation preserves native cancellation, the intervening d
 
 test('context-owned lifecycle preserves original preparation, construction and partial listener failures', () => {
   for (const failure of ['cancellation', 'actions', 'listen']) assert.deepEqual(contextLifecycleRun(true, failure), contextLifecycleRun(false, failure), failure);
+});
+
+function selectionPreparationRun(composed, failure) {
+  const f = sceneFixture('presentation'), { input, icons, feedback, workspaceInteraction } = f.probe;
+  const order = [], marker = new Error('selection preparation'), originals = { presentation: w.CanvasContextPresentation, actions: w.CanvasContextActions };
+  const listen = f.dom.canvas.addEventListener, sessions = input.sessions, state = f.state;
+  let command, cancellation, prepared, published;
+  const step = name => { order.push(name); if (failure === name) throw marker; };
+  state.ready = false;
+  const editingScope = { get current() { assert.equal(state.ready, true); return state.sceneScope; } };
+  const drawingOptions = { editingScope, ordinarySelectionMode: () => true, updateUI: input.presentation.updateUI, recordHistory: (...args) => f.calls.push(['order-history', ...args]) };
+  const selectionFeature = { createDrawingOrder(options) {
+    'use strict'; assert.equal(this, selectionFeature); assert.equal(arguments.length, 1); assert.equal(options, drawingOptions); step('drawing-order');
+    return command = w.DrawingOrderCommand.create({ currentScope: () => options.editingScope.current, canvasSelection: f.selection,
+      activeSketchId: input.documentWorkspace.sketches.activeSketchId, selectionSketchId: input.interaction.scope.selectionSketchId,
+      ordinarySelectionMode: options.ordinarySelectionMode, guardSelectionEdit: input.interaction.access.guardSelectionEdit,
+      updateUI: options.updateUI, draw: () => f.calls.push('draw'), recordHistory: options.recordHistory,
+      applicationText: (_ja, en) => en, setHint: value => f.calls.push(['order-hint', value]) });
+  } };
+  workspaceInteraction.selectionFeature = selectionFeature;
+  const instances = { cancel: () => false }, constraints = { cancel: () => { f.constraintTargetSession.command = null; } };
+  const blockPlacement = { reset: () => {}, restorePropertiesPanel: () => {} };
+  const cancellationOptions = { instances, constraints, blockPlacement };
+  sessions.createCommandCancellation = function(options) {
+    'use strict'; assert.equal(this, sessions); assert.equal(arguments.length, 1); assert.equal(options.instances, instances);
+    assert.equal(options.constraints, constraints); assert.equal(options.blockPlacementCommand, blockPlacement);
+    assert.equal(options.restoreBlockPlacementPropertiesPanel, blockPlacement.restorePropertiesPanel); assert.equal(options.updateUI, input.presentation.updateUI);
+    step('cancellation');
+    return cancellation = w.CanvasCommandCancellation.create({ ...options, readMode: () => state.mode, selectMode: () => { state.mode = 'select'; },
+      drawingPreview: { setPointer: () => {} }, readPending: () => state.pending, cancelPendingCommand: () => { state.pending = null; },
+      readConstraintCommand: () => f.constraintTargetSession.command, cancelConstraintTargetCommand: constraints.cancel,
+      drawing: { active: () => false, isToolMode: () => false }, applicationText: (_ja, en) => en,
+      setHint: value => f.calls.push(['cancel-hint', value]), draw: () => f.calls.push('draw') });
+  };
+  function readCancellation() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); step('read-cancellation'); return cancellationOptions; }
+  function readDrawingOrder() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); step('read-order'); return drawingOptions; }
+  w.CanvasContextPresentation = { ...originals.presentation, create(options) { step('presentation'); return originals.presentation.create(options); } };
+  w.CanvasContextActions = { ...originals.actions, create(options) {
+    step('actions'); assert.equal(options.reorderSelectedDrawingObjects, command.reorder); return originals.actions.create(options);
+  } };
+  f.dom.canvas.addEventListener = function(type, handler) { assert.equal(this, f.dom.canvas); step('listen'); return listen.call(this, type, handler); };
+  f.editingOwners.history.undo = () => order.push('new-undo');
+  try {
+    const prepare = () => {
+      const options = { ...input, icons, feedback };
+      if (composed) return f.menuFeature.prepareSceneForSelection(options, readCancellation, readDrawingOrder);
+      const scene = f.menuFeature.createSceneForPresentation(options), { prepareInteraction } = scene;
+      const start = prepareInteraction(readCancellation()), drawingOrder = selectionFeature.createDrawingOrder(readDrawingOrder());
+      return { ...scene, drawingOrder, startInteraction: options => start({ drawingOrderCommandState: drawingOrder.state, reorderSelectedDrawingObjects: drawingOrder.reorder, ...options }) };
+    };
+    if (['presentation', 'read-cancellation', 'cancellation', 'read-order', 'drawing-order'].includes(failure)) assert.throws(prepare, error => error === marker);
+    else {
+      prepared = prepare(); assert.equal(prepared.drawingOrder, command); assert.equal(f.dom.canvas.count() + f.dom.menu.count(), 0);
+      const later = { ...f.probe.later }; delete later.drawingOrderCommandState; delete later.reorderSelectedDrawingObjects;
+      const { startInteraction } = prepared;
+      if (failure) assert.throws(() => startInteraction(later), error => error === marker);
+      else published = startInteraction(later);
+    }
+    state.ready = true;
+    const listeners = f.dom.menu.count() + f.dom.canvas.count() + f.dom.document.count() + f.dom.window.count();
+    if (failure === 'listen') {
+      const action = { disabled: false, dataset: { contextAction: 'undo' }, closest: selector => selector === '[data-context-action]' ? action : null };
+      f.dom.menu.fire('click', { target: action }); assert.equal(order.at(-1), 'new-undo');
+    } else if (failure) assert.equal(listeners, 0);
+    if (!failure) {
+      const first = { id: 'L1', sketchId: 'S1', drawingOrder: 0 }, second = { id: 'L2', sketchId: 'S1', drawingOrder: 1 };
+      state.sceneScope.sketches = [{ id: 'S1' }]; state.sceneScope.lines.push(first, second); f.selection.set('lines', [first]);
+      assert.equal(command.state().canForward, true); assert.equal(command.topmostOwner([first, second]), second);
+      f.calls.length = 0; published.execute('drawing-front', null, state.pointer);
+      assert.equal(first.drawingOrder, 1); assert.equal(second.drawingOrder, 0); assert.equal(command.state().canForward, false);
+      assert.equal(state.sceneScope.lines[0], first); assert.equal(f.calls.filter(call => call[0] === 'order-history').length, 1);
+      const oldScope = state.sceneScope;
+      const next = { id: 'L3', sketchId: 'S1', drawingOrder: 0 }, last = { id: 'L4', sketchId: 'S1', drawingOrder: 1 };
+      state.sceneScope = { sketches: [{ id: 'S1' }], lines: [next, last] }; f.selection.set('lines', [next]);
+      published.execute('drawing-front', null, state.pointer); assert.equal(next.drawingOrder, 1); assert.equal(oldScope.lines[0], first);
+      state.mode = 'block-place'; state.pending = {}; f.constraintTargetSession.command = {};
+      assert.equal(cancellation.hasCancellable(), true); published.execute('cancel-command', null, state.pointer);
+      assert.equal(state.mode, 'select'); assert.equal(state.pending, null); assert.equal(f.constraintTargetSession.command, null);
+    }
+    return JSON.parse(JSON.stringify({ order, calls: f.calls, listeners }));
+  } finally {
+    w.CanvasContextPresentation = originals.presentation; w.CanvasContextActions = originals.actions;
+    f.dom.canvas.addEventListener = listen; state.ready = true; f.menuFeature.controller.dispose();
+    assert.equal(f.dom.menu.count() + f.dom.canvas.count() + f.dom.document.count() + f.dom.window.count(), 0);
+  }
+}
+
+test('selection context preparation shares native drawing order and cancellation with live scope and preserves deferred start', () => {
+  const result = selectionPreparationRun(true); assert.deepEqual(result, selectionPreparationRun(false));
+  assert.deepEqual(result.order.slice(0, 7), ['presentation', 'read-cancellation', 'cancellation', 'read-order', 'drawing-order', 'actions', 'listen']);
+});
+
+test('selection context preparation preserves reader, constructor and partial listener failures in the original order', () => {
+  for (const failure of ['presentation', 'read-cancellation', 'cancellation', 'read-order', 'drawing-order', 'actions', 'listen']) {
+    assert.deepEqual(selectionPreparationRun(true, failure), selectionPreparationRun(false, failure), failure);
+  }
 });

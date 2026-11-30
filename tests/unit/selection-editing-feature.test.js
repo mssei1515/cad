@@ -197,7 +197,7 @@ test('prepared Selection retains the previous Clipboard after either constructio
 
 test('prepared Clipboard operations preserve native cut retention, distinct scopes and limited paste rollback', () => {
   const traces = [];
-  for (const prepared of [false, true]) {
+  for (const prepared of [false, true, "solving"]) {
     const f = fixture(), workspacePoint = { id: 'workspace' }, boundPoint = { id: 'bound', x: 1, y: 2 };
     vm.runInNewContext(fs.readFileSync('src/commands/clipboard_command.js', 'utf8'), { window: f.w });
     const owner = attachPreparedCommand(f, base => f.w.ClipboardCommand.create({ session: base.session,
@@ -211,11 +211,16 @@ test('prepared Clipboard operations preserve native cut retention, distinct scop
       selection: { applyClipboard() { f.events.push('select'); } }, clearSelection: () => f.events.push('clear'),
       finishPaste() { f.events.push('finish'); if (f.state.failure) throw f.state.failure; }, recoverView: () => f.events.push('recover'),
       sketchName: id => id, setHint: (...args) => f.events.push(['hint', ...args]), updateToolbar: () => f.events.push('toolbar'),
-    }));
+    }), options => {
+      if (prepared === "solving") for (const key of ['editingScope','geometry','solving','analysis']) assert.equal(options[key],f.input[key]);
+      else assert.equal(options,f.input);
+    });
     let command;
     const copy = prepared ? owner.copy : function (options = {}) { return command.copy(options); };
     const paste = prepared ? owner.paste : function () { return command.paste(); };
-    const feature = prepared ? owner.createForEditing(f.input) : f.create(); command = feature.clipboard.command;
+    const { editingScope, geometry, solving, analysis, ...specific } = f.input;
+    const feature = prepared === "solving" ? owner.createForDrawingWithSolving(Object.freeze({editingScope,geometry,solving,analysis}), {...specific,drawing:{resetForDeletion(){}}})
+      : prepared ? owner.createForEditing(f.input) : f.create(); command = feature.clipboard.command;
     assert.deepEqual(f.events, ['construct:delete', 'construct:clipboard']); f.events.length = 0;
     f.state.ready = true; f.state.workspace.points = [workspacePoint]; f.state.bound.points = [boundPoint]; f.input.interaction.selection.points = [workspacePoint];
     assert.equal(copy(), true); assert.equal(feature.clipboard.session.payload.points[0].id, 'bound');
@@ -229,7 +234,7 @@ test('prepared Clipboard operations preserve native cut retention, distinct scop
     assert.equal(failedCut.pasteCount, 1); assert.deepEqual(f.state.bound.points, before); assert.equal(f.state.workspace.points[0], workspacePoint);
     traces.push(JSON.stringify({ events: f.events, workspace: f.state.workspace, bound: f.state.bound, payload: failedCut }));
   }
-  assert.equal(traces[1], traces[0]);
+  for (const trace of traces.slice(1)) assert.equal(trace,traces[0]);
 });
 
 test('prepared Selection passes the drawing-owned reset without command aliases and retains explicit overrides or construction failure guards', () => {
@@ -248,4 +253,19 @@ test('prepared Selection passes the drawing-owned reset without command aliases 
     assert.throws(() => fresh.createForDrawing({ ...f.input, drawing: bad }), error => error === marker);
     assert.throws(fresh.paste, error => error.name === 'ReferenceError');
   }
+});
+
+test('solving-backed Selection remains cold and keeps the previous Clipboard when deletion or Clipboard construction fails',()=>{
+ const f=fixture();let generation=0;const {editingScope,geometry,solving,analysis,...specific}=f.input;
+ const roles=Object.freeze({editingScope,geometry,solving,analysis}),drawing=Object.freeze({resetForDeletion(){assert.fail('no eager reset');}});
+ const owner=attachPreparedCommand(f,()=>{const id=generation++;return Object.freeze({copy:()=>id,paste:()=>id});},options=>{
+  for(const key of ['editingScope','geometry','solving','analysis'])assert.equal(options[key],roles[key]);assert.equal(options.resetDrawing,drawing.resetForDeletion);
+ });
+ assert.throws(owner.copy,e=>e.name==='ReferenceError');const first=owner.createForDrawingWithSolving(roles,{...specific,drawing});assert.equal(first,f.captured.actual);
+ assert.equal(owner.copy(),0);assert.equal(f.captured.clipboard.editingScope,editingScope);assert.equal(f.captured.deletion.solving,solving);assert.equal(f.captured.deletion.analysis,analysis);
+ for(const phase of ['deletion','clipboard']){f.state.failAt=phase;f.events.length=0;
+  assert.throws(()=>owner.createForDrawingWithSolving(roles,{...specific,drawing}),e=>e===f.marker);assert.equal(owner.copy(),0);assert.equal(owner.paste(),0);
+  assert.deepEqual(f.events,phase==='deletion'?['construct:delete']:['construct:delete','construct:clipboard']);
+ }
+ f.state.failAt=null;owner.createForDrawingWithSolving(roles,{...specific,drawing});assert.equal(owner.copy(),1);assert.equal(f.state.ready,false);
 });

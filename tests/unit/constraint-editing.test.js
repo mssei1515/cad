@@ -884,8 +884,18 @@ function dimensionStagesFixture(composed, failFactory = null, constructionEvents
   };
   const early = { workspace, sketches, bounds, minimumLineLength: 0.01 };
   let support, scaleSketchForFirstDimension;
-  if (composed) support = w.ConstraintEditing.prepareDimensionValues(early);
-  else ({ scaleSketchForFirstDimension } = w.FirstDimensionScaling.create({
+  if (composed === "workspace" || composed === "solving") {
+    const prepared = w.ConstraintEditing.prepare();
+    const shared = prepared.prepareForWorkspace({ documentWorkspace: { ...early, parameters },
+      interaction: input.interaction, sessions: { pending }, presentation: input.presentation,
+      viewport: input.viewport, placement: input.placement, valueInput: input.valueInput, ...early });
+    support = { createForEditing: composed === "solving" ? options => {
+      const { solver, checkpoint, stabilization, acceptError, ...specific } = options;
+      return shared.createDimensionValuesWithSolving(Object.freeze({ solver, checkpoint, parameters: stabilization, acceptError }), specific);
+    } : shared.createDimensionValues };
+  }
+  if (composed && composed !== "workspace" && composed !== "solving") support = w.ConstraintEditing.prepareDimensionValues(early);
+  else if (!composed) ({ scaleSketchForFirstDimension } = w.FirstDimensionScaling.create({
     currentScope: workspace.current, ...sketches, sketchGeometryBounds: bounds.sketchGeometryBounds, minLength: 0.01,
   }));
   assert.deepEqual(constructionEvents, [['FirstDimensionScaling', 'early']]);
@@ -912,7 +922,7 @@ function dimensionStagesFixture(composed, failFactory = null, constructionEvents
 }
 
 test('dimension value stages keep cold construction order and share actual scaling, command and solver preparation', () => {
-  for (const composed of [false, true]) {
+  for (const composed of [false, true, "workspace", "solving"]) {
     const f = dimensionStagesFixture(composed);
     assert.deepEqual(f.constructionEvents, [['FirstDimensionScaling', 'early'], ['ConstraintSolvePreparation', 'late'], ['DimensionValueCommand', 'late']]);
     assert.equal(f.command, f.owners.DimensionValueCommand);
@@ -965,14 +975,14 @@ test('staged dimension values preserve real first-dimension scaling, live scope,
       assert.equal(f.events.some(e => e[0] === 'restore-frame'), scenario === 'accepted');
       results.push(f.snapshot());
     }
-    assert.deepEqual(results[1], results[0], scenario);
+    for (const result of results.slice(1)) assert.deepEqual(result, results[0], scenario);
   }
 });
 
 test('staged existing dimension edits preserve rollback boundaries, temporary solver settings and exceptions', () => {
   for (const scenario of ['accepted', 'rejected', 'solver-threw']) {
     const results = [];
-    for (const composed of [false, true]) {
+    for (const composed of [false, true, "workspace", "solving"]) {
       const f = dimensionStagesFixture(composed), failure = new Error('solver');
       const constraint = { sketchId: 'S1', expression: '10', error: () => [8] };
       f.state.pending = { type: 'distance-value', constraint, target: {}, buffer: '25', dimension: {} };
@@ -988,13 +998,13 @@ test('staged existing dimension edits preserve rollback boundaries, temporary so
       assert.equal(f.events.some(e => e[0] === 'restore'), scenario === 'rejected');
       results.push(f.snapshot());
     }
-    assert.deepEqual(results[1], results[0], scenario);
+    for (const result of results.slice(1)) assert.deepEqual(result, results[0], scenario);
   }
 });
 
 test('dimension value stages propagate constructor failures and do not build later components', () => {
   const names = ['FirstDimensionScaling', 'ConstraintSolvePreparation', 'DimensionValueCommand'];
-  for (const composed of [false, true]) for (const [index, name] of names.entries()) {
+  for (const composed of [false, true, "workspace", "solving"]) for (const [index, name] of names.entries()) {
     const events = [], error = new Error(name);
     assert.throws(() => dimensionStagesFixture(composed, { name, error }, events), value => value === error);
     assert.deepEqual(events.map(event => event[0]), names.slice(0, index + 1));
@@ -1034,7 +1044,7 @@ function workspaceFixedFixture(assembled, queryMode = 'legacy') {
   function prepare() {
     if (assembled) {
       const { fixedState, ...shared } = owners;
-      return f.feature.createFixedForWorkspace(queryMode === 'shared' ? shared : owners);
+      return queryMode === 'commit' ? f.feature.createFixedFromCommitForWorkspace(owners) : f.feature.createFixedForWorkspace(queryMode === 'shared' ? shared : owners);
     }
     return f.feature.createFixedEditing({ operandElement: owners.input.operands.operands.operandElement,
       guardSketchProjectionShapeEdit: owners.projection.guardSketchProjectionShapeEdit,
@@ -1050,7 +1060,12 @@ function workspaceFixedFixture(assembled, queryMode = 'legacy') {
       pushModelConstraint: owners.insertion.push, solveSketchAndDependents: owners.solving.solveSketchAndDependents,
       acceptError: .001, refreshConstraintAnalysis: owners.refreshConstraintAnalysis });
   }
-  return { ...f, owners, trace, fixedState: state, ports, prepare, select, restore: () => { f.w.FixedToggleCommand = original; } };
+  const commitOptions={checkpoint:owners.checkpoint,insertion:{assignSketch:(c,id)=>Object.assign(c,{sketchId:id}),...owners.insertion},
+    redundancy:{probeCandidate:()=>({redundant:false}),forgetConstraint(){},redundantConstraintInfo:()=>null},
+    solving:{...owners.solving,solveConstraintComponentAndDependents:()=>({success:true})},stabilization:{stabilize:()=>({success:true})},
+    referenceState:{wouldCreateReferenceCycle:()=>false},solvePreparation:{stepNorm:()=>1,precondition(){},withStepNorm:(_step,work)=>work()},
+    lineCollapseQuery:{find:()=>null},acceptError:.001,refreshConstraintAnalysis:owners.refreshConstraintAnalysis,recordHistory:owners.recordHistory,now:()=>0};
+  return { ...f, owners, trace, fixedState: state, ports, prepare, select, commitOptions, restore: () => { f.w.FixedToggleCommand = original; } };
 }
 
 test('shared fixed queries preserve real constraint identity, enabled flags and live scope in operand and selection commands', () => {
@@ -1202,9 +1217,16 @@ function ownedConstraintFixture(composed) {
  const f=editingOwnersFixture(true,probe,(w,input)=>{
   const pending=input.sessions.pending;
   pending.cancel=function(...args){assert.equal(this,pending);calls.push(['cancel',...args]);if(state.actionError)throw state.actionError;return state.result;};
-  if(composed==='prepared'){
+  if(composed==='prepared'||composed==='workspace'){
    probe.preparation=w.ConstraintEditing.prepare();
    probe.preparedOptions={...input,documentWorkspace:{sketches:input.sketches,workspace:{current:()=>({})}}};
+   if(composed==='workspace') {
+    const {documentWorkspace,interaction,sessions,presentation,viewport,placement,valueInput,...late}=probe.preparedOptions;
+    probe.shared=probe.preparation.prepareForWorkspace({documentWorkspace,interaction,sessions,presentation,viewport,placement,valueInput,
+      bounds:{sketchGeometryBounds(){throw new Error('eager bounds');}},minimumLineLength:.01});
+    probe.late=late;
+    return probe.shared.createEditing(late);
+   }
    return probe.preparation.createForWorkspace(probe.preparedOptions);
   }
   return composed?w.ConstraintEditing.createForWorkspace({...input,documentWorkspace:{sketches:input.sketches,workspace:{current:()=>({})}}})
@@ -1488,4 +1510,181 @@ test('dimension editing uses the Kernel orientation default, preserves explicit 
     assert.equal(reads, omitted ? 1 : 0);
   }
   assert.deepEqual(results[1], results[0]);
+});
+
+
+test('constraint Workspace assembly shares native owners and keeps publication guards and action boundaries',()=>{
+ const results=[];
+ for(const mode of ['prepared','workspace']){
+  const f=ownedConstraintFixture(mode),p=f.probe.preparation;
+  try{
+   assert.throws(()=>p.commitNewConstraint(),e=>e.name==='ReferenceError'&&e.message==="Cannot access 'constraintCommitCommand' before initialization");
+   const complete=f.publishCommit();assert.equal(f.feature.commitCommand,complete.command);
+   const args=[undefined,null,{},'extra'];assert.equal(p.addDistanceConstraintFromTarget(...args),f.state.result);
+   assert.deepEqual(f.calls.at(-1).slice(3),args);
+   const marker=new Error('owned failure');f.state.actionError=marker;
+   assert.throws(()=>p.commitNewConstraint('horizontal'),e=>e===marker);f.state.actionError=null;
+   results.push(JSON.stringify(f.calls));
+  }finally{f.restore();}
+ }
+ assert.equal(results[1],results[0]);
+});
+
+test('constraint Workspace assembly retains the published owner after late construction fails',()=>{
+ const f=ownedConstraintFixture('workspace'),w=f.w,p=f.probe.preparation,original=w.ConstraintControlsView,marker=new Error('view failed');
+ try{
+  const command=f.publishCommit().command;
+  w.ConstraintControlsView={...original,create(){throw marker;}};
+  assert.throws(()=>f.probe.shared.createEditing(f.probe.late),e=>e===marker);
+  assert.equal(f.feature.commitCommand,command);assert.equal(p.commitNewConstraint('retained'),f.state.result);
+  // Preparing another Workspace cannot publish a partial editing feature or replace the active owner.
+  const input=f.probe.preparedOptions;
+  assert.throws(()=>p.prepareForWorkspace({...input,bounds:{get sketchGeometryBounds(){throw marker;}}}),e=>e===marker);
+  assert.equal(p.addConstraintIfMissing('still retained'),f.state.result);
+ }finally{w.ConstraintControlsView=original;f.restore();}
+});
+
+
+function workspaceConstraintUIFixture(composed) {
+ const probe={};let prepared,shared,late,owners;
+ const f=editingOwnersFixture(true,probe,(w,input)=>{
+  prepared=w.ConstraintEditing.prepare();
+  assert.throws(prepared.updateConstraintButtons,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'constraintControlsView' before initialization");
+  Object.assign(input.interaction,{isGeometryMode:input.isGeometryMode,clearSelection:input.clearSelection});
+  input.presentation.updateToolbar=input.updateToolbar;
+  const {interaction,sessions,presentation,viewport,placement,valueInput,isGeometryMode,clearSelection,updateToolbar,updateConstraintButtons,...rest}=input;
+  owners={interaction,presentation};
+  shared=prepared.prepareForWorkspace({documentWorkspace:{sketches:input.sketches,workspace:{current:()=>({})}},interaction,sessions,presentation,viewport,placement,valueInput,
+   bounds:{sketchGeometryBounds(){throw new Error('early bounds');}},minimumLineLength:.01});
+  late=rest;
+  return shared.createEditing(composed?late:{...late,isGeometryMode,clearSelection,updateToolbar,updateConstraintButtons:prepared.updateConstraintButtons});
+ });
+ return{...f,probe,prepared,shared,late,owners};
+}
+
+test('constraint Workspace derives its native mode/selection/toolbar ports and uses its own published controls guard',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const f=workspaceConstraintUIFixture(composed),p=f.probe.ports;
+  assert.equal(p.controls.isGeometryMode,f.owners.interaction.isGeometryMode);assert.equal(p.targets.clearSelection,f.owners.interaction.clearSelection);
+  assert.equal(p.targets.updateToolbar,f.owners.presentation.updateToolbar);assert.equal(p.targets.updateConstraintButtons,f.prepared.updateConstraintButtons);
+  assert.deepEqual(f.events,[]);
+  f.state.geometry=false;assert.equal(f.prepared.updateConstraintButtons('ignored'),undefined);
+  assert.equal(f.buttons[0].attrs['aria-disabled'],'true');
+  f.state.geometry=true;f.session.replaceCommand({type:'horizontal'});f.prepared.updateConstraintButtons();
+  assert.equal(f.buttons[0].attrs['aria-disabled'],'false');assert.equal(f.buttons[0].attrs['aria-pressed'],'true');
+  f.selection.set('points',[{}]);p.targets.clearSelection();assert.equal(f.selection.hasSelection(),false);
+  p.targets.updateToolbar();assert.deepEqual(f.events.at(-1),['toolbar']);
+  const original=f.w.ConstraintControlsView,marker=new Error('native controls');
+  f.w.ConstraintControlsView={...original,create(){throw marker;}};
+  try{assert.throws(()=>f.shared.createEditing(f.late),e=>e===marker);
+   f.session.replaceCommand({type:'fixed'});f.prepared.updateConstraintButtons();assert.equal(f.buttons[0].attrs['aria-pressed'],'false');assert.equal(f.fix.attrs['aria-pressed'],'true');
+  }finally{f.w.ConstraintControlsView=original;}
+  results.push({events:f.events,button:f.buttons[0].attrs,fix:f.fix.attrs,selected:f.selection.hasSelection()});
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('constraint Workspace UI defaults skip explicit own values, ignore inherited wiring and stop at getter failures without replacing the published owner',()=>{
+ const f=workspaceConstraintUIFixture(true),w=f.w,ports={},calls=[],marker=new Error('owner port');
+ const originals=Object.fromEntries(['ConstraintTargetCommand','ConstraintControlsView'].map(n=>[n,w[n]]));
+ for(const[n,key]of [['ConstraintTargetCommand','targets'],['ConstraintControlsView','controls']]){
+  w[n]={...originals[n],create(options){calls.push(key);ports[key]=options;return originals[n].create(options);}};
+ }
+ try{
+  for(const name of ['isGeometryMode','clearSelection','updateToolbar','updateConstraintButtons'])for(const value of [undefined,null,()=>true]){
+   f.shared.createEditing({...f.late,[name]:value});assert.equal(name==='isGeometryMode'?ports.controls.isGeometryMode:ports.targets[name],value);
+  }
+  const inherited=Object.assign(Object.create({clearSelection:()=>{throw new Error('inherited');}}),f.late);
+  f.shared.createEditing(inherited);assert.equal(ports.targets.clearSelection,f.owners.interaction.clearSelection);
+  for(const[owner,name]of [[f.owners.interaction,'isGeometryMode'],[f.owners.interaction,'clearSelection'],[f.owners.presentation,'updateToolbar']]){
+   const descriptor=Object.getOwnPropertyDescriptor(owner,name),override=descriptor.value;
+   Object.defineProperty(owner,name,{configurable:true,get(){throw marker;}});
+   try{
+    calls.length=0;assert.throws(()=>f.shared.createEditing(f.late),e=>e===marker);assert.deepEqual(calls,[]);
+    f.prepared.updateConstraintButtons();
+    f.shared.createEditing({...f.late,[name]:override});assert.equal(name==='isGeometryMode'?ports.controls.isGeometryMode:ports.targets[name],override);
+   }finally{Object.defineProperty(owner,name,descriptor);}
+  }
+ }finally{for(const[n,original]of Object.entries(originals))w[n]=original;}
+});
+
+
+test('fixed selection reuses the completed native commit inputs while retaining guards, live model identity and one block-fix history step',()=>{
+ const outcomes=[];
+ for(const mode of ['explicit','commit']){
+  const f=workspaceFixedFixture(true,mode);
+  try{
+   const stage=f.prepare();
+   if(mode==='commit'){
+    assert.throws(stage.createSelectionForWorkspace,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'constraintCommitCommand' before initialization");
+    const result=f.feature.createCommitWithIntentForWorkspace(f.commitOptions);assert.equal(f.feature.commitCommand,result.command);
+   }
+   const selected=f.select(stage);assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+   assert.equal(f.ports.selection.restoreModelState,f.owners.checkpoint.restoreValues);assert.equal(f.ports.selection.pushModelConstraint,f.owners.insertion.push);
+   assert.equal(f.ports.selection.solveSketchAndDependents,f.owners.solving.solveSketchAndDependents);
+   assert.equal(f.ports.selection.recordHistory,f.owners.recordHistory);assert.equal(f.ports.selection.acceptError,.001);
+   f.fixedState.ready=true;const block={id:'BI1',definitionId:'B1',fixed:false};f.fixedState.scope.blockInstances=[block];f.selection.set('blockInstances',[block]);f.fixedState.definition={};
+   f.trace.length=0;assert.equal(selected.toggle(),true);assert.equal(block.fixed,true);assert.equal(f.fixedState.scope.blockInstances[0],block);assert.equal(f.selection.blockInstances.length,0);
+   assert.equal(f.trace.filter(e=>e[0]==='history').length,1);outcomes.push(f.trace.map(e=>e[0]));
+  }finally{f.restore();}
+ }
+ assert.deepEqual(outcomes[1],outcomes[0]);
+});
+
+test('fixed selection follows only successfully published commit generations and retains the prior selection and input snapshot on failures',()=>{
+ const f=workspaceFixedFixture(true,'commit'),stage=f.prepare(),marker=new Error('commit generation'),originalCommit=f.w.ConstraintCommitCommand,originalIntent=f.w.ConstraintIntentResolver;
+ try{
+  let reads=0;const source={...f.commitOptions};Object.defineProperty(source,'checkpoint',{enumerable:true,configurable:true,get(){reads++;return f.owners.checkpoint;}});
+  const first=f.feature.createCommitWithIntentForWorkspace(source);assert.equal(reads,1);const selected=stage.createSelectionForWorkspace();assert.equal(reads,1);
+  const nextCheckpoint={captureValues:()=>{},restoreValues:()=>{}};Object.defineProperty(source,'checkpoint',{value:nextCheckpoint});
+  stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+  for(const name of ['commit','intent']){
+   if(name==='commit')f.w.ConstraintCommitCommand={...originalCommit,createWithDimensions(){throw marker;}};
+   else f.w.ConstraintIntentResolver={...originalIntent,create(){throw marker;}};
+   try{assert.throws(()=>f.feature.createCommitWithIntentForWorkspace(source),e=>e===marker);assert.equal(f.feature.commitCommand,first.command);
+    stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+   }finally{f.w.ConstraintCommitCommand=originalCommit;f.w.ConstraintIntentResolver=originalIntent;}
+  }
+  const next=f.feature.createCommitWithIntentForWorkspace(source);assert.notEqual(next.command,first.command);
+  stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,nextCheckpoint.captureValues);
+  f.fixedState.fail='selection';f.fixedState.error=marker;assert.throws(stage.createSelectionForWorkspace,e=>e===marker);f.fixedState.fail=null;
+  f.fixedState.ready=true;const block={id:'BI2',definitionId:'B1',fixed:false};f.selection.set('blockInstances',[block]);f.fixedState.definition={};
+  assert.equal(f.probe.ports.targets.toggleSelectedFixed(),true);assert.equal(block.fixed,true);
+  assert.equal(typeof selected.toggle,'function');assert.equal(f.feature.commitCommand,next.command);
+ }finally{f.w.ConstraintCommitCommand=originalCommit;f.w.ConstraintIntentResolver=originalIntent;f.restore();}
+});
+
+test('constraint solving roles keep stabilization distinct and snapshot the shared checkpoint once for later fixed Selection',()=>{
+ const f=workspaceFixedFixture(true,'commit'),stage=f.prepare(),raw=f.w.ConstraintCommitCommand;let checkpoint=f.owners.checkpoint,reads=0,ports;
+ const {checkpoint:unusedCheckpoint,solving,stabilization,acceptError,...options}=f.commitOptions;
+ const roles=Object.freeze({get checkpoint(){reads++;return checkpoint;},solving,parameters:stabilization,acceptError});
+ const wrapper={...raw,createWithDimensions(input){assert.equal(this,wrapper);assert.equal(arguments.length,1);ports=input;return raw.createWithDimensions(input);}};
+ f.w.ConstraintCommitCommand=wrapper;
+ try{
+  assert.throws(stage.createSelectionForWorkspace,e=>e.name==='ReferenceError');assert.equal(reads,0);
+  const first=f.feature.createCommitWithSolving(roles,options);assert.equal(f.feature.commitCommand,first.command);assert.equal(reads,1);
+  assert.equal(ports.snapshotModelState,checkpoint.captureValues);assert.equal(ports.restoreModelState,checkpoint.restoreValues);
+  assert.equal(ports.stabilizeActiveParameterNamespace,stabilization.stabilize);assert.equal(ports.solveConstraintComponentAndDependents,solving.solveConstraintComponentAndDependents);assert.equal(ports.acceptError,acceptError);
+  const selected=stage.createSelectionForWorkspace();assert.equal(reads,1);assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+  checkpoint={captureValues:()=>{},restoreValues:()=>{}};stage.createSelectionForWorkspace();assert.equal(reads,1);assert.equal(f.ports.selection.snapshotModelState,f.owners.checkpoint.captureValues);
+  const second=f.feature.createCommitWithSolving(roles,options);assert.equal(reads,2);assert.notEqual(second.command,first.command);stage.createSelectionForWorkspace();assert.equal(reads,2);assert.equal(f.ports.selection.snapshotModelState,checkpoint.captureValues);
+  assert.equal(typeof selected.toggle,'function');assert.equal(f.fixedState.ready,false);
+ }finally{f.w.ConstraintCommitCommand=raw;f.restore();}
+});
+
+test('constraint solving assembly keeps the prior commit and fixed Selection inputs through native commit and intent failures',()=>{
+ const f=workspaceFixedFixture(true,'commit'),stage=f.prepare(),rawCommit=f.w.ConstraintCommitCommand,rawIntent=f.w.ConstraintIntentResolver,marker=new Error('solving commit');
+ const {checkpoint,solving,stabilization,acceptError,...options}=f.commitOptions,roles=Object.freeze({checkpoint,solving,parameters:stabilization,acceptError});
+ try{
+  const prior=f.feature.createCommitWithSolving(roles,options);const selected=stage.createSelectionForWorkspace();
+  const next={...roles,checkpoint:{captureValues:()=>{},restoreValues:()=>{}}};
+  for(const phase of ['commit','intent']){
+   if(phase==='commit')f.w.ConstraintCommitCommand={...rawCommit,createWithDimensions(){throw marker;}};else f.w.ConstraintIntentResolver={...rawIntent,create(){throw marker;}};
+   try{assert.throws(()=>f.feature.createCommitWithSolving(next,options),e=>e===marker);assert.equal(f.feature.commitCommand,prior.command);stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,checkpoint.captureValues);}
+   finally{f.w.ConstraintCommitCommand=rawCommit;f.w.ConstraintIntentResolver=rawIntent;}
+  }
+  const complete=f.feature.createCommitWithSolving(next,options);assert.notEqual(complete.command,prior.command);stage.createSelectionForWorkspace();assert.equal(f.ports.selection.snapshotModelState,next.checkpoint.captureValues);
+  assert.equal(typeof selected.toggle,'function');assert.equal(f.fixedState.ready,false);
+ }finally{f.w.ConstraintCommitCommand=rawCommit;f.w.ConstraintIntentResolver=rawIntent;f.restore();}
 });

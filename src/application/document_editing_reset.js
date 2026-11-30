@@ -15,6 +15,14 @@
     }
     return Object.freeze({ createForWorkspace: createWorkspace, reset: resetModelState });
   }
+  // Loading needs the reset entry point before the remaining editing actors and Tree exist.
+  function prepareApplication(persistence, { readSketchTree, ...options }) {
+    const preparation = window.DocumentEditingReset.prepare();
+    const { createApplication } = persistence;
+    createApplication({ ...options, resetEditingState: preparation.reset,
+      sketchTreeView: { capture: () => readSketchTree().capture(), restore: state => readSketchTree().restore(state) } });
+    return preparation;
+  }
   function create({ documentModel, sketchMoveCommand, activateEditingScope, flushPointerMoves, selectMode, clearAuthoringPerformance,
     referenceImageRenderer, invalidateBlockProjectionCache, sketchSolving, referenceConstraintState, constraintAnalysis,
     clearSelection, geometryDrag, dimensionDrag, referenceImageInteraction, canvasNavigation, blankCanvasGesture,
@@ -65,5 +73,5 @@
       pendingCommandSession: sessions.pending, constraintTargetSession: sessions.targets,
       blockEditor: blocks.session, clearAuthoringPerformance: constraints.clearPerformance, activateEditingScope });
   }
-  window.DocumentEditingReset = Object.freeze({ prepare, create, createForWorkspace });
+  window.DocumentEditingReset = Object.freeze({ prepareApplication, prepare, create, createForWorkspace });
 })();

@@ -1135,6 +1135,37 @@ test('prepared preview preserves raw member and bare receivers, exact arguments,
 });
 
 
+test('drawing editing queries preserve real Spline and fit-point identities without model reads or edits',()=>{
+ const f=editingToolStagesFixture('prepared'),p=f.preparation,q=p.editingQueries,g=f.foundation.geometry,fresh=f.w.BasicDrawingTools.prepare();
+ assert.ok(Object.isFrozen(q));for(const [name,query]of Object.entries(fresh.editingQueries)){assert.equal(query.name,name);assert.equal(query.length,0);assert.throws(query,{name:'ReferenceError',message:"Cannot access 'splineEditing' before initialization"});}
+ assert.equal(q.readSplineEditing(),false);assert.equal(q.editedSpline(),undefined);assert.equal(q.editedFitPoints(),undefined);
+ const points=[g.addPoint(0,0),g.addPoint(20,10),g.addPoint(40,-10),g.addPoint(60,0)],spline=g.addSpline(points);f.spline.activate(spline);
+ const before=f.snapshot(),ids=f.ids.snapshot(),calls=f.calls.slice();f.state.ready=false;f.state.parent.ready=false;
+ assert.equal(q.readSplineEditing('ignored'),true);assert.equal(q.editedSpline(),spline);assert.equal(q.editedFitPoints(),spline.fitPoints);assert.deepEqual(f.calls,calls);
+ f.state.ready=true;f.state.parent.ready=true;assert.equal(f.snapshot(),before);assert.deepEqual(f.ids.snapshot(),ids);
+ const prior=spline.fitPoints;spline.fitPoints=prior.slice();assert.notEqual(spline.fitPoints,prior);assert.equal(q.editedFitPoints(),spline.fitPoints);
+ f.spline.reset();assert.equal(q.readSplineEditing(),false);assert.equal(q.editedSpline(),undefined);assert.equal(q.editedFitPoints(),undefined);
+});
+
+test('drawing editing queries follow completed editor publication, single getters and original failures',()=>{
+ const f=editingToolStagesFixture('prepared'),p=f.preparation,q=p.editingQueries,w=f.w,original=w.SplineEditCommand,marker=new Error('editor'),calls=[];
+ const options={constraintReferences:{constraintReferencesPoint:()=>false},guardDimensionSymbolDeletion:()=>true};
+ w.SplineEditCommand={create(){throw marker;}};try{assert.throws(()=>p.createSplineEditing(options),error=>error===marker);}finally{w.SplineEditCommand=original;}
+ assert.equal(q.readSplineEditing(),false);assert.equal(q.editedSpline(),undefined);
+ const state={current:null,fail:null};const points=[],spline={get fitPoints(){calls.push('points');if(state.fail==='points')throw marker;return points;}};
+ const session={get spline(){calls.push('spline');if(state.fail==='spline')throw marker;return spline;}};
+ const editor=Object.freeze({get current(){assert.equal(this,editor);assert.equal(arguments.length,0);calls.push('current');if(state.fail==='current')throw marker;return state.current;},reset(){state.current=null;}});
+ w.SplineEditCommand={create:()=>editor};try{assert.equal(p.createSplineEditing(options),editor);}finally{w.SplineEditCommand=original;}
+ assert.deepEqual(calls,[]);assert.equal(p.editingQueries,q);state.current=session;
+ for(const [name,expected,trace]of [['readSplineEditing',true,['current']],['editedSpline',spline,['current','spline']],['editedFitPoints',points,['current','spline','points']]]){
+  calls.length=0;const query=q[name];assert.equal(query.call({foreign:true},'ignored'),expected);assert.deepEqual(calls,trace);
+ }
+ for(const [stage,name]of [['current','readSplineEditing'],['spline','editedSpline'],['points','editedFitPoints']]){state.fail=stage;assert.throws(q[name],error=>error===marker);}state.fail=null;
+ for(const value of [null,undefined,false,0]){state.current=value;assert.equal(q.readSplineEditing(),false);assert.equal(q.editedSpline(),undefined);assert.equal(q.editedFitPoints(),undefined);}
+ state.current={spline:null};assert.equal(q.readSplineEditing(),true);assert.equal(q.editedSpline(),null);assert.equal(q.editedFitPoints(),undefined);
+ const independent=w.BasicDrawingTools.prepare();assert.throws(independent.editingQueries.editedSpline,error=>error.name==='ReferenceError');
+});
+
 test('prepared Spline reset is guarded before construction and clears the actual editing session when authoring starts',()=>{
  const f=editingToolStagesFixture('prepared'),p=f.preparation,g=f.foundation.geometry,fresh=f.w.BasicDrawingTools.prepare();
  assert.throws(fresh.resetSplineEditing,e=>e.name==='ReferenceError'&&e.message==="Cannot access 'splineEditing' before initialization");
@@ -1175,6 +1206,70 @@ test('prepared circle center cross defaults to Kernel without changing actual co
     assert.equal(f.captured.CircleCenterCrossCommand.minOrientationLength, explicit);
   }
   assert.equal(reads, 1);
+});
+
+function centerlinePreviewAssemblyFixture(composed) {
+ const f=laterAuthoringEditorsFixture('prepared'),w=f.w,order=[],ports={},actual={},paint=[],reads=[],state={width:800,height:600,failure:null},marker=new Error('centerline preview');
+ const ready=()=>{assert.equal(f.state.ready,true);assert.equal(f.state.parent.ready,true);};
+ const ctx=new Proxy({}, {set(target,key,value){paint.push(['set',key,value]);target[key]=value;return true;}});
+ for(const name of ['save','restore','beginPath','moveTo','lineTo','arc','stroke','fill','strokeRect','setLineDash'])ctx[name]=(...args)=>{ready();paint.push([name,...args]);};
+ const surface={withCanvasState(work){'use strict';assert.equal(this,undefined);ready();paint.push('enter');try{return work();}finally{paint.push('exit');}}};
+ const canvas={get clientWidth(){ready();reads.push('width');return state.width;},get clientHeight(){ready();reads.push('height');return state.height;}};
+ const display={traceSplinePath:spline=>{ready();paint.push(['spline',spline]);}};
+ const step=name=>{order.push(name);if(state.failure===name)throw marker;};
+ const previewOptions={surface,geometry:display,canvas,centerlineCommand:{foreign:true}};
+ Object.defineProperty(previewOptions,'ctx',{enumerable:true,get(){assert.equal(this,previewOptions);step('preview-options');return ctx;}});
+ const setReady=value=>{f.state.ready=value;f.state.parent.ready=value;};
+ function run(){
+  const originalCenter=w.CenterlineCommand,originalPreview=w.AuthoringPreviewRenderer;
+  w.CenterlineCommand={...originalCenter,create(input){step('centerline');ports.centerline=input;return actual.centerline=originalCenter.create(input);}};
+  w.AuthoringPreviewRenderer={...originalPreview,create(input){step('renderer');ports.renderer=input;return actual.renderer=originalPreview.create(input);},
+   createLayer(input){step('layer');ports.layer=input;return actual.layer=originalPreview.createLayer(input);}};
+  try{
+   if(composed)return f.preparation.createCenterlineWithPreview(f.centerInput,previewOptions);
+   const centerline=f.preparation.createCenterline(f.centerInput),preview=f.tools.createPreviewForEditing({...previewOptions,centerlineCommand:centerline});
+   return{...preview,centerline};
+  }finally{w.CenterlineCommand=originalCenter;w.AuthoringPreviewRenderer=originalPreview;}
+ }
+ f.calls.length=0;paint.length=0;setReady(false);
+ return{f,w,order,ports,actual,paint,reads,state,marker,run,setReady};
+}
+
+test('centerline preview assembly shares actual command, renderer and layer with live Canvas scale and one native history commit',()=>{
+ const results=[];
+ for(const composed of [false,true]){
+  const q=centerlinePreviewAssemblyFixture(composed),{f}=q,result=q.run();
+  assert.deepEqual(q.order,['centerline','preview-options','renderer','layer']);assert.deepEqual(f.calls,[]);assert.deepEqual(q.paint,[]);assert.deepEqual(q.reads,[]);
+  if(composed)assert.ok(Object.isFrozen(result));assert.equal(result.centerline,q.actual.centerline);assert.equal(result.renderer,q.actual.renderer);assert.equal(result.layer,q.actual.layer);
+  assert.equal(f.preparation.preview.readCenterline(),result.centerline);assert.equal(q.ports.layer.centerlineCommand,result.centerline);
+  assert.equal(q.ports.layer.renderer,result.renderer);assert.equal(q.ports.layer.projectPointToCenterlineSupport,result.centerline.projectPointToCenterlineSupport);
+  q.setReady(true);const g=f.foundation.geometry,a=g.addPoint(0,0,false,'endpoint'),b=g.addPoint(100,0,false,'endpoint');
+  assert.equal(result.centerline.prepare([a,b]),true);f.owners.interaction.lifecycle.setMode('centerline');f.owners.sessions.preview.pointer={x:50,y:10};result.layer.drawCenterlinePreview();
+  assert.deepEqual(q.reads,['width','height']);q.state.width=300;q.state.height=400;f.state.parent.scale=4;result.layer.drawCenterlinePreview();
+  assert.deepEqual(q.reads,['width','height','width','height']);assert.ok(q.paint.some(p=>Array.isArray(p)&&p[0]==='moveTo'));
+  result.centerline.click({x:50,y:-20});result.centerline.click({x:50,y:20});
+  assert.equal(f.state.parent.scope.points[0],a);assert.equal(f.state.parent.scope.points[1],b);assert.equal(f.state.parent.scope.lines.length,1);
+  assert.equal(f.calls.filter(c=>c[0]==='history').length,1);assert.ok(f.state.parent.scope.constraints[0] instanceof f.w.GeometrySolver.PointPairCenterlineConstraint);
+  results.push(JSON.parse(JSON.stringify({order:q.order,paint:q.paint,reads:q.reads,snapshot:f.snapshot()})));
+ }
+ assert.deepEqual(results[1],results[0]);
+});
+
+test('centerline preview assembly preserves partial command publication, lazy options and original constructor failures without replacing old preview components',()=>{
+ for(const composed of [false,true]){
+  const q=centerlinePreviewAssemblyFixture(composed),{f}=q,first=q.run();
+  q.setReady(true);const g=f.foundation.geometry,a=g.addPoint(0,0,false,'endpoint'),b=g.addPoint(100,0,false,'endpoint');first.centerline.prepare([a,b]);f.owners.interaction.lifecycle.setMode('centerline');
+  for(const failure of ['centerline','preview-options','renderer','layer']){
+   q.setReady(false);f.calls.length=0;q.paint.length=0;q.reads.length=0;q.order.length=0;q.state.failure=failure;
+   assert.throws(q.run,e=>e===q.marker);assert.deepEqual(q.order,['centerline','preview-options','renderer','layer'].slice(0,['centerline','preview-options','renderer','layer'].indexOf(failure)+1));
+   assert.equal(f.preparation.preview.readCenterline(),failure==='centerline'?first.centerline:q.actual.centerline);
+   assert.deepEqual(f.calls,[]);assert.deepEqual(q.paint,[]);assert.deepEqual(q.reads,[]);assert.equal(f.state.parent.scope.points[0],a);
+   q.setReady(true);first.layer.drawCenterlinePreview();assert.ok(q.paint.some(p=>Array.isArray(p)&&p[0]==='moveTo'));
+  }
+  q.state.failure=null;q.setReady(false);const next=q.run();assert.notEqual(next.centerline,first.centerline);assert.equal(f.preparation.preview.readCenterline(),next.centerline);
+  assert.equal(q.ports.layer.centerlineCommand,next.centerline);assert.notEqual(next.layer,first.layer);
+  const independent=q.w.BasicDrawingTools.prepare();assert.throws(()=>independent.createCenterlineWithPreview({},Object.defineProperty({},'ctx',{enumerable:true,get(){assert.fail('no early preview options');}})),e=>e.name==='ReferenceError'&&e.message==="Cannot access 'createCenterline' before initialization");
+ }
 });
 
 })();
@@ -1398,4 +1493,92 @@ test('solver geometry uses the Kernel orientation default only for an omitted ar
   const marker = new Error('minimum length getter');
   assert.throws(() => f.preparation.prepareGeometryForSolver({ get minLineLength() { throw marker; } }), error => error === marker);
   assert.equal(reads, 4);
+});
+
+function workspaceGeometryAuthoringRun(composed, failure) {
+  const f = projectionAuthoringFixture(true), w = f.w, order = [], marker = new Error('geometry authoring failed');
+  w.SketchProjectionEditing = f.probe.rawEditing; w.DrawingSnap = f.probe.rawSnap;
+  const documentWorkspace = { ...f.owners.documentWorkspace, workspace: { current: f.geometryOptions.currentScope }, geometryIds: f.ids,
+    sketches: { ...f.owners.documentWorkspace.sketches, assignSketchId: f.geometryOptions.assignSketchId } };
+  f.owners.interaction.clearSelection=f.ports.clearSelection;f.owners.interaction.resetBlankCandidate=f.ports.resetBlankCandidate;f.owners.presentation.updateToolbar=f.ports.updateToolbar;f.ports.projection=f.owners.projectionFeature.command;
+  const interaction = f.owners.interaction, construction = { get enabled() { return f.geometryOptions.currentConstruction(); } };
+  const prepared = f.preparation.prepareGeometryForSolver({ minLineLength: 4 }, 1e-9);
+  const options = { documentWorkspace, interaction, construction,
+    hitEndpointPoint: f.geometryOptions.hitEndpointPoint, hitExplicitPoint: f.geometryOptions.hitExplicitPoint };
+  const step = name => { order.push(name); if (failure === name) throw marker; };
+  let actualGeometry;
+  const rawGeometry = w.GeometryCreation;
+  w.GeometryCreation = { ...rawGeometry, create(ports) {
+    step('geometry'); assert.equal(ports.currentScope, documentWorkspace.workspace.current); assert.equal(ports.ids, f.ids);
+    assert.equal(ports.assignSketchId, documentWorkspace.sketches.assignSketchId); assert.equal(ports.minLineLength, 4); assert.equal(ports.minArcLength, 4);
+    return actualGeometry = rawGeometry.create(ports);
+  }, createEndpointResolver(ports) {
+    step('endpoints'); assert.equal(ports.addPoint, actualGeometry.addPoint); assert.equal(ports.hitEndpointPoint, options.hitEndpointPoint);
+    assert.equal(ports.hitExplicitPoint, options.hitExplicitPoint); return rawGeometry.createEndpointResolver(ports);
+  } };
+  for (const [namespace, name] of [['SketchProjectionEditing', 'projection'], ['DrawingSnap', 'snap'], ['SplineCommand', 'spline'], ['LineCommand', 'line'], ['SlotConstruction', 'slot']]) {
+    const raw = w[namespace]; w[namespace] = { ...raw, create(ports) { step(name); return raw.create(ports); } };
+  }
+  function readAuthoring() {
+    'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); step('read-authoring');
+    const ports = { ...f.ports, ...f.owners }; delete ports.documentWorkspace; delete ports.interaction; return ports;
+  }
+  function build() {
+    if (composed==='feature') {
+      const sessions=f.owners.sessions;sessions.authoringHits={hitEndpointPoint:options.hitEndpointPoint,hitExplicitPoint:options.hitExplicitPoint};
+      return prepared.createForFeature({documentWorkspace,interaction,construction,projection:f.owners.projectionFeature,references:f.owners.references,readServices:f.owners.readServices,
+        sessions,presentation:f.owners.presentation,viewport:f.owners.viewport,annotations:{drawingAnchors:f.ports.annotationAnchors}},()=>{
+        const ports=readAuthoring();for(const key of ['projectionFeature','references','readServices','sessions','presentation','viewport','annotationAnchors','resetEditing','resetBlankCandidate','updateToolbar','projection','clearSelection'])delete ports[key];return ports;
+      });
+    }
+    if (composed) return prepared.createForWorkspace(options, readAuthoring);
+    const foundation = prepared.createGeometry({ currentScope: documentWorkspace.workspace.current, ids: f.ids,
+      assignSketchId: documentWorkspace.sketches.assignSketchId, currentConstruction: () => construction.enabled,
+      hitEndpointPoint: options.hitEndpointPoint, hitExplicitPoint: options.hitExplicitPoint });
+    const { geometry, createAuthoringWithProjectionForEditing } = foundation;
+    const result = createAuthoringWithProjectionForEditing({ documentWorkspace, interaction, ...readAuthoring() });
+    return { geometry, ...result };
+  }
+  const before = JSON.stringify(f.state.scope), ids = f.ids.snapshot(); f.state.ready = false;
+  let result;
+  if (failure) assert.throws(build, error => error === marker); else result = build();
+  assert.equal(JSON.stringify(f.state.scope), before); assert.deepEqual(f.ids.snapshot(), ids); assert.deepEqual(f.events, []);
+  f.state.ready = true;
+  if (failure) {
+    const pointer = { x: 8, y: 9 };
+    assert.deepEqual(f.preparation.preview.snapForDrawing(pointer), f.tools.snapForDrawing(pointer), 'failed reconstruction retains the completed authoring owner');
+  } else {
+    assert.equal(result.geometry, actualGeometry); assert.equal(typeof result.projectionEditing.synchronizeSketchProjectionMetadata, 'function');
+    if (composed) assert.ok(Object.isFrozen(result));
+    const endpoint = result.geometry.addPoint(0, 0, false, 'endpoint'), explicit = result.geometry.addPoint(10, 0);
+    f.state.endpoint = endpoint; result.authoring.tools.line.click({ x: 0, y: 0 }); assert.equal(result.authoring.tools.line.startPoint, endpoint);
+    f.state.endpoint = null; f.state.explicit = explicit; f.state.construction = true; result.authoring.tools.line.click({ x: 10, y: 0 });
+    const originalScope = f.state.scope, line = originalScope.lines[0]; assert.equal(line.p1, endpoint); assert.notEqual(line.p2, explicit); assert.equal(line.construction, true);
+    result.authoring.tools.line.reset(); f.state.scope = f.empty(); f.state.sketch = 'S2'; f.state.endpoint = f.state.explicit = null;
+    f.state.construction = false; result.authoring.tools.line.click({ x: 20, y: 0 }); result.authoring.tools.line.click({ x: 21, y: 0 });
+    assert.equal(f.state.scope.lines[0].sketchId, 'S2'); assert.equal(f.state.scope.lines[0].construction, false); assert.equal(f.state.scope.lines[0].length(), 4);
+    assert.equal(originalScope.lines[0], line); assert.equal(originalScope.lines.length, 1);
+    assert.deepEqual(f.preparation.preview.snapForDrawing({ x: 0, y: 0 }), result.authoring.snapForDrawing({ x: 0, y: 0 }));
+  }
+  return JSON.parse(JSON.stringify({ order, scope: f.state.scope, ids: f.ids.snapshot(), events: f.events }));
+}
+
+test('workspace drawing assembly shares native Geometry, endpoint resolver, Projection and authoring over live scope and Construction', () => {
+  const result = workspaceGeometryAuthoringRun(true); assert.deepEqual(result, workspaceGeometryAuthoringRun(false));
+  assert.deepEqual(result.order, ['geometry', 'endpoints', 'read-authoring', 'projection', 'snap', 'spline', 'line', 'slot']);
+});
+
+test('workspace drawing assembly preserves constructor and reader failure order without partial authoring publication or ID allocation', () => {
+  for (const failure of ['geometry', 'endpoints', 'read-authoring', 'projection', 'snap', 'spline', 'line', 'slot']) {
+    assert.deepEqual(workspaceGeometryAuthoringRun(true, failure), workspaceGeometryAuthoringRun(false, failure), failure);
+  }
+});
+
+
+test('feature drawing assembly connects real Projection, session hits and editor lifecycle over live Geometry and Construction',()=>{
+ assert.deepEqual(workspaceGeometryAuthoringRun('feature'),workspaceGeometryAuthoringRun(true));
+});
+
+test('feature drawing assembly preserves each native failure boundary and the prior completed authoring publication',()=>{
+ for(const failure of ['geometry','endpoints','read-authoring','projection','snap','spline','line','slot'])assert.deepEqual(workspaceGeometryAuthoringRun('feature',failure),workspaceGeometryAuthoringRun(true,failure),failure);
 });

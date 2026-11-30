@@ -25,7 +25,10 @@
       application = result.application;
       return result;
     }
-    return Object.freeze({ guard, editor, prepareNamespace, createApplication });
+    function createApplicationWithSolving({ editingScope, checkpoint, parameters, acceptError }, options) {
+      return createApplication({ ...options, editingScope, checkpoint, parameters, acceptError });
+    }
+    return Object.freeze({ guard, editor, prepareNamespace, createApplication, createApplicationWithSolving });
   }
   window.ParameterEditingFeature = Object.freeze({ prepareForWorkspace });
 })();

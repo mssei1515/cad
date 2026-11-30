@@ -12,6 +12,27 @@
       feature = completed;
       return completed;
     }
+    function prepareForWorkspace({ documentWorkspace, interaction, sessions, presentation, viewport, placement, valueInput,
+      bounds, minimumLineLength }) {
+      const values = prepareDimensionValues({ workspace: documentWorkspace.workspace, sketches: documentWorkspace.sketches,
+        bounds, minimumLineLength });
+      function createDimensionValues(options) {
+        return values.createForEditing({ ...options, parameters: documentWorkspace.parameters, interaction, pending: sessions.pending,
+          presentation, viewport, placement, valueInput, addDistanceConstraintFromTarget });
+      }
+      function createDimensionValuesWithSolving({ solver, checkpoint, parameters: stabilization, acceptError }, options) {
+        return createDimensionValues({ ...options, solver, checkpoint, stabilization, acceptError });
+      }
+      function createEditing(options) {
+        const defaults = {};
+        if (!Object.hasOwn(options, "isGeometryMode")) defaults.isGeometryMode = interaction.isGeometryMode;
+        if (!Object.hasOwn(options, "clearSelection")) defaults.clearSelection = interaction.clearSelection;
+        if (!Object.hasOwn(options, "updateToolbar")) defaults.updateToolbar = presentation.updateToolbar;
+        if (!Object.hasOwn(options, "updateConstraintButtons")) defaults.updateConstraintButtons = updateConstraintButtons;
+        return createPreparedWorkspace({ ...defaults, ...options, documentWorkspace, interaction, sessions, presentation, viewport, placement, valueInput });
+      }
+      return Object.freeze({ createDimensionValues, createDimensionValuesWithSolving, createEditing });
+    }
     function cancelConstraintTargetCommand(message) { return requireFeature("constraintTargetCommand").targets.cancel(message); }
     function startDistanceValueInput(pointer) { return requireFeature("dimensionPlacementCommand").dimensions.startDistanceValueInput(pointer); }
     function startDistanceResolution(resolution, pointer) { return requireFeature("dimensionPlacementCommand").dimensions.startDistanceResolution(resolution, pointer); }
@@ -19,7 +40,7 @@
     function commitNewConstraint(...args) { return requireFeature("constraintCommitCommand").commitCommand.ordinary(...args); }
     function addConstraintIfMissing(...args) { return requireFeature("constraintCommitCommand").commitCommand.ifMissing(...args); }
     function addDistanceConstraintFromTarget(...args) { return requireFeature("constraintCommitCommand").commitCommand.dimension(...args); }
-    return Object.freeze({ createForWorkspace: createPreparedWorkspace, cancelConstraintTargetCommand, startDistanceValueInput,
+    return Object.freeze({ prepareForWorkspace, createForWorkspace: createPreparedWorkspace, cancelConstraintTargetCommand, startDistanceValueInput,
       startDistanceResolution, updateConstraintButtons, commitNewConstraint, addConstraintIfMissing, addDistanceConstraintFromTarget });
   }
   function create({ session, selection, pending, candidates, lifecycle, valueInput,
@@ -211,27 +232,32 @@
   function createForWorkspace({ documentWorkspace, sessions, readServices, fixedState: sharedFixedState, ...options }) {
     const { operands, presentation } = options;
     let commit, fixedOperand, fixedSelection;
+    function readCommit() { return commit?.result; }
     function readOnlyDimensionConstraintForPlacement(target, value, dimension, options = {}) {
-      return commit.readOnly.forPlacement(target, value, dimension, options);
+      return readCommit().readOnly.forPlacement(target, value, dimension, options);
     }
-    function addReadOnlyDimensionConstraint(...args) { return commit.command.readOnly(...args); }
+    function addReadOnlyDimensionConstraint(...args) { return readCommit().command.readOnly(...args); }
     const readOnlyDimensions = Object.freeze({ forPlacement: readOnlyDimensionConstraintForPlacement, add: addReadOnlyDimensionConstraint });
     const editing = createForEditing({ ...options, sessions, sketches: documentWorkspace.sketches,
       geometryInstanceBundle: options.geometryInstanceBundle === undefined ? readServices?.reads?.geometryInstanceBundle : options.geometryInstanceBundle,
       findLineFixedConstraint: options.findLineFixedConstraint === undefined ? sharedFixedState?.findLineFixedConstraint : options.findLineFixedConstraint,
       readOnlyDimensionConstraintForPlacement, addReadOnlyDimensionConstraint,
-      resolveConstraintIntent: (type, operands) => commit.intentResolver.resolve(type, operands),
-      commitConstraintResolution: (...args) => commit.command.resolution(...args),
-      addConstraint: type => commit.command.fromSelection(type),
+      resolveConstraintIntent: (type, operands) => readCommit().intentResolver.resolve(type, operands),
+      commitConstraintResolution: (...args) => readCommit().command.resolution(...args),
+      addConstraint: type => readCommit().command.fromSelection(type),
       toggleGeometryFixedOperand: operand => fixedOperand.toggle(operand),
       toggleSelectedFixed: () => fixedSelection.toggle(),
       cancelPendingCommand: message => sessions.pending.cancel(message),
     });
     const { createCommitWithIntentForWorkspace: createCommit, createFixedEditing: createFixed } = editing;
     function createCommitWithIntentForWorkspace(input) {
-      const result = createCommit({ ...input, workspace: documentWorkspace.workspace });
-      commit = result;
+      const inputs = { ...input, workspace: documentWorkspace.workspace };
+      const result = createCommit(inputs);
+      commit = Object.freeze({ result, inputs });
       return result;
+    }
+    function createCommitWithSolving({ checkpoint, solving, parameters: stabilization, acceptError }, options) {
+      return createCommitWithIntentForWorkspace({ ...options, checkpoint, solving, stabilization, acceptError });
     }
     function createFixedEditing(input) {
       const result = createFixed(input);
@@ -257,6 +283,14 @@
       }
       return Object.freeze({ ...result, createSelectionForWorkspace });
     }
+    function createFixedFromCommitForWorkspace(options) {
+      const result = createFixedForWorkspace(options);
+      function createSelectionForWorkspace() {
+        if (commit === undefined) throw new ReferenceError("Cannot access 'constraintCommitCommand' before initialization");
+        return result.createSelectionForWorkspace(commit.inputs);
+      }
+      return Object.freeze({ ...result, createSelectionForWorkspace });
+    }
     function createWithDraggingForWorkspace({ pointer, clearSnap, recordHistory }) {
       return editing.input.createWithDragging({ viewport: options.viewport, currentScope: documentWorkspace.workspace.current,
         sketches: documentWorkspace.sketches, readServices, pointer, clearSnap, updateUI: presentation.updateUI, recordHistory });
@@ -264,10 +298,10 @@
     return Object.freeze({ selectionQuery: editing.selectionQuery, targets: editing.targets, dimensions: editing.dimensions,
       createControls: editing.createControls, createCommandInput: editing.createCommandInput,
       constraintTargetHint: editing.constraintTargetHint, input: Object.freeze({ ...editing.input, createWithDraggingForWorkspace }), controls: editing.controls,
-      createCommitWithIntentForWorkspace, createFixedEditing, createFixedForWorkspace, readOnlyDimensions,
+      createCommitWithIntentForWorkspace, createCommitWithSolving, createFixedEditing, createFixedForWorkspace, createFixedFromCommitForWorkspace, readOnlyDimensions,
       get commitCommand() {
         if (commit === undefined) throw new ReferenceError("Cannot access 'constraintCommitCommand' before initialization");
-        return commit.command;
+        return readCommit().command;
       } });
   }
   function prepareDimensionValues({ workspace, sketches, bounds, minimumLineLength }) {

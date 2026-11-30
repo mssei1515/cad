@@ -6,6 +6,7 @@ const test = require('node:test');
 const sandbox = { window: {} }; vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../src/testing/canvas_test_driver.js'), 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../src/rendering/viewport.js'), 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync(path.resolve(__dirname, '../../src/testing/geometry_drag_test_driver.js'), 'utf8'), sandbox);
 function displayFixture() {
   const calls = [], state = { ready: false, rect: { left: 5, top: 7, width: 200, height: 100 }, units: { length: 'mm' }, failure: null };
   const marker = new Error('display failed'), empty = () => ({ points: [], lines: [], sketches: [{ id: 'S1' }], activeSketchId: 'S1' });
@@ -290,19 +291,32 @@ function sceneObservationFixture(composed, failRendering = false, configureInput
   const rendering = Object.freeze({ marker: 'rendering' }), original = sandbox.window.CanvasRenderTestDriver;
   f.state.ready = false;
   sandbox.window.CanvasRenderTestDriver = { createRenderingSupport(options) { assert.equal(options.currentScope, currentScope); if (failRendering) throw failRendering; return rendering; } };
-  let api;
+  let api, stage;
   const staticNames=['SketchHierarchy','GeometrySolver','SplineGeometry'],previousStatics=Object.fromEntries(staticNames.map(name=>[name,sandbox.window[name]]));
   try {
     const driver = sandbox.window.CanvasTestDriver;
-    if(composed==='workspace') {
+    if(composed==='workspace'||composed==='prepared'||composed==='canvas') {
       sandbox.window.SketchHierarchy=Object.freeze({ROOT_SKETCH_ID:input.rootSketchId,DEFAULT_SKETCH_ID:input.defaultSketchId});
       sandbox.window.GeometrySolver=input.types;sandbox.window.SplineGeometry=Object.freeze({evaluate:input.evaluateSpline});
     }
     configureInput?.(input);
-    api = composed==='workspace' ? driver.createBrowserSupportForWorkspace({...input,
+    const workspaceInput = {...input,
       blocks:Object.freeze({editing:Object.freeze({empty:input.blocks.createEmptyBlockDefinition})}),blockPlacement:input.blocks.blockPlacementCommand,
       annotations:Object.freeze({drawAnnotationLeader:input.drawAnnotationLeader}),frame:Object.freeze({overlays:Object.freeze({drawSelectionRect:input.drawSelectionRect})}),
-      sceneQueries:Object.freeze({geometry:Object.freeze(input.hits),hitDimension:input.hits.hitDimension})}) : composed ? driver.createBrowserSupportForScene(input) : { ...driver.createForScene(input),
+      sceneQueries:Object.freeze({geometry:Object.freeze(input.hits),hitDimension:input.hits.hitDimension})};
+    if(composed==='prepared'||composed==='canvas') {
+      const prepared=driver.prepareBrowserSupportForWorkspace({documentWorkspace:input.documentWorkspace,geometry:input.geometry,presentation:input.presentation,modelTypes:input.types,
+        feature:input.dragFeature||{},solver:input.solver||{},scopeQuery:input.scopeQuery||{},now:()=>1,readConstraintStatuses:()=>[]});
+      assert.ok(Object.isFrozen(prepared));
+      if(composed==='canvas') {
+        const {document,canvas,viewport,interaction,display,ctx,resizeCanvas,observations,...specific}=workspaceInput;
+        const {viewControls,scheduler,...ownObservations}=observations;
+        const view=Object.freeze({document,canvas,viewport,interaction,ctx,layout:Object.freeze({resizeCanvas}),controls:viewControls,scheduler});
+        stage=prepared.createSceneForCanvas(Object.freeze({view,scene:display}),{...specific,observations:ownObservations});
+      } else stage=prepared.createScene(workspaceInput);
+      const probe={};api=stage.createSupportRecord({insertion:{},persistence:{}},probe).support;
+      assert.equal(stage.display,api.display);assert.ok(Object.isFrozen(stage));
+    } else api = composed==='workspace' ? driver.createBrowserSupportForWorkspace(workspaceInput) : composed ? driver.createBrowserSupportForScene(input) : { ...driver.createForScene(input),
       viewObservation: driver.createViewObservation({ viewState: viewControls.state, constraintStatusView: viewControls.constraintStatus }),
       authoringObservation: driver.createAuthoringObservation({ readMode: input.interaction.lifecycle.readMode, constraintTargetSession: sessions.targets,
         pendingCommandSession: sessions.pending, drawingSnap: snap, centerlineCommand: centerline, currentScope,
@@ -312,12 +326,12 @@ function sceneObservationFixture(composed, failRendering = false, configureInput
   } finally { for(const name of staticNames){if(previousStatics[name]===undefined)delete sandbox.window[name];else sandbox.window[name]=previousStatics[name];}
     if (original === undefined) delete sandbox.window.CanvasRenderTestDriver; else sandbox.window.CanvasRenderTestDriver = original; }
   assert.deepEqual(calls, []); f.state.ready = true;
-  return { api, state, sessions, snap, centerline, selection, viewControls, model, calls, marker, rendering, profiling };
+  return { api, stage, input, state, sessions, snap, centerline, selection, viewControls, model, calls, marker, rendering, profiling };
 }
 
 test('Canvas browser support keeps construction cold and raw observation results, live scope and shared owners identical', () => {
   const results = [];
-  for (const composed of [false, true, "workspace"]) {
+  for (const composed of [false, true, "workspace", "prepared", "canvas"]) {
     const f = sceneObservationFixture(composed); if (composed) assert.ok(Object.isFrozen(f.api));
     assert.equal(f.api.rendering, f.rendering); assert.equal(typeof f.api.display.clientPosition, 'function');
     const empty = f.api.authoringObservation.state(); assert.equal(empty.pointCount, 0);
@@ -331,11 +345,11 @@ test('Canvas browser support keeps construction cold and raw observation results
     authoring.pendingPlacementPoint.x = 99; assert.equal(f.sessions.pending.current.pointer.x, 7); assert.equal(f.model.units.length, 'mm');
     results.push(JSON.stringify({ empty, authoring, view, calls: f.calls }));
   }
-  assert.equal(results[1], results[0]); assert.equal(results[2], results[0]);
+  for(const result of results.slice(1)) assert.equal(result,results[0]);
 });
 
 test('Canvas browser support retains actual scheduler profiling and original scene or pending flush failures', () => {
-  for (const composed of [false, true, "workspace"]) {
+  for (const composed of [false, true, "workspace", "prepared", "canvas"]) {
     const f = sceneObservationFixture(composed), api = f.api.interactionProfilingTestApi, p = f.profiling;
     p.profiler.start(); p.profiler.phase('prior', () => { p.state.time += 2; }); p.scheduler.schedule({ offsetX: 1, offsetY: 2 }); p.state.fail = true;
     assert.throws(api.startInteractionProfileForTest, error => error === p.marker);
@@ -359,4 +373,70 @@ test('browser Workspace zoom observation derives CSS units only when absent and 
     }
     const raw=sceneObservationFixture(true,false,input=>{delete input.cssPxPerMm;});assert.equal(raw.api.display.publicAPI.displayZoomStateForTest().cssPixelsPerMillimeter,undefined);assert.equal(reads,1);
   }finally{if(original===undefined)delete sandbox.window.Appearance;else sandbox.window.Appearance=original;}
+});
+
+function preparedInteractionFixture() {
+  const calls=[],marker=new Error('responsive stage failed');let fail=false,serial=0;
+  const f=sceneObservationFixture('prepared',false,input=>{
+    const current=input.documentWorkspace.workspace.current;
+    input.geometry={
+      addPoint(x,y,fixed,kind){const point={id:'P'+(++serial),x,y,fixed,kind};current().points.push(point);calls.push('point');return point;},
+      addLine(p1,p2){const line={id:'L'+(++serial),p1,p2};current().lines.push(line);calls.push('line');return line;},
+      normalizeArcSweeps(){calls.push('normalize');},
+    };
+    input.types={vectorNorm:()=>0};
+    for(const name of ['DistanceConstraint','ParallelConstraint','PerpendicularConstraint'])input.types[name]=class {constructor(...args){this.kind=name;this.args=args;}};
+    input.resetModelState=()=>{calls.push('reset');Object.assign(current(),{points:[],lines:[],constraints:[]});};
+    input.presentation={...input.presentation,log(){'use strict';assert.equal(this,undefined);calls.push('log');},draw(){'use strict';assert.equal(this,undefined);calls.push('draw');}};
+    input.display.fit={fitAllGeometryToViewport(padding){'use strict';assert.equal(this,undefined);assert.equal(padding,160);calls.push('fit');}};
+    input.scopeQuery={sketchSolveConstraints:()=>current().constraints};
+    input.solver={computeErrorVectorForConstraints(value){assert.equal(this,input.solver);assert.equal(value,current().constraints);return[];}};
+    input.dragFeature={build(kind,item){assert.equal(kind,'point');assert.equal(item,current().points[0]);return{item,sketchId:'S1'};},prepare(){},
+      preview(session,target){Object.assign(session.item,target);return{success:true};},finish(){return{success:true};},targetConstraintCount:()=>0};
+  });
+  const current=f.input.documentWorkspace.workspace.current;
+  const options={insertion:{push(constraint){'use strict';assert.equal(this,undefined);current().constraints.push(constraint);calls.push(constraint.kind);}},
+    persistence:{ensureDimensionDefaults(){'use strict';assert.equal(this,undefined);calls.push('defaults');}},
+    solveAndRefresh(){'use strict';assert.equal(this,undefined);calls.push('solve');if(fail)throw marker;},
+    resetHistory(label){'use strict';assert.equal(this,undefined);assert.equal(label,'responsive line drag test');calls.push('history');},
+    serializeModel(){'use strict';assert.equal(this,undefined);calls.push('serialize');return current();}};
+  f.calls.length=0;
+  return{...f,calls,options,marker,setFail(value){fail=value;}};
+}
+
+test('staged Canvas support shares live drag models and rendering owners across later responsive records',()=>{
+  const f=preparedInteractionFixture(),probe={},first=f.stage.createSupportRecord(f.options,probe);
+  assert.ok(Object.isFrozen(first));assert.equal(first.support,f.api);assert.equal(first.canvasRenderProbe,probe);assert.deepEqual(f.calls,[]);
+  const result=first.responsiveDragFixture.reset();assert.equal(result,f.state.scope);
+  const point=result.points[0];assert.equal(result.lines[0].p1,point);assert.equal(result.constraints[0].args[0],point);
+  assert.deepEqual(f.calls,['reset','point','point','point','point','line','line','line','line','DistanceConstraint','DistanceConstraint','ParallelConstraint','ParallelConstraint','PerpendicularConstraint','defaults','solve','log','fit','draw','history','serialize']);
+  first.dragExecutionSupport.guidedPointDragForTest(point.id,5,7);assert.equal(f.state.scope.points[0],point);assert.equal(point.x,165);assert.equal(point.y,167);
+  f.state.scope={points:[],lines:[],circles:[],arcs:[],splines:[],constraints:[]};
+  const second=f.stage.createSupportRecord({...f.options,modelTypes:{},presentation:{},fit:{},resetModelState(){assert.fail('scene reset owner must be shared');}},{});
+  assert.equal(second.support,first.support);assert.equal(second.dragExecutionSupport,first.dragExecutionSupport);
+  second.responsiveDragFixture.reset();assert.notEqual(f.state.scope.points[0],point);assert.equal(first.support.authoringObservation.state().pointCount,4);
+});
+
+test('staged Canvas responsive failures retain prior support and execution without completing later effects',()=>{
+  const f=preparedInteractionFixture(),prior=f.stage.createSupportRecord(f.options,{}),marker=f.marker;
+  const fit=f.input.display.fit;Object.defineProperty(f.input.display,'fit',{configurable:true,get(){throw marker;}});
+  assert.throws(()=>f.stage.createSupportRecord(f.options,{}),error=>error===marker);assert.deepEqual(f.calls,[]);
+  Object.defineProperty(f.input.display,'fit',{configurable:true,value:fit});
+  const next=f.stage.createSupportRecord(f.options,{});assert.equal(next.support,prior.support);assert.equal(next.dragExecutionSupport,prior.dragExecutionSupport);
+  f.setFail(true);assert.throws(()=>next.responsiveDragFixture.reset(),error=>error===marker);assert.equal(f.state.scope.points.length,4);
+  assert.deepEqual(f.calls.slice(-2),['defaults','solve']);assert.ok(!f.calls.includes('history'));assert.ok(!f.calls.includes('serialize'));
+  f.setFail(false);f.calls.length=0;prior.responsiveDragFixture.reset();assert.equal(f.calls.at(-1),'serialize');
+});
+
+
+test('staged Canvas assembly retains namespace and bare responsive-factory call receivers',()=>{
+  const original=sandbox.window.GeometryDragTestDriver;let prepared=0,responsive=0;
+  const wrapper={createForWorkspace(options){'use strict';assert.equal(this,wrapper);prepared++;
+    const native=original.createForWorkspace(options);
+    return Object.freeze({...native,createResponsiveFromPersistence:function(options){'use strict';assert.equal(this,undefined);responsive++;return native.createResponsiveFromPersistence(options);}});
+  }};
+  sandbox.window.GeometryDragTestDriver=wrapper;
+  try{const f=sceneObservationFixture('prepared');assert.equal(prepared,1);assert.equal(responsive,1);
+    f.stage.createSupportRecord({insertion:{},persistence:{}},{});assert.equal(prepared,1);assert.equal(responsive,2);
+  }finally{sandbox.window.GeometryDragTestDriver=original;}
 });

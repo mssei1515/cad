@@ -1,9 +1,821 @@
 # app.jsを起動・接続専用にする継続作業
 
+### 633行の構成を採用して正式反映（2026-11-30）
+
+ユーザーは現在の633行の構成を今回の区切りとして承認し、mainへのマージ・Pushを依頼した。app.jsは633→633行、非空白585行で製品・test・loaderの変更はない。直前の全E2E589件（全50file、23.2m、exit 0）と、同一コードに対する構文641ファイル・全単体2,769件・起動5条件をリリース根拠とする。713入力のうち追跡中の711入力が全E2Eの基準commit 636c8d95から変わっていないことと、Git管理外fixture二件のSHA-256不変を照合する。
+
+今回の文書変更をdevelopへ先行統合し、mainを最後に通常merge・Pushする。直後にdevelopへ戻ってmainのrelease merge commitをff-onlyで取り込み、developもPushする。両作業フォルダの実行versionを更新し、local／tracking／実originのmain・developが同一commitであることと未コミット変更なしを最終確認する。今回の分離はここで一区切りとし、追加の設計は今後の機能開発で必要になった範囲から行う。
+
+
+### 最新633行の責務境界と全体検証（2026-11-30）
+
+基準developは636c8d954f17b214b579ac8d5c97a5892434700e、作業branchはcodex/current-composition-validation。製品・test・loaderに変更はなく、app.jsは633→633行、非空白585→585行。全treeが直前の検証済み実装5d08f548と一致する。
+
+[現在の責務境界](current-boundary-assessment.md)を最新の633行・root164文／301束縛・42 arrow・test factory127行へ更新した。各ownerの役割、フォルダ配置、残る遅延接続と初期化順を確認し、全支援へのDocument操作の一括配布や単純なfile移動を採用しない理由を記録した。200〜500行の目安は未達、全体目標はactive・未完了であり、最終形の変更やmain反映は行わない。
+
+最新コード636c8d95に対する性能回帰を含む全E2E589件（全50file、23.2m、exit 0）が成功。713入力と開始HEAD不変、全spec一覧一致、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を確認した。構文641ファイル・全単体2,769件・関連単体53件、起動5条件とnative factory42回／公開API204項目の比較は、直前の実装5d08f548と636c8d95の全tree一致および二つのローカルfixture不変を確認して再利用した。この単位では製品・testの変更と単体の再実行は行っていない。全体目標はactive・未完了、mainは最後に反映する。
+
+
+### Toolbarの履歴操作を実ownerへ接続（2026-11-30）
+
+基準developは70b606f0a2313a30358908cd93226426a92e1407、作業branchはcodex/toolbar-history-ownership。
+
+PresentationFeature.createToolbarは任意のhistory featureを受け、状態表示用のactiveと編集ボタン用のundo／redoを実Controllerから選ぶ。明示readHistory・undo・redoはundefined／nullも含めて優先し、その操作の既定値を選ばない。継承元にある指定も従来のdestructuringと同様に受け付け、history未指定時は既存の個別操作だけを使用する。状態照会は従来と同じ裸関数、ボタンには元の実関数を直接登録し、DOM receiver・event・返値・例外を保つ。既存createToolbar／createEditingBinding／prepareWorkspaceの公開入口、構築→bind→startの順、DocumentとBlockのlive履歴切替を維持する。新しい履歴・snapshot・復元方針・全機能contextを作らず、既存src/application/presentation_feature.jsとui／editingの責務境界を用いる。
+
+app.jsは634→633行（1行減）、非空白586→585行。root164文は不変で、束縛304→301。rootが履歴三操作を個別に選び直す接続を除いた。保存v26と通常の操作・履歴算法は不変。200〜500行の目安は未達、全体目標はactive・未完了、mainは最後に反映する。
+
+構文641ファイル・全単体2,769件・関連単体53件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E368件（25file、5.0m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。native ToolbarViewの状態表示・編集bindingを含む42回のfactory引数と公開test API204項目が旧／新一致。旧root・Presentation本体の逆変換一致、HistoryController・EditHistory・ToolbarView・Document・公開APIとscript一覧不変も確認。この単位では全E2E未実施。初回起動probeの旧commit期待によるtimeoutはTEMP probeを修正して解消した。途中のE2Eは継承option互換性を維持する修正前候補を121件目の段階で意図的に中断し、その証跡をTEMPのobsolete-*へ保持した。成功結果は修正後の再実行である。全体目標はactive・未完了、mainは最後に反映する。
+
+
+### Documentテスト支援の操作接続（2026-11-30）
+
+基準developは08d4b2562b8d05c37410e78498c2a4d562f25e94、作業branchはcodex/document-fixture-operations。
+
+DocumentTestDriver.createBrowserSupportForWorkspaceは、受け取ったresetModelState・resetHistory・serializeModel・loadModelDataと、既存履歴観測のreadHistoryを凍結したoperations recordで返す。モデルや履歴を別途所有せず、操作ごとのscopeと既存callbackの参照・引数・返値・例外を維持する。HatchTestDriver.createForCanvasはreset・履歴reset・serializeの三操作、DrawingOrderTestDriver.createForCanvasはそれらと履歴観測の四操作だけを取り出す。各driverの明示optionはundefined／nullを含めて優先し、raw createForWorkspaceと従来の個別注入を維持する。callbackは元のbare callで実行する。Documentの公開documents groupとBrowserTestApiの公開契約は変えず、operationsを公開hookへ展開しない。通常機能、保存v26、Canvas viewとediting recordは拡張しない。
+
+app.jsは634→634行、非空白586→586行、root164文・304束縛で行数は不変。保存・履歴操作の重複した個別接続を既存Document支援の所有境界へまとめた単位であり、依存graphそのものの削減や200〜500行の達成とは扱わない。新規file・mutable context・全driver registryは追加しない。
+
+構文641ファイル・全単体2,767件・関連単体20件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。Hatch・描画順・保存安全性・Document bookmarkを含む関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。旧／新のraw Hatch・DrawingOrder入力を含む39回のfactory引数と公開test API204項目が一致した。Document支援にはresetHistoryを追加注入し、operationsを追加公開しているため、その新入口そのものの全引数一致とは区別する。旧root・fixture本体の逆変換一致と通常owner・script一覧不変も確認。この単位では全E2E未実施。直前の全E2E589件成功checkpointは5e639212／develop6679a0dであり、今回の変更後の全体成功とは扱わない。全体目標はactive・未完了、mainは最後に反映する。
+
+
+### 作図コマンド参照の追加分離案を一時試作（2026-11-30）
+
+基準developはe929b54b8eea3e45cc5efdde957c4044cacceaf2、作業branchはcodex/drawing-boundary-feasibility。実アプリは634→634行でコード変更はない。BasicDrawingToolsの四つの公開済みactorを共有する一時試作ではapp.jsが635行、root305束縛へ増えた。native input／Toolbarを含む43 factoryと公開API204項目は旧／新一致したが、使わないTrimへの準備依存とAPI面が増えるため採用しない。全単体・全E2Eは未採用案には実施していない。
+
+詳細は[責務境界の再監査](current-boundary-assessment.md)の一時試作の節へ記録した。現コードは直前の全単体2,766件・全E2E589件成功時のままで、入力一致を照合する。全体目標はactive・未完了、完了方針の選択は未回答、main最後と残量2%条件は変更しない。
+
+
+### 現在の責務境界を再監査（2026-11-30）
+
+基準developは6679a0d6915c05d18405413ae70308f453602346、作業branchはcodex/composition-boundary-review。app.jsは634→634行、非空白586→586行でコード変更はない。通常側の42 arrowと条件付きtest factory一つ、直接の代入／分岐ゼロ、root164文・304束縛を現物で確認した。test factory127行を除く部分は507行だが、全体が500行以下になったとは扱わない。
+
+[責務境界の再監査](current-boundary-assessment.md)に、所有者、残る遅延接続、フォルダ配置、採用しない単純な移動／共有context案、全E2E589件成功とのコード一致を整理した。200〜500行の目安は未達であり、全体目標はactive・未完了、main最後の方針は継続する。
+
+
+### Geometry読取の計測判断をProfilerへ統合（2026-11-30）
+
+開始基準developは034aa88ba8ddf5c0c6c93fd15768b5db81891230、作業branchはcodex/profiling-read-binding。開始週枠残量58%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+InteractionProfiler.forCategory(category)は、指定したカテゴリを既存workへ渡すcallbackを返す。binding時には時計・callback・計測状態を読まず、新しいmutable stateを持たない。実行時の有効判定は既存workのparent frame guardが担う。非計測時およびstart後のphase外ではcallbackだけを実行し、計測時は既存の自己時間・入れ子処理・例外時finallyをそのまま使う。callbackをbare call・引数ゼロで一度呼び、実返値と元例外を保持する。複数のカテゴリbindingとProfiler instanceは独立し、binding後のstart／stopを実行時に反映する。
+
+app.jsはGeometry readerへforCategory("geometryReads")の結果を渡す。Profiler.activeとworkの別名を組み合わせて判定する処理をrootから除く。既存のwork自体に非計測時のpass-throughがあるため、新しい判定や計測区分は追加しない。既存work／phase／start／stop本体、GeometryReadModelと読取cache、Presentation、DocumentWorkspace、UI、保存v26、公開test APIを維持する。カテゴリfactoryのAPI面は一つ増えるが、DOMやモデルへの依存はなく、既存diagnostics/interaction_profiler.jsの責務に置き、新しいfileやloaderは追加しない。
+
+app.jsは635→634行（1行減）、非空白587→586行（1行減）、空行削減はない。root165→164文、束縛305→304、別名設定67→66非空白行。構築339行・bind8行・startup12行・条件付きtest hooks127行とroot可変参照／代入ゼロは不変。200〜500行の全体目標は未完了。
+
+既存active guardの旧callbackと新bindingについて、disabled／phase外・入れ子read／work／phase・callbackのreceiverと引数・結果identity・元例外・後続sample・再startを同じ時計で比較する。binding時に他のProfilerの時計を読まないことと、カテゴリ間の独立も確認する。root／Profilerの逆変換一致、既存work・phase本体と読取module・script一覧不変を照合する。
+
+構文641ファイル・全単体2,766件・関連単体6件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。性能回帰を含む全E2E589件（全50file、25.4m、exit 0）が成功。713入力と開始HEAD不変、全spec一覧一致、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。GeometryReadModelを含むnative factory40回の引数と公開test API204項目が旧／新一致。既存work／phase本体とGeometry reader・script一覧も不変。最新の全E2E成功はこの変更を含むコードであり、過去の4f65f27のcheckpointより後の結果となる。
+
+この単位では性能回帰を含む全specを実行し、関連E2Eだけで全体成功とはしない。次も状態とscopeの所有者を優先し、rootに新しい計測判断や任意のapp contextを持ち込まない。
+
+
+### 分離後のrootに残る未使用参照を整理（2026-11-30）
+
+開始基準developはc00107b981425a847a40a4c5c4d029eb35a6b94b、作業branchはcodex/root-dependency-pruning。開始週枠残量59%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+Canvas入力とToolbar用に共通のコマンド表を追加する案は、現在の段階では入力mapを包む構造とAPI面が増え、生成順の説明も複雑になる割に責務を明確にしないため見送る。新しい全command registryやapp contextは導入しない。
+
+分離後もrootで取り出していたsetHint・draw・parameterNamespace・blockProjections・resolveGeometryRef・pointerMoveScheduler・sameArcEndpoint・pngRenderingと、参照先の整理によって不要になる中間geometryReads・constraintCandidatesを除く。各機能が保持するpresentation、Parameter名前空間、投影／Geometry読取、scheduler、拘束候補、PNG rendererの実体と公開APIは維持する。これは新しい責務の抽出ではなく、完了した分離に合わせてrootの不要な依存を除く単位である。配置やfileは追加しない。
+
+Babelのlexical bindingで八つの参照が未使用であることと、二つの中間参照が除去対象の宣言だけから使われることを確認する。残るrootの未使用bindingはゼロ、新たな未束縛参照や代入もゼロ。164箇所の関数呼出しは引数・callback本文と順序を含め一致する。実browserで八つのreadonly recordにある十項目がown data propertyでありgetter／setterを持たないことを確認し、読取り削除による初期化・cache・例外の変化を避ける。元の生産側moduleとtest publication・script一覧は変更しない。
+
+app.jsは638→635行（3行減）、非空白590→587行（3行減）、空行削減はない。root167→165文、束縛315→305、別名設定70→67非空白行。構築339行・bind8行・startup12行・条件付きtest hooks127行とroot可変参照／代入ゼロは不変。200〜500行の全体目標は未完了。既存テストの期待値や性能上限は変えず、この単位ではテストfileを変更しない。
+
+構文641ファイル・全単体2,764件・関連単体22件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。native factory39回の引数と公開test API204項目が旧／新一致。八つの実readonly recordの十項目がown data propertyであること、164関数呼出しの順序・引数・callbackが不変、未使用bindingゼロ、新たな未束縛参照ゼロを照合した。既存moduleとテストfileは不変。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）まで。この単位の関連検証と区別する。次も実featureの状態とscope・初期化順を優先し、目標行数のためだけに中間objectやAPIを増やさない。
+
+
+### Blockレイアウトの生成とコマンド接続を所有者へ統合（2026-11-30）
+
+開始基準developは642dada66499328beb4ccc90983b6740e83088f9、作業branchはcodex/block-layout-ownership。開始週枠残量59%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+BlockEditingFeatureのprepared入口createForWorkspaceWithLayoutは、既存GeometryReadServicesを通じてBlockLayoutを一つ生成し、既存の編集・session・queryを組み立て、同じlayoutを公開する。createPlacementForLayoutはProperties panelと、保持するlayout／interactionのgeometry-mode判定・Selection clear／求解・履歴を既存配置factoryへ接続する。createCommandsForLayoutは同じ参照関係・注記boundsから選択queryを組み立て、Block完成処理へlayoutの境界照会を渡す。履歴callbackは生成時の値をdefaultにし、明示command optionは既存spread規則で上書きできる。新入口ではlayoutの境界照会を優先し、raw入口の明示注入APIはそのまま維持する。外部のInstance編集・Properties・drag・fixtureは公開された同じlayoutを共有する。
+
+レイアウトの生成位置だけを、read context生成直後からBlock featureの生成直前へ移す。native BlockLayoutの構築はreadonlyなcapabilityを捕捉するだけで、モデル／annotation bounds／catalogを照会せず、Geometry変更・UI・求解・履歴を実行しないことを確認する。実際の照会は従来どおり操作時であり、モデルやscopeのsnapshotを保持しない。配置、選択query、command、Viewの生成・公開・bind・開始の順序、Block sessionとWorkspace／bound editingの区別、実Geometry同一性、UI・保存v26を維持する。layoutの生成が失敗した場合は後続のBlock actorを生成せず、既存のView publicationも変更しない。新しいmutable slot・global・全機能contextは追加しない。
+
+配置は既存application/block_editing_feature.jsのまま、幾何照会の実装はgeometry/block_layout.jsに維持する。applicationの機能生成とgeometryの計算責務を混ぜず、新しいfile／loaderは追加しない。新APIの入口は増えるが、同じBlock featureに異なるlayoutを接続する余地を減らす。
+
+app.jsは642→638行（4行減）、非空白594→590行（4行減）、空行削減はない。root168→167文・315束縛、構築343→339非空白行。bind8行・別名設定70行・startup12行・条件付きtest hooks127行とroot可変参照／代入ゼロは不変。200〜500行の全体目標は未完了。
+
+既存の実Block actor・遅延Viewport・bound scope、配置anchorと直交回転・preview／pointer／Selection／ID共有・panel復元、権限拒否・取消・求解失敗・constructor失敗へ新経路を追加する。layoutのcold生成と同じcallbackの共有、後からのGeometry変更、独立sessionと失敗時の未公開状態も検証する。旧root／既存BlockEditingFeature本体への逆変換一致、GeometryReadServices／BlockLayout／Canvas／test publication／script一覧不変を照合する。
+
+構文641ファイル・全単体2,764件・関連単体46件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。Block固定・保存安全性・Document bookmarkを含む関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。native Block layout・編集actor・配置・選択・完成と既存product／test支援を含む39回の生成引数、公開test API204項目が旧／新一致。旧rootと既存BlockEditingFeature本体の逆変換一致、GeometryReadServices・BlockLayout・Canvas view・script一覧不変も照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）まで。この単位の関連検証と区別する。次も既存featureの状態とscopeの境界を優先し、constructor列挙の移動や大きなapp contextは作らない。
+
+
+### 編集サービスとCanvasから拘束・Block・Offset支援を接続（2026-11-30）
+
+開始基準developはeb9ee341cfa101809f8e4b47578e9dac33694e96、作業branchはcodex/editing-test-bindings。開始週枠残量59%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+ConstraintTestDriver.createBrowserSupportForEditing、BlockTestDriver.createBrowserSupportForEditing、OffsetTestDriver.createForEditingは、既存SketchSolvingFeatureのediting recordとCanvas scene featureから必要な実actorだけを取得し、それぞれの従来入口をnamespaceのmemberとして呼ぶ。拘束支援はgeometry・scope query・求解・analysis・Solver・checkpoint・許容誤差とCanvas座標／寸法placement／Sketch表示／fit、Block支援はgeometry・Solver・求解とCanvas／placement／fit、Offset支援はgeometry・求解・checkpointとCanvas／Selection clear／fitを利用する。計28の対応付けを各支援が所有し、rootが個別に組み合わせる箇所を減らす。依存graph自体が28本減ったという意味ではない。
+
+editing recordの十参照とCanvas viewの十参照は拡張しない。通常機能の生成、実モデル・bound editing scopeとWorkspace.currentの区別、操作時query、既存factoryのreceiver・実引数・返値・元例外・生成順、公開test APIと保存v26を保つ。新しいmutable slot／model snapshot／globalや全driver registryは作らない。driver選択と固有のcommand・履歴・ファイル操作はrootが明示する。
+
+追加入口によるAPI面は増えるが、共有serviceの組み合わせを各fixture ownerへ集約する。配置は既存testingの三fileに留め、通常機能からtestingへの依存や新file／loaderを追加しない。単なるconstructor列挙の移動や一つの巨大なcontextへの統合は行わない。
+
+app.jsは645→642行（3行減）、非空白597→594行（3行減）、空行削減はない。root168文・315束縛、構築343非空白行・bind8行・別名設定70行・startup12行とroot可変参照／代入ゼロは不変。条件付きtest hooks130→127非空白行。200〜500行の全体目標は未完了。
+
+既存拘束の実Geometry／projection同一性・scope差替え・参照依存順序・強制commitのSolver復元・例外、Blockの実Geometry／live Solver・hover・投影寸法・入れ子constraint・placement・失敗、Offsetの実primitive／checkpoint／reload・Workspaceとbound editingの区別・selection／pointer／pending／scale変化・求解失敗へ新経路を加える。旧root／raw driver本体への逆変換一致、product editing record／Canvas view／test publication／script一覧不変も照合する。
+
+構文641ファイル・全単体2,762件・関連単体29件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。Block固定・保存安全性・Document bookmarkを含む関連E2E368件（25file、5.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。native factory31回の引数・公開test API204項目が旧／新一致。旧rootとraw driver本体の逆変換一致、product editing record・Canvas view・script一覧不変も照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）まで。この単位の関連検証とは区別する。次も既存featureが保持するscopeと依存の境界を優先し、各段階の初期化順を根拠なく変更しない。
+
+
+### Document読込と編集resetの初期化手順を統合（2026-11-30）
+
+開始基準developは72d46d33c7c7b87702a28075a57e10552e122617、作業branchはcodex/document-load-lifecycle。週枠残量60%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+DocumentEditingReset.prepareApplicationは、読込用DocumentApplicationと、後から完成する編集resetの接続をまとめる。既存prepareのguard付きresetを先に生成し、persistence.createApplicationへ渡した後、同じpreparationを返す。reset actor自体は従来どおり全編集ownerの生成後にcreateForWorkspaceで公開する。Sketch TreeはreadSketchTreeをcapture／restoreの実行時に読み、native Treeのreceiver・引数・返値・例外を保つ。createApplicationは元のbare callを保つ。constructorの失敗時にはpreparationを返さず、新しいmutable slot・model snapshot・Document状態や履歴の別所有者を作らない。DocumentWorkspace／DocumentFileFeature／HistoryControllerの生成・状態・保存v26・UIと既存raw APIは不変。
+
+既存application/document_editing_reset.jsの責務内へ置き、新しいfileやloaderは追加しない。DocumentWorkspaceへUIやreset actor群を持ち込まない。追加APIの分だけ入口は増えるが、呼出側で二つの初期化段階を誤って組み合わせる余地を減らす。最終bindのactor選択と順序はcomposition rootに残す。
+
+app.jsは649→645行（4行減）、非空白600→597行（3行減）。差分のうち空白1行は旧prepareとapplication生成の間の区切りであり、責務分離による減少とは区別する。root170→168文、束縛316→315、root可変参照・代入ゼロ。条件付きtest hooks130非空白行は不変。全体の200〜500行目標は未完了。
+
+既存resetの全effect失敗境界と二段階のDocument clear、Workspace／Solver切替、実読込とID復元・不正data拒否の比較へ新経路を加える。初期化前resetのguard、Treeの遅延参照と差替え、receiver・引数・返値・元例外、独立preparationとconstructor失敗を検証する。旧root／native reset本体の逆変換一致と既存persistence・file・history・test publication・script一覧不変も照合する。
+
+構文641ファイル・全単体2,762件・関連単体52件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。保存安全性・Document bookmarkを含む関連E2E360件（24file、5.1m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。native factory31回の引数・公開test API204項目が旧／新一致。既存処理本体とscript一覧も不変。この単位では全E2E未実施。起動確認の一時補助scriptが旧commitの表示を待つ設定だったため一度timeoutとなったが、待つcommitを実際の開始HEADへ訂正し、同じproductコードの5条件が成功した。
+
+最新の全E2E589件成功は4f65f27（25.4m）まで。この単位の関連検証とは区別する。次も既存featureのscope・状態・起動順の境界を優先し、全driver registryや巨大なapp contextは作らない。
+
+
+### Canvas viewを五つのobserver支援へ適用（2026-11-30）
+
+開始基準developは9c9d72c99b9deeec0cb0711edbccc2230ded3a88、作業branchはcodex/canvas-observer-bindings。開始週枠残量61%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+PropertiesTestDriver.createBrowserSupportForCanvas、SketchTreeTestDriver.createForCanvas、SplineTestDriver.createBrowserSupportForCanvas、HatchTestDriver.createForCanvas、DrawingOrderTestDriver.createForCanvasは、既存Canvas sceneのviewからDOM・Viewport・寸法表示／placement／layout・Selection clear・resizeを取得し、sceneのgeometry・fit・sketch style・overlayとともに各raw入口へ渡す。Window namespaceのmemberとして従来のfactoryを呼び、receiver・実引数・実返値・元例外と生成順を維持する。PropertiesのconstructionAlphaはraw ForDisplay入口の既存default／明示override規則を保つ。Sketch TreeのCSS取得は既存の操作時queryのまま、Splineのbound editing観測とWorkspace transfer／Clipboardの区別も保つ。viewの十参照を拡張せず、model snapshot・全driver registry・新しいmutable slot／globalを追加しない。モデル操作・履歴・Clipboard・各commandなど固有の依存はrootが明示する。既存raw APIとUI・保存v26は不変。
+
+前単位で公開した同じCanvasの実actorを再利用し、product側のviewや生成処理は変更しない。新しい五入口によるAPI面は増えるが、driverごとにview依存を解決し、選択・順序を大きな別rootへ移さない。dimensionDisplay／dimensionLayoutの中間別名を除き、普通の操作でも必要なplacementだけをnative Workspaceのreadonly data recordから取得する。型とactorは同じで、この別名整理にcallback実行・model読取りはない。配置は既存testingの五fileに留め、新しいfileは追加しない。
+
+app.jsは653→649行（4行減）、非空白604→600行（4行減）、空行削減はない。root171→170文、束縛318→316、別名設定72→71非空白行。構築340行・bind8行・startup12行は不変、条件付きtest hooks133→130行。root可変参照・代入はゼロ。旧root／五driver本体への逆変換一致、Canvas view・raw display・test publication・script一覧不変を照合する。旧／新rootの実browser比較でnative product／render factory十回とtest driver十九回の実引数の型・別名関係、公開API204項目の順序・descriptor・関数名／引数数が一致。200〜500行の全体目標は未完了。
+
+既存Propertiesのcold／atomic generation・live state・Alpha defaultと明示値・復元、Sketch TreeのGeometry／scope置換／CSS／fixture失敗、Splineのbound scope／操作状態／実Geometry転送／例外検証へCanvas経路を追加する。Hatchと描画順は実factory引数比較と既存E2Eで確認する。既存期待値・性能上限・timeoutは変えない。
+
+構文641ファイル・全単体2,761件・関連単体18件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E342件（22file、4.9m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変、native factory29回の引数・公開test API204項目の旧／新一致を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）までで、この変更後の関連検証と区別する。次も実featureが保持するscopeと依存を優先し、constructor列挙だけを移す巨大なregistryは作らない。
+
+
+### Canvasのviewを既存三driverへ接続（2026-11-30）
+
+開始基準developは8a4f331d962514723896c0a3042f33da0b79f96f、作業branchはcodex/canvas-test-view。開始週枠残量61%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階は、実sceneとreadonlyなviewを返す。viewの十参照はdocument・canvas・ctx・Viewport・interaction・controls・scheduler・layout・dimensions・drawに限定し、同じCanvasの既存actorとcallbackを保持する。model値・scope・Selection・表示stateのsnapshotを作らず、各actorの操作時queryを使う。recordだけをfreezeし、ctxやcontrols等のstateは既存ownerが更新する。Solver・DocumentWorkspace・Parameter・履歴・ファイル・test registryをviewへ加えない。既存CanvasDisplayの生成・公開・guardとraw APIを維持し、test moduleをproduct側から参照しない。CanvasTestDriverのsession段階createSceneForCanvas、AnnotationTestDriver.createForCanvas、DimensionTestDriver.createBrowserSupportForCanvasが、実sceneとviewを既存factoryへ接続する。native actor・receiver・引数数・実返値・元例外とdriver生成順を維持する。Canvas driverは同じprepared APIのmemberとしてraw createSceneを呼び、注記／寸法は元のnamespaceのmemberとしてraw入口を呼ぶ。driver選択と固有のmodel操作・command・layerは条件付きrootに残し、全driver registryや巨大なcontextは追加しない。
+
+rootのctx二箇所とdimension label別名、DOM／Viewport／寸法表示と入力／描画更新／schedulerの個別対応付けを除き、三つの支援に同じCanvas scene featureを渡す。普通の描画・編集は既存ownerのまま。public viewによるAPI面は増えるが、Canvas内のobserverやview拡張が使える実actorに限定し、private browserViewへ別用途の参照は加えない。controlsは既存の表示段階から同じ参照を渡す。配置はproduct側をapplication/canvas、支援側をtestingの既存fileとし、新しいfileやloaderを導入しない。
+
+app.jsは659→653行（6行減）、非空白610→604行（6行減）、空行削減はない。root171文は不変、束縛319→318。構築340非空白行・別名設定72行・bind8行・startup12行は不変、条件付きtest hooks139→133行。root可変参照・代入はゼロ。旧root／CanvasFeature／三driver本体への逆変換一致、raw display・render支援・test publicationとscript一覧不変を照合する。旧／新rootの実browserでnative product／render factory十回とtest driver十九回の実引数の型・別名関係、公開API204項目の順序・descriptor・関数名／引数数が一致。200〜500行の全体目標は未完了。
+
+viewが同じ十actorだけを保持し、modelを読まずCanvas contextを再取得しないこと、controls stateの更新を同じ参照で観測すること、別scene生成後も先のsceneが保持されることを確認する。既存三driverのcold construction・live scope・描画／寸法／注記結果・元例外の検証へCanvas経路を加える。既存期待値・性能上限・timeoutは変えない。
+
+構文641ファイル・全単体2,761件・関連単体55件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E342件（22file、4.9m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変、native factory29回の引数・公開test API204項目の旧／新一致を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）までで、この変更後の関連検証と区別する。次もテスト支援の依存を実featureの境界で整理し、全体contextへの単なる移動を避ける。
+
+
+### Selection編集・Parameter適用へ求解編集依存を接続（2026-11-30）
+
+開始基準developは81b366929c382cb4389b117b0f57929aee037982、作業branchはcodex/selection-parameter-solving-roles。開始週枠残量62%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+SelectionEditingFeature.prepareのcreateForDrawingWithSolvingは、求解機能のeditingからeditingScope・Geometry・solving・analysisの四参照を既存の作図向け生成へ渡す。DeletionとClipboardの実actor・default・順序・公開guardを維持する。CutはDocumentWorkspace.workspace.current、Paste／copy payloadは渡されたeditingScope.currentを操作時に使う既存の区別を統一しない。ParameterEditingFeature.prepareForWorkspaceのcreateApplicationWithSolvingは、editingScope・checkpoint・Parameter安定化・acceptErrorの四参照を既存適用生成へ渡す。namespaceはDocumentWorkspace.parameters、現在namespaceはWorkspace、安定化対象とlocal recoveryは編集中scope、全体復元はDocument履歴として区別する。各namespaceへの既存member callと実返値・原例外を保持し、実actor完成後だけClipboard／applicationを公開する。失敗時は前の公開先を保持する。共有editingの十参照を増やさず、モデル値のコピー・新しいslot／global・UI／保存v26変更を加えない。
+
+Selection固有のannotation・Spline・権限・drag reset・画像・Clipboard codecと、Parameter固有のBlock伝播・Document履歴・stored definition安定化・読込・選択解除はrootに残す。共有する八箇所の対応付けを各ownerへ移し、rootは二箇所で同じ編集依存を渡す。追加二入口のAPI面は増えるが、全体contextやfactory registryへ広げない。既存application各機能に配置し、新しいfileは追加しない。
+
+app.jsは661→659行（2行減）、非空白612→610行（2行減）、空行削減はない。root171文・319束縛は不変、構築342→340非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変、root可変参照・代入はゼロ。旧root／二feature本体への逆変換一致、求解ownerとDeletion・Clipboard・Parameter application／script一覧不変を照合する。旧／新rootを実browserで比較し、native product factory九つとtest driver十九回の実引数の型・別名関係、公開test API204項目の順序・descriptor・関数名／引数数が一致。行数より、操作時scopeと復元先を各ownerに残すことを優先する。200〜500行の全体目標は未完了。
+
+既存の実ClipboardCommand／SessionによるCut拒否・保持とPasteの限定rollbackへ新経路を追加し、scope切替・payload・通知がraw／prepared経路と一致することを確認する。実Parameter適用の成功・拒否後の復元にも新経路を追加し、modelを先読みせず、あとで変わったeditingScopeで安定化することとfactory失敗後の旧application保持を確認する。既存期待値・性能上限・timeoutは変えない。
+
+構文641ファイル・全単体2,760件・関連単体63件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E313件（20file、4.4m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変、native factory28回の引数・公開test API204項目の旧／新一致を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）までで、この変更後の関連検証と区別する。次も共有する依存を各機能の開始・確定・取消／復元の意味でまとめ、巨大な別rootやmodel snapshotへ置き換えない。
+
+
+### 寸法値編集と拘束確定へ同じ求解編集依存を接続（2026-11-30）
+
+開始基準developは4f65f27e2d84ed7376d53eb6c0f03a9a37950784、作業branchはcodex/constraint-solving-roles。開始週枠残量62%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+ConstraintEditing.prepareForWorkspaceのcreateDimensionValuesWithSolvingと、createForWorkspaceのcreateCommitWithSolvingは、求解機能が返すeditingの必要な四参照を既存factoryへ接続する。寸法値編集は初期Solver・checkpoint・Parameter安定化・acceptError、拘束確定はcheckpoint・solving・Parameter安定化・acceptErrorを使う。editing.parametersは安定化actorであり、DocumentWorkspace.parametersの式／名前空間とは区別する。実namespaceの注入は既存寸法準備が担う。既存raw API・bare receiver・実返値と元例外を維持し、rootが元の位置で各生成を開始する。拘束確定とIntentResolverの双方が成功してから同じ既存commit recordを公開し、固定Selectionはその成功世代の入力snapshotを使う。生成失敗やcohortの後続読取りが、先行公開と固定Selectionのcheckpointを置き換えない。共有editingの十参照を増やさず、新しいslot・modelコピー・globalや保存形式変更を加えない。
+
+Offset draft・annotation・モデル照会・同期Instance編集、拘束のinsertion／redundancy／reference state・solve preparation・line collapse queryとUI／履歴通知は各機能固有としてrootへ残す。追加二入口のAPI面は増えるが、二箇所が同じ求解編集依存を使うことを明示する。既存application/constraint_editing.jsに配置し、小さなfileを追加しない。
+
+app.jsは665→661行（4行減）、非空白616→612行（4行減）、空行削減はない。root171文・319束縛は不変、構築346→342非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変、root可変参照・代入はゼロ。旧root／ConstraintEditing本体への逆変換一致、求解owner・寸法／拘束command・求解準備／初回寸法scaling・script一覧不変を照合する。旧／新rootの実browser比較では、native product factory六つとtest driver十九回の実引数の型・別名関係と、公開test API204項目の順序・descriptor・関数名／引数数が一致。200〜500行の全体目標は未完了。
+
+寸法の生成順・実actor・live scope・拒否／例外時の復元とtemporary solver設定の既存検証へ新経路を追加する。拘束ではcohort checkpointの一度の読取り、固定Selectionでの成功世代再利用、commit／Intentの失敗後の保持を実ownerで確認する。初回寸法の未公開commitを持つfixtureは元の対象範囲を保ち、新規作成は実browserで確認する。既存期待値・性能上限・timeoutは変えない。
+
+構文641ファイル・全単体2,758件・関連単体87件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E275件（17file、3.9m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変、native factory25回の引数・公開test API204項目の旧／新一致を照合した。この単位では全E2E未実施。
+
+最新の全E2E589件成功は4f65f27（25.4m）までで、この変更後の関連検証と区別する。今後も共有編集依存を広い全体contextへ変えず、各機能固有の開始・確定・復元の責務を優先する。
+
+
+### 求解機能が共有する編集依存を三つの機能へ接続（2026-11-30）
+
+開始基準developは0a411743140ab64780c9dfea3025d1ae885847ca、作業branchはcodex/solving-editing-roles。開始週枠残量63%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+SketchSolvingFeatureのcontextが返すcreateSolvingWithEditingは、既存createSolvingを同じ位置で完了・公開してから、既存actorとreadonlyなeditingを返す。editingは初期Solver・scopeQuery・solveState・analysis・acceptError・checkpoint・Geometry・editingScope・solving・Parameter安定化の実参照十個に限定する。初期Solverと、native求解生成時にeditingScope.solverから取得するbackendは区別する。モデル／scopeの現在値を先読みせず、現在scopeは各既存callbackが操作時に読む。BasicDrawingTools.createEditingWithSolving、DerivedInstanceFeatureのcommand段階createEditingWithSolving、Canvas interaction sessionのcreatePointerWorkspaceWithSolvingは各必要な参照だけを既存factoryへ対応付ける。raw API・各actor・生成／公開／guard・失敗回復を維持し、DOM・UI・履歴・ファイル・test registryをこの組に集めない。新しいmodel stateやmutable slot・global state・保存形式変更は追加しない。
+
+作図編集・派生Instance編集・Pointer workspaceの三箇所で繰り返していた求解用の依存を、求解ownerが公開する同じeditingから取得する。checkpoint・Solver・安定化を各呼出しで選び直す負担を減らす。機能固有のplacement／入力・投影・serialize／rebind・Block・drag・表示通知はrootに残す。十参照の組と四つの入口によるAPI面は増えるが、求解と編集の接続範囲に限定する。全機能contextやfactory registryにはしない。ファイル配置は既存application各機能とCanvas配下を維持する。
+
+app.jsは675→665行（10行減）、非空白626→616行（10行減）、空行削減はない。root171文は不変、束縛318→319、構築356→346非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変、root可変参照・代入はゼロ。既存root・四module本体への逆変換一致、新しい未束縛参照なしを照合。旧／新rootを実browserで比較し、native product factory四つとtest driver十九回の実引数の型・別名関係、および公開test API204項目の順序・descriptor・関数名／引数数が一致した。200〜500行の全体目標は未完了。
+
+構文641ファイル・全単体2,756件・関連単体178件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。全E2E589件（全50file、25.4m、exit 0）が成功。713入力と開始HEAD不変、全spec一覧一致、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。native factory23回の引数と公開test API204項目も旧／新で一致。
+
+前回の全E2E589件成功は22684c3までであり、この変更後の結果とは区別する。今後も編集の意味とownerを優先し、既存一行factoryや条件付きtest wiringを巨大な別rootへ移して行数だけを減らさない。
+
+
+### Canvas sceneのhit・Selection描画接続を集約（2026-11-30）
+
+開始基準developは6196ab0dda25095e80f2ffd77395e834218f3389、作業branchはcodex/canvas-selection-view。開始週枠残量64%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階にcreateHitScene／createSelectionFrameを追加した。同じ注記bounds、寸法traversal、Instance source／command、投影feature、Canvas、Selection clear、presentation、pointer schedulerとPNG command queryを既存hit／frame factoryへ接続する。rootはfactoryと、その位置で完成したhit scene・drag query・作図／Offset previewを選ぶ。拘束編集・Propertiesは複数機能の接続を担うため親のapplication層に残し、Canvasの依存を広げない。配置は既存application/canvas内を維持する。
+
+生成factoryは元と同じbare receiverで一引数／二引数、実返値・原例外と各生成位置を保持する。recordDrawはframe生成では実行せず、描画時に同じ実schedulerの現在のmemberをゼロ引数で呼び、その返値・例外を維持する。実Workspaceのfrozenなtraversal関数をscene準備で保持する。hit・Selection・寸法とframeの状態や計算は既存ownerに残し、raw APIと先行公開、UI・保存v26を維持する。追加二入口のAPI面は増えるが、rootがview内部の部品を組み合わせる依存を減らす。新しいfile／global／mutable contextやモデルコピーは加えない。
+
+app.jsは682→675行（7行減）、非空白633→626行（7行減）、空行削減はない。root171文は不変、束縛319→318、構築363→356非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変。旧rootへの逆変換一致、既存CanvasFeature本体は二つの入口とtraversal接続以外が一致、CanvasDisplay／hit／Selection／矩形とscript一覧不変を照合する。全体の200〜500行目標は未完了。
+
+構文641ファイル・全単体2,754件・関連単体152件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E232件（12file、3.1m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は22684c3までで、この変更後の関連検証と区別する。次も既存ownerの責務と段階を優先し、一行のfactory呼出しをまとめるだけの巨大な別rootや全体contextへ置換しない。
+
+
+### Canvas viewのOffset・preview・startup・注記editor準備を集約（2026-11-30）
+
+開始基準developはd8cc59d2b826eb2bdcd5b98ab949c1f57c986162、作業branchはcodex/canvas-view-preparation。開始週枠残量64%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階へcreateOffsetForAuthoring／createCenterlineWithPreview／createStartup／createAnnotationEditorを追加した。同じCanvasのctx・surface・寸法placement／input／painter・geometry・hostとresizeを既存の作図・presentation・注記ownerへ接続し、13箇所のview依存の対応付けをrootから除く。各native生成と状態の公開・guardは既存ownerが担い、rootは元の各位置で段階を開始する。
+
+private browserInputを表示と入力の役割に合わせbrowserViewへ改称し、同じCanvasのctxとpresentationの実参照を加えた。readonlyなview接続に限定し、Solver・履歴・ファイル・Parameter等を集める全体app contextにはしない。新しいmodel／scopeコピー・global state・可変slot・rollbackは追加しない。四つの入口は各実ownerのmember callで元のreceiver・引数数・返値・原例外を保持する。editor hostは生成時に現在のcanvas.parentElementを読み、version callbackはそのまま渡して既存startupが必要な時点で読む。
+
+ctx・surface・drawDimensionの三つのroot別名を除き、test queryだけが必要とするctxは既存canvasHostから明示して渡す。app.jsは688→682行（6行減）、非空白639→633行（6行減）、空行削減はない。root171文は不変、束縛322→319、構築369→363非空白行。別名設定72行・bind8行・startup12行・test hooks139行は不変。旧rootへの逆変換一致、既存CanvasFeature処理はprivate名とreadonly参照の追加以外が一致、作図・注記・presentationとscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+各native生成の実Object・callback・三つの座標／描画部品を比較し、host変更後の再生成、versionの遅延読取り、四つの生成失敗と元scene公開の維持を確認した。既存raw API、UI・履歴・保存v26は不変である。新入口の分だけAPI面は増えるが、他機能がviewの内部構造を組み立てる責務をCanvasに留める。
+
+構文641ファイル・全単体2,752件・関連単体126件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E232件（12file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変を照合した。初回は229件目で実行が途切れたため、process／serverの終了とソース不変を確認して全232件を再実行し、この完走結果で検証した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は22684c3までで、この変更後の関連検証と区別する。次はnormal featureが保持すべき依存と初期化段階を再監査し、巨大な別rootや全体contextへの置換を避ける。
+
+
+### Canvas context sceneをstartと入力bindで共有（2026-11-30）
+
+開始基準developは22684c30fb61c82163c0daf26f9aa5b9bcd88008、作業branchはcodex/canvas-context-owners。開始週枠残量65%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階にstartContextScene／bindSceneInputを追加した。同じ実context sceneをrootから両入口へ渡し、そのstart関数とdrawingOrder.topmostOwnerの対応付けをCanvas ownerへ移す。drawingOrderOwnerの正規化も既存DrawingOrderの実関数を同じ入力へ渡し、rootはDocument層の関数とcontext scene内部の照会を結び付けない。candidate表示と並べ替えの実関数は元の位置でrootへ公開する。
+
+既存startContextInteraction／bindInputと下位の明示関数APIは維持する。新入口二つによるAPI面は増えるが、起動と入力が同じscene cohortを使うことをrootへ明示する。startは元と同じbare・一引数、入力factoryはbare・三引数で呼び、返値・原例外・bind順を保つ。実context scene・DrawingOrder command・DrawingOrder namespaceは既存のfrozen recordで、元と同じ関数を渡す。照会結果やmodel／scopeをコピーせず、owner queryは操作時に現在scopeを読む。new file・global state・mutable slot・rollbackは加えない。
+
+app.jsは692→688行（4行減）、非空白642→639行（3行減）。削除したalias宣言後の空行一行の調整を含む。root171文は不変、束縛324→322、構築370→369非空白行、別名設定74→72行。bind8行・startup12行・test hooks139行は不変。rootへの逆変換一致、既存CanvasFeature本体は二つの追加入口と公開項目以外が一致、Document DrawingOrder／context／interaction／command inputsとscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+実DrawingOrderでBlock／派生Instance／通常要素のowner同一性と優先、同じcontext queryの遅延読取り、bare receiver・引数数・元例外を確認した。既存stateとAPI・UI・保存v26は維持する。
+
+構文641ファイル・全単体2,750件・関連単体24件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E226件（11file、3.3m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は22684c3までであり、この変更後の関連検証と区別する。次は既存のfeature cohortで共有すべきnormal UI／Canvas接続を再監査し、行数だけで巨大な別rootへ移さない。
+
+
+### 条件付きテストdriverの五つの共通owner接続を整理（2026-11-30）
+
+開始基準developはff197e11c3acaabd9e41f8d871d210c7bc497ce6、作業branchはcodex/test-workspace-bindings。開始週枠残量66%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+既存BrowserTestApiへprepareWorkspaceを追加した。DocumentWorkspace・Geometry・読取サービス・Canvas interaction・presentationの五つの実ownerだけを保持し、withOwnersが機能固有のoptionsに接続する。全五ownerを既に受けていた11個のdriverにだけ適用し、55箇所の共有指定を一度の五指定へ整理する。driverの選択・生成位置・receiver・引数数、残る固有の式とcallbackをrootに残し、raw driver APIは変更しない。
+
+接続補助は条件付きcreateTestApiの内部で一度作る。ownerの内部状態は読まず、Object・callbackを包み直さず、モデルをコピーしない。呼出しごとに独立したoptionsを作り、明示された固有値の優先と元例外を保持する。新file・global state・全test registry・全体app contextは加えず、どのdriverを呼ぶかも補助側へ隠さない。通常起動、test query判定と__jot2dTestの公開手順は不変である。
+
+app.jsは702→692行（10行減）、非空白652→642行（10行減）、空行削減はない。root171文・324束縛と通常構築370非空白行、別名設定74行・bind8行・startup12行は不変。条件付きtest hooks149→139非空白行。残るoptionsの整形も含むため、行数だけで責務分離の大きさを評価しない。旧rootへの逆変換一致、BrowserTestApiの既存本体とscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+独立したheadless browserで旧／新appを起動し、19回のnative driver呼出しの引数key・値種別・共有参照関係と、204項目の公開APIの順序・descriptor・関数名／arityを比較して一致した。これは公開／生成の境界比較であり、全操作の検証の代わりとはしない。
+
+構文641ファイル・全単体2,748件・関連単体15件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存API本体とscript一覧不変を照合した。全E2E589件（50file、22.3m、exit 0）も成功。同じ713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を確認した。
+
+この単位の最新コードで全E2E589件が成功した。全体リファクタリングとmain反映は未完了で、全体目標とmain最後の方針を維持する。次は通常featureと条件付きtest組立ての残る意味のある依存境界を確認し、全機能を扱えるcontextや巨大な別rootへ集約しない。
+
+
+### 作図featureの共有依存をBasicDrawingToolsへ集約（2026-11-30）
+
+開始基準developは3d3350d6dab359bcf05e561b62f689d29eb26ad7、作業branchはcodex/drawing-feature-assembly。開始週枠残量66%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+BasicDrawingTools.prepareGeometryForSolverが返すcreateForFeatureを追加した。DocumentWorkspace・interaction・Construction・投影・references・readServices・sessions・presentation・Viewport・注記featureを明示した役割で受け、同じsessionのauthoring hitでGeometryを作る。既存createForWorkspaceに委譲し、Geometryとendpoint resolverの完成後にoperation固有のcallbackをbare・ゼロ引数で一度読む。投影・注記anchor・editor reset・blank reset・toolbar更新・Selection clearの対応付けは同じ作図ownerへ集約する。
+
+既存createForWorkspace／createGeometry／各authoring APIと全native処理本体は不変。Geometry→endpoint resolver→遅延reader→投影→Snap／各作図commandの順、実Geometry・Projection・authoring、原例外と先行公開を維持する。五つの既存mutable slotとそのguard・更新規則、model／ID／scope・UI・保存v26は不変。new file・global・modelコピー・全体context・rollbackは追加しない。作図はCanvasに限らない機能ownerなので、BasicDrawingToolsはapplication親層へ維持する。
+
+app.jsは706→702行（4行減）、非空白656→652行（4行減）、空行削減はない。root171文は不変、束縛325→324、構築374→370非空白行。別名設定74行・bind8行・startup12行・test hooks149行は不変。未使用になったresetBlankCandidate別名を削除した。旧rootへの逆変換一致、既存moduleは新functionと公開項目を除き一致、script一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+実Geometry・投影・Snap・Spline／Line／Slotによる現scopeとConstructionの比較、および八つの生成／reader失敗箇所の順序、失敗後の以前のauthoring保持、model／IDの無変更を確認した。読取callbackはoperation固有の設定だけを返し、同じownerが共有依存を接続する。
+
+構文641ファイル・全単体2,746件・関連単体86件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存処理本体とscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は970d024まで。この関連検証と区別する。次は残る作図・UI／Canvasのfeature接続と条件付きtest組立ての責務を再監査し、巨大な別rootや全test registryへ移さない。
+
+
+### app.jsの組立て段階と抽出跡の空行を整理（2026-11-30）
+
+開始基準developは1a47add311d38372755f11f45790b4c0c4437dd7、作業branchはcodex/app-composition-layout。開始週枠残量67%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+これまでの機能抽出跡の空行319行を除き、共有owner準備、Browser／Document、Canvas／editing、作図／scene、編集tool／view、context／input、条件付きtest、最終binding／startupの八つの段階コメントを追加した。並び替えや生成・bind・startの統合は行わず、rootの実行コードを維持する。読みやすさの整理であり、新しい責務分離や実行コード削減として数えない。
+
+app.jsは1,017→706行（311行減）。非空白648→656行はコメント八行の増加で、空行319行の削減と区別する。コメント・位置・parser metadataを除く全semantic ASTが完全一致する。root171文・325束縛、構築374非空白行・別名設定74行・bind8行・startup12行・test hooks149行は不変。model／UI／保存v26、既存module・raw APIと初期化順は不変。正式specの内部設計と整合し、spec変更は不要である。
+
+構文641ファイル・全単体2,744件・起動5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空。semantic AST一致、既存script一覧と正式設計spec不変を照合した。この単位では全E2E未実施。
+
+200〜500行の全体目標は未完了。物理行だけで完成とは扱わず、現在の実質的な接続と条件付きtest組立ての責務を続けて再監査する。直近の全E2E589件成功は970d024までで、この関連検証と区別する。全体context・巨大な別rootや全test registryへ移すことで行数だけを満たさない。
+
+
+### Canvas右クリック・通常入力の共有依存をscene入口へ集約（2026-11-30）
+
+開始基準developは02c29ad209ae9205595213e4c051eb762636bfa7、作業branchはcodex/canvas-interaction-wiring。開始週枠残量67%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのscene段階へstartContextInteractionとbindInputを追加した。同じsceneのViewport・固定拘束・operand・Instanceと、Browser Canvas・navigation・scheduler・flush・PNG command query・寸法入力を既存start／bind factoryへ接続する。rootから10個の右クリック用共有portと13個の入力／keyboard用共有portの対応付けを除き、機能固有のcommandと遅延callbackの選択を残す。通常入力・右クリック・window bindingは元の位置で開始する。
+
+Browser接続は同じCanvasに属する九つの参照だけを持つreadonly recordで、全体app contextではない。モデル・sessionや可変slotを追加せず、実Viewport／scheduler／Dimension inputと各commandを共有する。factoryはbareで元の引数数、返値と原例外を保持する。gesture callbackは同じ関数をそのまま渡し、keyboard callbackは既存factoryが要求する時点で一度だけbare・ゼロ引数で呼び、同じ寸法controllerを接続する。入力ownerの先読み、bindの先行、rollbackは追加しない。
+
+固定拘束二つ・fit・input factoryの四つの不要になったroot別名を削除した。app.jsは1,023→1,017行（6行減）、非空白654→648行（6行減）、空行削減はない。root172→171文、束縛329→325、構築377→374非空白行、別名設定75→74行、startup14→12行。bind8行・test hooks149行は不変。旧rootへの逆変換一致、七つのleaf moduleとscript一覧不変、新しい未束縛参照なしを照合した。UI・保存v26とraw API、既存ownerの状態を維持し、200〜500行の全体目標は未完了。
+
+構文641ファイル・全単体2,744件・関連単体153件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存七moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は970d024まで。この関連検証と区別する。次はCanvas stageが既に持つ照会・表示・入力のownerとrootに残るfeature境界を再監査する。行数だけで巨大なcontextにまとめず、機能ごとの依存と初期化順を維持する。
+
+
+### Canvas scene・注記・画像・preview層を機能参照で段階組立て（2026-11-30）
+
+開始基準developは74e2f8832956c36ad94a87b0d4048e93ae575029、作業branchはcodex/canvas-scene-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのViewport段階へcreateSceneWorkspaceを追加し、実Workspaceとscene生成入口を返す。scene段階は既存のInstance commands・投影feature・constraint operand・Selection準備・navigation・draggingと同じdrawing／annotation準備を受け、rendering queryの対応付けを既存CanvasDisplayへ接続する。実sceneと返すcreateLayersはそのsceneに結び付き、後段の注記・画像・preview生成へ同じprepareHatchFrameと実Instance commandを渡す。
+
+app.jsは細部のoperand／candidate／drag queryの組合せを所有せず、既存featureを渡して各段階を元の位置で開始する。Sceneとlayerの間にあるConstraint Workspace準備を飛ばさない。rootのSelection準備・Instance生成結果もreadonlyなcohortとして保持し、実actorの別名は元の位置で公開する。共有factoryはbare・元の引数数で呼び、元例外と先行公開を維持する。生成済みの別sceneに以前のlayer factoryを付け替えず、raw Workspace／scene／layer APIを保持する。
+
+GeometryKernelのarcEndpointPointは既存frozen namespaceの同じ関数をCanvas入口が接続し、test側は同じ実関数を明示して渡す。編集Spline照会も同じdrawing ownerを使う。新mutable slot・global・model／scopeコピー・全体context・rollbackは追加しない。CanvasFeatureのprivate prepareScenesはWorkspaceと三つのCanvas用依存に限定し、巨大な別rootへ移さない。
+
+app.jsは1,027→1,023行（4行減）、非空白658→654行（4行減）、空行削減はない。root169→172文、束縛329は不変。構築384→377非空白行、別名設定72→75行。bind8行・test hooks149行は不変。段階の開始と実actorを明示するcohort handleの分だけroot文が三つ増えるが、描画の細部接続をCanvas ownerへ移す。旧rootへの逆変換一致、十の既存moduleとscript一覧不変、新しい未束縛参照なしを照合した。200〜500行の全体目標は未完了。
+
+構文641ファイル・全単体2,742件・関連単体151件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存十moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は970d024まで。この関連検証と区別する。次はCanvas入力／context menu等の共有依存と既存ownerを再監査する。小さなcallback移動や空行削除だけをもって責務分離の完成とは扱わない。
+
+
+### Canvas Selection表示・固定拘束照会・Offset選択の組立て（2026-11-30）
+
+開始基準developはad2df608a8faac635a95f0697109863454f46734、作業branchはcodex/canvas-selection-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureの操作session段階へcreateSelectionForEditingを追加した。既存createSelectionPresentation→ConstraintReferences.createFixedState→OffsetFeature.createSelectionForEditingの順に、同じCanvas Selectionへ表示・クリア、固定拘束照会、Offsetの元形状選択を接続する。rootが持っていたprojections／constraintReferences／sameConstraintDisplayElement／sketches／Selectionの対応付けを同じCanvas入口へ集約し、highlight・documentReset・fixedState・offsetの実actorをreadonlyなcohortで返す。
+
+固定照会はDocumentWorkspace.readEditingScope、OffsetはeditingScope.currentを操作時に読む。二つの入口を統一せず、モデル・Geometry Object・制約・Offset entriesを複製しない。通常SelectionのclearとOffset.resetの独立性も維持する。生成時のモデル読取りはなく、native Selection／固定拘束／Offsetと七つのCanvas leaf module、script一覧・UI・保存v26は不変。初期化の開始位置と原例外・receiver・引数数・先行するSelection clearingの公開を維持し、新mutable slot・global・全体context・rollbackは加えない。返却cohortができるまでrootの別名公開は遅れるが、三つのnative constructorはそのroot別名を読まず、既存のcoldな接続だけを行う。
+
+app.jsは1,034→1,027行（7行減）、非空白665→658行（7行減）、空行削減はない。root171→169文、束縛330→329、構築391→384非空白行。別名設定72行・bind8行・test hooks149行は不変。旧rootへの逆変換一致、既存九moduleとscript一覧不変、新しい未束縛参照なしを照合した。全体目標200〜500行は未完了。
+
+構文641ファイル・全単体2,739件・関連単体148件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存九moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功は970d024まで。この関連検証と区別する。次はCanvas scene／入力等の共有依存と既存ownerを再監査する。段階ごとの境界を守り、全体contextや巨大な別のrootへ集約しない。
+
+
+### Canvas描画計測・scheduler・Viewport・寸法入力の段階組立て（2026-11-30）
+
+開始基準developはaeca1e260a972914433ed6a516871e1c21998292、作業branchはcodex/canvas-view-assembly。開始週枠残量68%。mainはbb01203を維持し、残量2%未満の停止時または全体完了時に最新全体検証後、最後に反映する。
+
+CanvasFeatureのsession段階にprepareRenderingForSceneを追加した。同じctx／readServicesで既存CanvasRenderProbeを生成した直後、元の描画準備を行う。返すprepareViewは同じsessionのpointer schedulerを生成し、flushを元の位置で取得してから表示準備を行う。createViewportでは同じschedulerの現在flushと最小長を渡し、createWorkspaceでは同じprobeの寸法計測と同じdrawCanvasを入力・表示へ接続する。rootは各段階の開始と他機能の生成を引き続き明示する。
+
+既存のprepareRendering／createDisplayと七つのleaf moduleを維持する。各native constructorの順、実scheduler・Viewport・Workspace、receiver・引数数・返値・原例外・部分公開を保つ。early flush別名とViewport生成時のflush読取りを区別し、Geometry／寸法参照と入力callbackは元と同じ時点まで遅延する。profiler.phaseは既存frozen recordの同じ関数を使う。新しいmodel state、mutable slot、全体context、global、rollbackは導入しない。段階ごとのreadonlyな接続recordは増えるが、rootでの重複した対応付けをCanvas入口が持ち、状態は既存ownerが持つ。
+
+app.jsは1,045→1,034行（11行減）、非空白676→665行（11行減）、空行削減はない。root174→171文、束縛331→330、構築401→391非空白行、別名設定73→72行。bind8行・test hooks149行は不変。旧rootへの逆変換一致、七leaf moduleとscript一覧不変、新しい未束縛参照なしを照合した。全体目標200〜500行は未完了。
+
+構文641ファイル・全単体2,736件・関連単体145件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存七moduleとscript一覧不変を照合した。この単位では全E2E未実施。
+
+直近の全E2E589件成功はCanvas配置整理時の970d024まで。次は同じCanvas段階で共有すべき機能単位の接続と残るownerを再監査する。順序を飛ばす一括生成や巨大contextへ変えず、小さなcallbackの移動だけを目的としない。
 
 
 
 
+
+
+
+
+
+
+
+## CanvasのBrowser・モデル・session組立てを段階入口へ集約（2026-11-30）
+
+src/application/canvas/canvas_feature.jsにCanvasFeatureを追加し、同じCanvasDisplay準備、Browserのcanvas／ctx、DocumentWorkspace／readServices、interaction、operation sessions、presentationを各生成段階で共有する。rootがCanvasDisplay／CanvasInteractionFeature／CanvasContextInteractionへ個別に渡していた対応付けをpackage側へ集め、rootはCanvasFeatureと各段階のhandleを使う。既存七つのモジュール本体とraw APIは不変である。
+
+prepareは既存CanvasDisplay.prepareを呼び、同じsync／hide関数を公開する。createForBrowserでDOMのCanvasと2D contextを元の時点に取得し、createForWorkspaceで既存Geometry Workspaceを生成する。menuはWorkspaceが返すcreateContextMenu、操作sessionはcreateOperationSessionsで生成する。session段階が返すprepareRendering／createDisplayは同じ実sessionを使い、元の位置までnative生成を遅延する。途中の他機能の生成・UI bindingをrootに残し、同じactor・receiver・引数数・返却値・原例外と既存の部分公開を維持する。session optionsは複製・先読みせず既存factoryへそのまま渡す。
+
+新入口はreadonlyな接続recordと必要なCanvas用roleだけを保持する。新しいmutable slot、model／scopeのコピー、全体app context、全test registryは作らず、実状態とbind／startは既存ownerが所有する。各段階の開始をrootへ明示するため、rootのstatementは172→174へ二つ増える。束縛331は不変、構築97→96文／410→401非空白行、別名設定58→61文／70→73行。bind8行・test hooks149行は不変。app.jsは1,051→1,045行（6行減）、非空白682→676行（6行減）で、空行削減はない。200〜500行の全体目標は未完了。
+
+旧rootへの逆変換一致、既存七moduleのGit blob不変、新しい未束縛参照なし、新moduleにmutable変数やcatch／rollbackがないこと、341件のscriptで既存順を保ち新moduleだけをapp直前へ追加したことを照合した。protocol検証で八段階の成功／例外、共通actorと実sessionの参照、late rendering／display、session optionsの読取り委譲、再生成後の以前のcapabilityを確認した。native CanvasInteraction／Selection／Pendingと実CanvasDisplayの公開前guardも比較した。README・現在の配置表・正式specを更新し、UI・保存形式v26とscript方式を維持する。
+
+構文641ファイル・全単体2,733件・関連単体142件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E224件（10file、3.2m、exit 0）が成功。713入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、既存七moduleと341scriptの既存順の保持を照合した。この単位では全E2E未実施。
+
+## Spline編集の照会を作図ownerへ集約しfeature単位で接続（2026-11-30）
+
+BasicDrawingTools.prepareの既存Spline editor公開slotを使うeditingQueriesを追加した。editedFitPoints、readSplineEditing、editedSplineは、それぞれ現在editorのfitPoints、編集中かどうか、編集Splineを読む。rootが知っていたcurrent／spline／fitPointsの階層を同じownerに集める。操作中stateやmodel／配列を複製せず、getterを毎回一度ずつ同じ順に読み、元Objectと原例外を返す。editor生成前は元と同じsplineEditing名のReferenceErrorとする。
+
+rootは作図prepare結果をdrawingとして保持し、七つのfactory／preview／reset別名を一つのfeature参照へまとめた。PointUsage、Toolbar、Geometry displayには同じownerの照会を渡す。既存のfactory・preview・reset APIと各native constructorの本体・呼出順は維持する。factoryはreceiverに依存せず、引数数も変えない。prepareだけを他のcoldな準備と並べて先行させる。この段階の即時呼出しはObject.freeze三つだけで、window／DOM／modelを読まず、Geometry・editor等を生成せずlistenerも開始しない。
+
+app.jsは1,052→1,051行（1行減）、非空白683→682行（1行減）。空行削減はない。root172文は不変、束縛337→331、構築411→410非空白行。別名設定70行・bind8行・test hooks149行は不変。三つの状態照会と六つの余分な束縛をrootから除いた。200〜500行の全体目標は未完了で、行数だけを理由に機能をまとめ直さない。
+
+prepare結果にreadonlyな照会recordを加えるが、既存の五つの可変slotは不変。editorの生成失敗では以前の完成済みeditorを保持し、次の成功後は同じquery関数が新しい実editorを読む。旧rootへの逆変換一致、native生成本体の不変、新しい未束縛参照なし、coldな準備の即時call、member callへ変えた五factoryがthisに依存しないことをAST／sourceで照合した。実Spline editorのactivate／reset、元Splineとfit-point配列の同一性、model／ID／通知の無変更、初期化前guard、getter順・一回読取り、公開失敗と再生成、原例外、独立したownerを検証した。BasicDrawingToolsは作図のownerなのでapplication親層に残し、Canvasフォルダへ混ぜない。UI・保存形式v26は不変。
+
+構文639ファイル・全単体2,728件・関連単体73件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E161件（8file、2.3m、exit 0）が成功。711入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Canvasのapplication組立てを責務別フォルダへ配置（2026-11-30）
+
+Canvas表示・hit照会・interaction session・command inputs・context menu・Selection・矩形選択を組み立てる七つの既存モジュールをsrc/application/canvas/へ配置した。application層の45 JavaScriptは親38・Canvas配下7となる。DOM部品はui、描画器はrendering、モデルとsessionはediting等の既存ownerに残し、アプリ共通shortcutを持つKeyboardInputやSketch／Block／Document等の組立ては親に残す。READMEに各責務と層の境界を明記した。
+
+各モジュールのGit blobとnamespaceは移動前と同一。index.html、構文一覧、ソースを直接読む既存単体二file、unified-uiの読込期待をパスだけ更新した。340件のscript一覧は移動先のパスに対応する一対一の置換だけで、実行順と起動ごとのcache queryを変更しない。対象以外のsource／test本体は不変。過去の監査・検証記録は旧基準のsnapshotとして保ち、現在のimplementation mapと正式specの配置参照を更新した。
+
+app.jsは1,052→1,052行（増減0）、非空白683行。root172文・337束縛、構築411行・別名設定70行・bind8行・test hooks149行は不変。これは既存の責務が明確になった後の配置整理であり、新たな責務分離や行数削減の成果とは扱わない。namespaceや状態、生成・公開・bind順、UI、保存形式v26は不変。ES Modules化・新loader・互換shimは加えず、従来のclassic script方式を維持する。
+
+構文639ファイル・全単体2,726件・関連単体171件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。全E2E589件（50file、22.8m、exit 0）が成功。711入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空、七つの移動モジュールのGit blobと340script読込順の保持を照合した。
+
+## Canvas pointerの生成と入力bindを同じWorkspaceで接続（2026-11-30）
+
+CanvasInteractionFeatureのoperation sessionsにcreatePointerWorkspaceForEditing(preparation, options)を追加した。実GeometryDragFeatureのcreatePointerEntriesForWorkspaceを従来と同じ段階で呼び、そのGeometry／寸法／Block dragとConstraint inputを、後段のcreateBoundInputForWorkspaceへ接続する。二つの段階の間にあるTrim生成とCanvas context menuの接続・startはrootに残し、初期化順を変えない。
+
+生成側では同じinteraction、readServices、clearSelectionをownerから渡す。入力側はそのとき作られた実input／dragging／geometry／blockDraggingと、共通viewport／presentation.updateUIを使う。rootで同じactorを再指定する九つの接続を除き、入力専用のconstraintInputFeature／blockDraggingの別名も除いた。返す既存entryは実Objectのままで、後段bind用の入口を追加したfrozen recordとする。任意のapp context、model複製、追加のmutable slotは作らない。旧raw生成・bind入口は維持する。
+
+新入口ではWorkspaceのactorを競合する指定より優先する。presentation.updateUIの取得は後段bind入口に残し、pointer workspace生成時には読まない。元のfactory receiverと一引数、実入力controller生成→gesture→binding公開→pointer bind→dimension bind→keyboard reader／生成／startの順を維持する。生成・bindの失敗時は既存GeometryDrag／Canvas入力の部分公開と以前のsessionを保持し、例外を置き換えない。
+
+app.jsは1,061→1,052行（9行減）、非空白683→683行（増減0）。物理9行減は編集したpointer構築区間に残っていた連続空行の整理によるもので、責務分離による行数削減とは扱わない。root172文・構築411非空白行・別名設定70行・bind8行・test hooks149行は不変、束縛339→337。実質的な変更は九つのactor接続と二つの別名をrootから外したこと。段階的なWorkspace入口が増える不利もあり、無条件に同様の小さい分割を増やさない。200〜500行の全体目標は未完了。
+
+旧rootへの逆変換（連続空行を正規化して比較）、既存の入力生成本体の不変、新しい未束縛参照なし、九つの接続の取得元と二つの束縛除去、mutable宣言の不変をAST／sourceで照合した。既存native入力・実PointerMoveSchedulerの成功／八段階失敗／再生成比較へ新経路を加え、同じactorとviewport、競合入力指定の除外、冷たい初段、後段getter失敗後の既存binding継続、独立したWorkspaceを確認した。実Geometry／寸法／Blockのdrag生成・公開・操作の既存テストも維持する。既存application配置を使うためフォルダ変更は不要で、UI・保存形式v26は不変。
+
+構文639ファイル・全単体2,726件・関連単体75件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E213件（10file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 作図用hit照会の遅延参照と公開をCanvas ownerへ移管（2026-11-30）
+
+CanvasHitInteraction.prepareAuthoringSceneForWorkspaceを追加した。preview用四照会とendpoint用二照会をfrozen recordで準備し、sceneの実クエリ群の生成完了後に、その六関数だけを同じowner内へ公開する。生成前は旧rootと同じbinding名のReferenceError、生成後はbare call・二引数・返却値・原例外を保持する。照会自体のモデル、scope、可視性、編集権限、求解規則は既存GeometryHitQueryが持つ。
+
+CanvasInteractionFeature.createOperationSessionsWithSceneForAuthoringはこの準備を同じ実interaction／readServicesで生成し、実DrawingPreviewへ四照会を渡す。session生成後にendpoint用authoringHitsを公開する。Canvas mediaの既存prepareSceneWithAnnotationsの段階で同じ準備へ実sessionを渡し、Annotation／Region／Geometryクエリを従来と同じ後段で構築する。通常のraw生成入口と既存のregion公開本体は維持する。明示されたpreview hitsも維持する。
+
+rootの六つのlate callbackとhitPoint／hitLine／hitCircle／hitArc／hitEndpointPoint／hitExplicitPointの別名を除いた。GeometryCreationには同じendpoint用recordを渡し、endpointの生成・照会規則を再実装しない。公開slotはCanvas hit owner内の六関数参照だけで、モデル複製や任意のapp contextはない。クエリ生成失敗時は以前の公開を保持する。新入口の再生成では完成した新しいクエリ群を公開し、独立した準備の状態は共有しない。
+
+app.jsは1,063→1,061行（2行減）、非空白685→683行（2行減）。空行削減はない。root172文は不変、束縛345→339、構築413→411非空白行。別名・設定70行、bind8行、条件付きtest hooks149行は不変。主な成果は六つの初期化後方参照をrootから除いて照会のownerへ集めたこと。追加のstageと公開slotが必要になる不利も明記し、単なる行数達成とは扱わない。200〜500行の全体目標は未完了。
+
+旧rootへの逆変換、既存のscene／query生成本体の不変、旧session生成経路の逆変換一致、新しい未束縛参照なし、六callbackと六束縛の除去を照合した。既存annotation policy・model identity・失敗比較へ新経路を加え、実GeometryHitQueryのlive scopeと返却Object、bare二引数呼出し、初期化前guard、五段階の生成失敗後の以前の公開、再生成と独立性を確認した。実DrawingPreview／PendingCommandSession等の冷たい構築・明示override・共有actor／実sessionと失敗後の以前のpending公開も検証した。既存application配置を使い、フォルダと保存形式v26・UIは変えない。
+
+構文639ファイル・全単体2,724件・関連単体79件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E229件（10file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Canvasの段階的なブラウザテスト支援を既存ownerへ集約（2026-11-29）
+
+CanvasTestDriver.prepareBrowserSupportForWorkspaceがGeometryDragTestDriverの実executionを最初に生成し、createSceneで既存のCanvas描画・観測支援を生成する。返すdisplayは同じ実displayで、createSupportRecordは後段でresponsive fixtureを生成してCanvas専用のsupport／responsiveDragFixture／dragExecutionSupport／canvasRenderProbe recordを返す。生成時点を三段階に残し、その間のAnnotation、Trim、Properties、SketchTree、Block、Dimension支援の生成順を変えない。
+
+DocumentWorkspace、Geometry、presentation、modelTypesを最初の段階から共有し、responsive側は実Canvas sceneと同じfit／resetModelStateを使う。fitの取得は従来と同じ後段まで遅延する。実GeometryDragTestDriverが現在scopeとsession・求解を扱い、Canvas側でモデルや操作状態を複製しない。既存のraw生成API、関数receiver、引数、返却値、原例外を維持する。追加のmutable slotと全体app contextは作らない。Canvas以外のテスト登録はrootに残る。
+
+app.jsは1,065→1,063行（2行減）、非空白687→685行（2行減）。空行削減はなく、条件付きtest hooks151→149非空白行。root172文・345束縛、構築413行・bind8行・別名設定70行は不変。通常の構築責務の削減とは区別し、200〜500行の全体目標は未完了。今回の利点はCanvas公開recordと共有依存の所有をそろえることであり、段階APIによる間接参照が増える不利もある。既存Canvas支援内の限定した接続に留め、新しいフォルダや全体test registryは増やさない。
+
+旧rootへの逆変換一致、追加入口と公開名を除いた既存Canvas支援本体の不変、新しい未束縛参照なしを確認した。既存Canvas観測・実PointerMoveSchedulerの成功／失敗比較に新経路を追加し、実GeometryDrag支援で同じmodel参照、scope差替え後のlive読取り、後段responsiveのreset→作図→拘束→defaults→solve→log→fit→draw→history→serialize順、共有ownerの優先、fit取得・solve失敗後の以前の支援の継続を検証した。通常機能と保存形式v26は不変。
+
+構文639ファイル・全単体2,720件・関連単体43件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E137件（5file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Canvas入力の生成・公開・bindをWorkspace ownerへ集約（2026-11-29）
+
+CanvasInteractionFeatureのoperation sessionsにcreateBoundInputForWorkspace(inputOptions, readGestureOptions, bindingOptions)を追加した。入力controller群→gesture options→blank gesture公開→pointer binding生成と公開→listener bind→寸法入力bind→keyboard owners取得→keyboard生成／startを、既存の各APIを使い同じ順序で接続する。実blankGesture／bindingだけをfrozen recordで返し、既存の分離した生成・bind APIも維持する。
+
+入力に必要な11commandを限定したcommands recordで一度受け取る。作図commandを既存Drawing inputへ、Hatch／Spline／Block配置／寸法をpointerへ渡し、pointerとkeyboardが共有するactorをそろえる。projection.toggleとkeyboardのprojectionは同じ実command、keyboardのconstraintsも同じ明示actorを使う。bindingOptionsはblank gesture完成後に取得し、readKeyboardOwnersの実行は寸法bind後に残す。戻り値null／undefinedのTypeErrorと原例外も同じ段階で保持する。新しい可変slot、モデル複製や全体app contextは作らない。
+
+rootでは準備結果を受けて別bind関数へ再接続するstatementと、projection.toggleの別名を除いた。blankCanvasGestureのroot参照は生成APIが戻った後のDocument resetだけであり、bind中は既存ownerの先行公開済みgesture／bindingを使う。既存constructor・公開・bindの本体は逆変換で一致し、callbackのreceiver／引数／返却値／原例外を維持する。11commandの取得元が旧三段階の実actorと一致すること、全actorが生成済みであること、blankのroot参照が新API完了後であること、mutable宣言の不変をASTで照合した。
+
+app.jsは1,063→1,065行（2行増）、非空白684→687行（3行増）。まとまりの境界を明示した設定recordにより行数は増える。二statement間の空行一つがなくなったことも含む物理計測であり、削減の成果として扱わない。root174→172文、束縛347→345、別名59→58文／71→70行、bind5→4文／21→8行。bindの設定が一つの構築statementへ入るため構築は97文のまま396→413非空白行となる。test hooks151行は不変。全体200〜500行の目標は未完了で、責務境界と依存名の削減を行数の単調減少より優先した単位である。
+
+既存のnative入力・実PointerMoveSchedulerを使う成功／8段階失敗／再生成比較へ新経路を加えた。bind中の即時moveが公開済みbindingを使うこと、失敗段階ごとの以前または新しいscheduler参照、元model参照、pointer／keyboardの同じcommand、遅延getter、明示された別actorより共有commandを優先すること、不正reader後の部分公開を検証した。既存Canvas入力ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,717件・関連単体47件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E215件（9file、3.1m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 中心線commandと作図previewの生成をDrawing ownerへ集約（2026-11-29）
+
+BasicDrawingTools.prepareのcreateCenterlineWithPreviewが、既存createCenterlineと同じprepareのauthoring.createPreviewForEditingをこの順に呼び、実centerline／renderer／layerを一つのfrozen recordで返す。previewには実生成した中心線commandを渡すため、rootはcommandを受け取って別factoryへ渡し直さない。centerlineOptionsは既存factoryへそのまま渡し、previewOptionsは中心線生成後に読む。従来のcreateCenterlineとcreatePreviewForEditingも維持する。
+
+中心線constructorが失敗した場合は以前の公開先を保持する。中心線が成功した後は既存slotへ先に公開し、preview options／renderer／layer生成が失敗しても、その中心線公開を取り消さない。既に返したpreviewは元のcommandを参照し続ける。新しいmutable slotや全体contextは作らず、同じgeometry／session／viewportで実actorを結ぶ。公開・constructor・後続startupの順序は維持する。
+
+app.jsは1,065→1,063行（2行減）、非空白686→684行（2行減）。空行削減はない。root175→174文、構築98→97文／398→396非空白行、束縛347は不変。別名71行・bind21行・test hooks151行も不変。rootの二つの構築statementを一つにし、逆変換でrootの他部分と既存生成本体の不変、新たな未束縛参照なしを照合した。authoringが同じprepareから一度生成された実ownerであること、中心線生成がpreviewより先であること、mutable宣言が不変であることも確認した。200〜500行の全体目標は未完了。
+
+native Centerline／AuthoringPreviewRenderer／Layerを旧二段階接続と比較した。構築時にモデル・Canvasサイズ・描画状態を読まないこと、実command／renderer／layerの参照同一性、Canvasサイズ・scale変更後の描画trace、PointPairCenterlineConstraintの実生成、元Point参照と履歴一回を確認した。中心線・options getter・renderer・layerでの原例外と部分公開、失敗後も使用できる以前のpreview、次世代の実component、未準備の独立prepareのguardも検証した。既存Drawing生成ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,716件・関連単体71件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E139件（5file、2.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 現行の責務分離に対する全体検証と残る構築境界（2026-11-29）
+
+develop bf4e921f8b0a5d538b2c4aa8e89157d7df86900cのコードを基準に、構文639ファイル・全単体2,714件・起動5条件を再実行し、全E2E589件／50ファイルが成功した（23.6m、exit 0）。通常の全件一覧と指定した50ファイルの一致、710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。ソースとHEADを固定し、単体終了後に全E2Eを開始した。電源接続はユーザーからの申告で、性能改善の比較実験とは扱わない。この検証後の変更は本checkpoint文書だけで、UI・保存形式v26・内部APIの変更はない。main反映は停止条件または全体完了時に、引き続き最後に行う。
+
+app.jsは1,065→1,065行（増減0）、非空白686→686行（増減0）。root175文・347束縛で、構築98文／398非空白行、別名・設定59文／71行、bind5文／21行、その他call9文／26行、startup3文／14行、条件付きtest hooks151行が残る。root束縛への代入はゼロ、即時構文のSCCは空。ただしASTだけでcallback実行時機や初期化順を証明できるわけではない。実際の公開・bind・start順の維持はnative単体と全E2Eで合わせて検証する。
+
+物理行のうち379行は空行であり、行数整理と責務分離は区別する。test hooks151行をすべて外へ移す仮定でも通常側の非空白は535行残るため、空行整理やtest hooksの単純移動だけでは500物理行へ届かない。大きい構築statementもcreateDrawingAuthoringとSketch Treeが各12非空白行、Canvas editing inputが11行であり、残りは一つの巨大な実装ではなく複数の段階に分散した接続である。200〜500行の全体目標は未完了。
+
+次は構築398行を優先し、Drawing Workspaceの基礎生成と後段command、Canvas入力の準備とbind、機能別のtest公開について、既存ownerで共有できる生成・接続の境界を選ぶ。個々の既定値の移管だけを反復せず、複数の接続を減らせる単位を検討する。全体app contextや全test registryへの単純移動、既存namespaceとmodel/sessionを跨ぐ無制限なcontext、初期化順を崩す一括生成は採用しない。現在のフォルダ責務表と既存ownerを基準とし、実際に新しい機能境界が必要になった場合に配置を見直す。
+
+## 固定選択の生成入力を完成済み拘束commitから共有（2026-11-29）
+
+ConstraintEditing.createForWorkspaceは、既存commit公開先に実生成結果と生成に用いた入力recordを保持する。入力は従来もfactoryへ渡すため一度spreadしていた同じrecordであり、追加のgetter評価やモデル複製を作らない。commitとintentの生成が両方完了した後だけ公開し、失敗時は以前の結果と入力を保持する。外部へ返す実commit recordとcommitCommandの参照は変えず、既存の各callbackは実command／resolver／readOnlyを従来のreceiver・引数・返却値・例外で呼ぶ。初期化前の既存TypeErrorと明示guardも維持する。
+
+createFixedFromCommitForWorkspaceは既存の固定operand・selection factoryを利用し、返すcreateSelectionForWorkspaceが完成済みcommit入力からcheckpoint／insertion／solving／acceptError／refreshConstraintAnalysis／recordHistoryを取得する。未公開時はconstraintCommitCommandのReferenceErrorで停止する。旧createFixedForWorkspaceの明示入力APIも維持する。PresentationのstartBrowserControlsはreadFixedSelection省略時にfactoryを引数ゼロで呼び、readerがある既存経路は従来どおり引数一つで呼ぶ。生成は同じSidebar bind後・拘束controls bind前に残し、rootの六項目の遅延callbackを除いた。
+
+app.jsは1,068→1,065行（3行減）、非空白689→686行（3行減）。空行削減はない。root175文・347束縛は不変、構築401→398非空白行。別名71行・bind21行・test hooks151行は不変。旧callbackの六項目とcommit生成入力の同一性、およびcommitがstartupより先であることをASTで照合した。既存のmutable宣言はprepareのfeatureとWorkspaceのcommit／fixedOperand／fixedSelectionのままで、新しいslotはない。rootと既存生成本体の逆変換一致、新しい未束縛参照なしも確認した。200〜500行の全体目標は未完了。
+
+native拘束commit／intent／固定selectionで、未公開guard、入力の一度だけのgetter評価、呼出し元record差替え後も保持する入力、次世代commitの公開、commit／intent／selection生成失敗時の以前の公開先を検証した。Block固定の実Object同一性、選択解除、履歴一回を旧経路と比較した。起動の省略reader経路はlistener登録・返却PNG同一性・固定生成／拘束bind／window bind失敗時の部分登録を旧接続と比較した。既存Constraint／Presentation ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,714件・関連単体110件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E174件（6file、2.6m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Block Workspaceが選択・ダイアログ・commandの共有依存を所有（2026-11-29）
+
+BlockEditingFeature.prepareCommandsWithViewのcreateForWorkspaceが、既存Workspace featureを生成し、同じfeatureのcreateCommandsWithSelectionを公開する。後段では既存createWithSelectionを使い、選択query→bareな選択ダイアログfactory→command→View updater公開の順序を維持する。選択queryとcommandのreferencesを共有し、serializeConstraint／ensureBlockStateは同じpersistence、isGeometryMode／clearSelectionは同じinteraction、ダイアログfactoryは同じPresentationから補う。生成失敗時の以前のupdater、View生成前のguardと実Block sessionを保持し、新たな可変holderやapp contextを作らない。
+
+selectionOptions／commandOptionsのown propertyが存在する場合はundefined／nullも含めて明示値を保持し、該当ownerの既定getterを読まない。command側の既定値はqueryとダイアログが完成した後だけ取得する。selectionQueryとchoiceDialogは実生成結果を渡す。rootは二段階の値を配るcallbackとensureBlockStateの別名を除いた。従来のraw createForWorkspace・createWithSelection・createForFeatureのAPIと生成本体は変更しない。
+
+app.jsは1,069→1,068行（1行減）、非空白690→689行（1行減）。空行削減はない。root175文は不変、束縛348→347、構築402→401非空白行。別名71行・bind21行・test hooks151行は不変。rootと既存生成本体は逆変換で一致し、新しい未束縛参照はない。persistence／interactionの旧別名と新しい取得元をASTで照合した。200〜500行の全体目標は未完了。
+
+既存のnative Block command／View／session比較を新Workspace経路にも適用し、View生成前の無変更、最新Viewへの切替、取消・同じhostへの復帰と既存参照の保持、View生成失敗時の以前の公開先を確認した。新しい境界テストではquery／dialog／definition／completionの順序と原例外、以前のupdaterの保持、明示portによる既定getter回避、独立したprepareの未公開guard、不正なprepareBlocksのTypeErrorを検証した。既存Block生成ownerに集約するためフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,711件・関連単体38件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E200件（6file、3.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## SketchツリーのWorkspace依存を削除・固定・移動ownerから接続（2026-11-29）
+
+SketchEditingFeature.prepareNavigationのbrowser段階にcreateTreeForWorkspaceを追加した。既存createTreeWithDeletionを使い、削除command→icons→固定操作→遅延Tree options→Treeの順に組み立てる。projection／selectionHighlightと削除操作を固定・Treeで共有し、analysis／solveStateは削除段階と同じowner、Moveは同じnavigationが生成完了後に公開したcommand、browserは同じcreateForBrowser入力から取得する。selection削除ownerのremove／removeSelectionを再指定するrootの別名を不要にし、icons／fixedOperands／Sketch削除は実際の生成結果から渡す。追加の可変状態やapp contextはない。
+
+rootはTree固有の遅延optionsを一つ渡し、三引数callbackと固定optionsの再配布を生成ownerへ移管した。toggleSelectedVisibilityの取得は従来どおり固定操作の完成後に行う。旧raw factory・createTreeWithDeletion・三引数readerの契約は変更しない。新入口でもTree optionsの明示値は共通値より優先し、実icons／fixedOperands／削除commandは生成結果を使用する。
+
+app.jsは1,072→1,069行（3行減）、非空白693→690行（3行減）。空行削減はない。root175文・348束縛、別名71行・bind21行・test hooks151行は不変、構築405→402非空白行。root変更範囲外と既存生成本体は逆変換で一致し、新しい未束縛参照はない。削除別名が同じSelection deletion owner由来であることと、Move生成がTreeより先であることもASTで照合した。200〜500行の全体目標は未完了。
+
+native Sketch Move／削除／Treeを旧接続と比較した。構築時にモデル・scopeを読まず、DOM listenerをbindせず、Treeの表示scopeと寸法scopeを区別し、生成済みcommand／Selection／固定操作の参照同一性を維持する。削除取消、確定時の履歴一回、deletion／remove getter／icons／固定／遅延options／Tree生成失敗時の順序と以前のmenu保持、明示的なoverrideと不正Moveの原TypeErrorを検証した。既存Sketch生成ownerを利用するためフォルダは変更しない。UI・操作・保存形式v26は不変。
+
+構文639ファイル・全単体2,710件・関連単体39件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E202件（8file、3.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Canvasのhit sceneを生成済みmedia ownerから組立てる（2026-11-29）
+
+CanvasDisplay.createSceneMediaForEditingの結果にcreateHitSceneForEditingを追加した。同じmediaのsceneHitsをmember呼出しし、Document Workspace・viewport・注記のdimensionScope／spatial・寸法display／labelの六項目を生成元から取得する。呼出し側はannotationBoundsとoperandValuesを渡す。全体app contextや新しい可変holderは作らず、既存sceneHitsとraw APIを保持する。media／Hatch／frameの生成時機とquery公開の順序は変えない。
+
+app.jsは1,073→1,072行（1行減）、非空白694→693行（1行減）。空行削減はない。root175文・348束縛は不変、構築406→405非空白行。別名71行・bind21行・test hooks151行は不変。rootの逆変換と未束縛参照の不変、既存module生成本体の逆変換一致を確認した。行数以上に、既に生成済みの六owner参照をrootで再指定する必要を除くことを目的とする。200〜500行の全体目標は未完了。
+
+native注記・寸法・CanvasHitInteraction／GeometryHitQueryを使って旧接続と比較した。構築時にモデルを読まないこと、Geometryはlive Document scope、寸法は注記を含むlive編集scopeを使うこと、scope差替えとObject同一性、選択mode、reference image queryの段階公開を確認した。policy／operand query生成失敗時は既存regionを保持する。明示的なscope・label・viewport・注記spatialの指定、undefined、継承propertyの非採用、getterの原例外も確認した。既存Canvas生成ownerに集約するためフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,708件・関連単体86件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E194件（7file、2.9m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 寸法dragの完了公開と参照先を既存drag準備ownerへ移管（2026-11-29）
+
+GeometryDragFeature.prepareが寸法dragの完了済みcommandを保持し、readDraggedDimensionとresetDimensionDragを公開する。Geometry本体、constraint input、Dimension command getter、Block entryと戻り値freezeの完了後だけ公開先を更新する。途中失敗時は以前の公開先を保ち、Geometry本体の先行公開時機は従来どおり維持する。未公開時のdimensionDragのReferenceErrorと、公開済みundefined／nullのTypeErrorを区別する。prepareごとの独立したholderであり、モデル・sessionは複製しない。
+
+rootの三つのreset矢印と一つのconstraint参照矢印を、この既存ownerのAPIへ接続した。実commandをmember呼出しするreceiver、引数ゼロ、返却値・原例外とliveなconstraint参照を維持する。raw factoryの生成本体は変更しない。app.jsは1,073→1,073行（増減0）、非空白694→694行（増減0）。root175文・348束縛、構築406非空白行・bind21行・別名71行・test hooks151行も不変。後段のdimensionDragを生成前に捕捉するcallbackは四つからゼロになった。rootの逆変換と新規未束縛参照なし、生成本体の不変、Block／freeze後の公開を照合した。行数削減の成果とは扱わず、200〜500行の全体目標は未完了。
+
+native Geometry／Dimension／Blockの既存比較テストへ、生成途中のguardと操作中の同じconstraint参照を追加した。別の境界テストでzero-argument member呼出し・liveな値・原例外・input／command getter／Block生成失敗時の以前の公開先・次世代更新・prepare間の独立性・公開済み不正値を検証した。既存applicationの生成ownerを利用するためフォルダ構造は変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,706件・関連単体24件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E167件（5file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 派生Instanceのdraft commitと編集公開を生成ownerへ移管（2026-11-29）
+
+DerivedInstanceFeature.createForEditingのcreateCommandsが、後段の編集API公開とdraft commit先を所有する。commitDraftが省略された場合は同じcommand組の完了済みediting.commitへ全引数・返却値・原例外をそのまま転送する。Instance編集とtransformの両constructorと戻り値recordのfreezeが完了した後に、返された実editingだけをprivateな完了holderへ保存する。未公開時は従来のsynchronizedInstanceEditingのReferenceErrorを保ち、再生成が失敗した場合は以前のeditingを使う。command組ごとに独立し、新たなglobal・app contextは作らない。
+
+cancelPendingCommand／clearSelectionは同じinteraction、updateToolbarは同じPresentationから、propertyが存在しない場合だけ補う。createCommandsは従来destructureで継承propertyも読んでいたためin判定を用い、四項目のown／inheritedなundefined・null・関数をすべて保持する。明示的commitDraftを使う既存callerとstandalone createの経路は変更しない。rootは三つの重複UI指定と、後段constを読むcommit矢印を除いた。
+
+app.jsは1,074→1,073行（1行減）、非空白695→694行（1行減）。空行削減はない。root175文・348束縛は不変、構築407→406非空白行。別名71行・bind21行・test hooks151行は不変。rootのsynchronizedInstanceEditing先行readerは一つからゼロになった。他の生成・model操作本体とrootは逆変換で一致し、新たな未束縛参照はない。完了holderがcreateCommandsごとにあり、transform／freeze後だけ公開することをASTでも照合した。200〜500行の全体目標は未完了。
+
+native placement／source／editing／transformを用い、draft確定の成功・求解拒否／復元・履歴一回、元model参照の保持を旧root矢印と比較した。最初のtransform完了前のguard、実editing receiver・可変長引数・返却値・原例外、editing／transform生成失敗時の以前の公開先、次世代公開、command間の独立性を確認した。未公開と、公開済みのundefined／nullな編集結果も区別する。明示的・継承portとowner getter回避も検証した。既存applicationの派生編集ownerへ集約するためフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,705件・関連単体31件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E204件（6file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Sketch Workspaceの重複UI配線を整理（2026-11-29）
+
+SketchEditingFeature.prepareNavigationの既存createEditingで、clearSelectionを渡済みinteraction、updateToolbarを渡済みPresentationからown省略時に導出する。prepared createForInteractionとcreateForBrowserの両経路で同じ対応を使う。明示的なundefined／null／関数を優先し、継承propertyは従来のspread対象でないためown省略として扱う。rootは二つの重複指定を除き、別ownerのclearSnapは引き続き明示する。新しい委譲入口・global・model状態・公開slotは追加しない。
+
+rootのclearSelectionは同じcanvasInteraction、updateToolbarは同じpresentationから取得していたことをASTで照合した。値は生成時に同じ関数参照として渡し、選択解除やtoolbar更新を先読みしない。Reset→Sketch commandの生成順、Sketch切替時のreset順、未生成guard、native receiver・返却値・原例外、失敗時に以前の完成済みediting ownerを保持する境界は不変。standalone createForInteraction、commandとresetの既存本体は変更していない。
+
+app.jsは1,075→1,074行（1行減）、非空白696→695行（1行減）。空行削減はない。root175文・348束縛は不変、構築408→407非空白行。別名71行・bind21行・test hooks151行は不変。旧rootとmoduleの逆変換が一致し、新たな未束縛参照はない。clearSnapの関数参照は不変。200〜500行の全体目標は未完了。
+
+native Sketch activationとresetを用い、同じSelection／pointer、pending／targetの取消、モデルObject同一性と部分reset失敗を旧配線と比較した。二項目の明示的undefined／null／関数・継承port、owner getter失敗と明示値による回避、後続Sketch command生成失敗でも以前のediting ownerを使うことを確認した。既存application ownerの依存整理でありフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,702件・関連単体37件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E152件（6file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 拘束Workspaceの重複UI配線を整理（2026-11-29）
+
+ConstraintEditing.prepareForWorkspaceの既存createEditingで、isGeometryModeとclearSelectionを同じinteraction、updateToolbarを同じPresentation、updateConstraintButtonsを同じprepareのguard付きportから接続する。own propertyが省略された四項目だけを導出し、明示的なundefined／null／関数は優先する。継承propertyは従来のspread対象でないため、own省略として同じWorkspace既定値を使用する。rootは四つの重複指定を除いた。新しい委譲入口・global・model状態・公開slotを追加しない。
+
+rootのisGeometryMode／clearSelectionは同じcanvasInteractionから、updateToolbarは同じpresentationから取得していた。updateConstraintButtonsとprepareConstraintWorkspaceも同じprepare呼出しの戻り値であることをASTで照合した。値は生成時に同じ関数参照を渡し、modeを先読みしない。native Query／Targets／Dimensions／Controlsの生成順、未生成guard、callbackのreceiver・返却値・原例外と、生成失敗時に以前の完成済みWorkspaceを保持する境界は不変。raw createForWorkspace等の既存factory本体は変更していない。
+
+app.jsは1,076→1,075行（1行減）、非空白697→696行（1行減）。空行削減はない。root175文・348束縛は不変、構築409→408非空白行。別名71行・bind21行・test hooks151行は不変。旧rootとmoduleの逆変換が一致し、新たな未束縛参照はない。200〜500行の全体目標は未完了。
+
+native Constraint Viewでmodeの無効／有効、選択解除、toolbar通知、target sessionからの押下表示、guardのvoid返却とNative View生成失敗後の公開維持を旧接続と比較した。四項目の明示的undefined／null／関数・継承port、三つのowner getter失敗と明示値によるgetter回避を確認した。既存application ownerの依存整理でありフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,700件・関連単体57件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E126件（4file、2.1m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 矩形選択と寸法layerを同じCanvas frameへ接続（2026-11-29）
+
+CanvasDisplayのscene layer準備recordにcreateFrameWithSelectionを加え、注入したselectionSceneで既存の寸法traversal／矩形query／選択sessionを生成してから、同じrectangleとdimensionLayerを既存createFrameForSceneへ渡す。実query・rectangle・dimensionLayerとnative frameを返す。rootが二つの生成間で手作業していたrectangle／dimension layerの再接続を生成元で保証する。scopeと選択状態は既存CanvasHitInteraction／RectangleSelectionFeature、描画とframe公開は既存CanvasDisplay／rendering ownerに残し、新しい状態slotやapp contextは追加しない。
+
+selectionScene.createRectangleWithDimensionsは同じsceneをreceiverとする三引数呼出し。traversalは従来のbare一引数、drag readerはbare引数なしで、Frameは同じnative constructorのまま後段生成・公開する。selection optionのgetterはtraversal生成後、frame optionのgetterは矩形生成後に読む。新入口はframe optionのrectangle／dimensionsより生成済み選択componentを優先し、queryとrendererが同じ生成結果を使う契約にする。raw createFrameForSceneと既存選択APIは維持する。
+
+app.jsは1,093→1,076行（17行減）、非空白698→697行（1行減）。16行は統合した二生成の間の空行整理で、責務分離の成果と区別する。root176→175文、束縛348は不変、構築99→98文・410→409非空白行。別名71行・bind21行・test hooks151行は不変。旧rootとmoduleは逆変換で一致し、新たな未束縛参照はない。即時十二参照は初期化済みconst、dimensionDragとpointerMoveSchedulerを読む二arrowは遅延のまま。dimensionLayerの診断reader一か所とrectangleSelectionQueryの投影reader一か所も従来の遅延arrowで、rectangle／frameに先行読取りはない。200〜500行の全体目標は未完了。
+
+native Dimension bounds／layer・Rectangle query／session・Overlay／Interactive／Frame rendererを用い、同一componentの結線、実寸法の矩形選択、Workspaceのghost要素を含めないこと、live dimension scopeの交換と描画を旧配線と比較した。別rectangle／dimensionsをframe optionへ渡しても同じ選択componentが優先される。traversal・bounds／layer・selection getter・矩形側五constructor・frame getter・描画側三constructorの十三失敗段階でも順・原例外・冷たいmodel・以前のframeの保持を比較した。既存application owner内の接続でありフォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,698件・関連単体84件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E202件（7file、3.3m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 生成済みCanvas sceneから最終frameを接続（2026-11-29）
+
+CanvasDisplayのcreateSceneLayersForEditingが返すcreateFrameForSceneで、同じsessionのpointer、生成済みReferenceImage layer・Annotation layer・Placement layer、既存drawDimensionPreviewをframe生成へ接続する。rootはrectangle・snap・dimension layer・authoring／offset preview・描画記録・PNG command readerという後段で揃う依存を渡す。rootのannotationLayerとdrawDimensionPreview別名は不要になった。raw createFrameは同じ関数のまま保持し、既存の明示的な配線APIも使える。
+
+新入口の五項目はown propertyが省略された場合だけ既存ownerを読む。明示的なundefined／nullは置き換えず、継承propertyはspread対象とせず同じscene既定値を使用する。既存createFrameはdestructureしてbare一引数で呼び、receiver・返却native frame／overlay・原例外・成功後のframe公開を維持する。新たなmodel・session・公開slotは持たない。寸法プレビューは同じ関数参照で、未生成時のdimensionPreview guardと後段の実preview公開を維持する。
+
+app.jsは1,095→1,093行（2行減）、非空白700→698行（2行減）。空行削減はない。root176文は不変、350→348束縛。構築411→410非空白行、別名・設定72→71行。bind21行・test hooks151行は不変。旧rootとmoduleの逆変換が一致し、新たな未束縛参照はない。frame入力の即時六参照は初期化済みconst、pointerMoveSchedulerを読む既存recordDraw arrowは遅延参照のまま。createCanvasFrameとcanvasFrameに先行参照はない。200〜500行の全体目標は未完了。
+
+native Overlay／Interactive／Frame rendererを用い、同じ実pointer・layer・dimension preview・dimension layer・記録callbackを受け取ること、生成中にモデル・描画を読まないこと、画像layerの実読取り、寸法previewの未生成guardと生成後の動作を旧配線と比較した。Overlay／Interactive／Frameの三constructor失敗では以前のnative frameを保持し、五つの明示的なundefined／nullと継承property、option getterの原例外・partial stateも比較した。フォルダは既存application ownerを維持する。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,696件・関連単体82件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E157件（5file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Canvasの媒体と配置frame準備を表示Workspaceへ集約（2026-11-29）
+
+CanvasDisplayの表示WorkspaceにcreateSceneLayersForEditingを加え、注入したprepareHatchFrameでHatch内容／layerを準備し、既存createSceneMediaForEditingで注記・hit準備・参照画像を生成してから、同じ描画順stackと配置プレビューを生成する。createPlacementPreviewは表示Workspaceの既存factoryを利用し、rootのprepareCanvasFrame／createPlacementPreview別名と中間結線を除いた。実mediaとframe準備recordの各componentを返し、最終描画frameの生成・公開は引き続き後段のcreateFrameが担当する。新たなモデル状態・global・公開slotは追加しない。
+
+Hatch内容／layer→注記→hit準備→参照画像resource／interaction／input→DrawingStack→PlacementPreviewRenderer／Layerの順を維持する。注記rendererと同じgeometry／Hatch painterを配置プレビューへ渡し、same viewport・surface・sessionから接続する。readHatchCommandとclearSnapは遅延arrowで、即時の入力十四参照は初期化済みconst。結果のannotationFeature・sceneHitPreparation・referenceImageFeature・createCanvasFrame・placementPreviewLayerに先行参照はない。annotationCommandの先行一参照は従来の取消arrow内で、native constructorは操作やモデル読取りを開始しない。原factory本体とrootの逆変換が一致し、新たな未束縛参照はない。
+
+app.jsは1,099→1,095行（4行減）、非空白704→700行（4行減）。空行削減はない。root178→176文、352→350束縛。構築101→99文・415→411非空白行。別名72行・bind21行・test hooks151行は不変。200〜500行の全体目標は未完了。
+
+native HatchRenderer・AnnotationFeature・ReferenceImageFeature・DrawingStack・PlacementPreviewRenderer／Layerを用い、実componentの同一性、冷たい生成、live Hatch command／pointerと最終native frameの後段公開を旧接続と比較した。十六失敗段階で順・原例外・完成済み注記・以前のframeの保持を検証し、最終frame生成が失敗したときも以前のnative frameを描画することを確認した。既存application owner内の組立てであり、フォルダは変更しない。UI・操作・履歴・保存形式v26は不変。
+
+構文639ファイル・全単体2,694件・関連単体80件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E157件（5file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Canvasの注記・参照画像の組立てを表示Workspaceへ集約（2026-11-29）
+
+CanvasDisplayの表示WorkspaceにcreateSceneMediaForEditingを加えた。同じctx・viewport・surface・DocumentWorkspace・操作session・Presentation・外観と選択を使い、既存の注記factory→注記対応hit準備→参照画像featureの順で生成し、実annotations／sceneHits／referenceImagesを返す。注記の値編集・モデル処理と画像のdrag・入力・描画resourceはそれぞれAnnotationFeature／ReferenceImageFeatureの既存ownerに残す。CanvasDisplayは組立てを担当し、新たな状態slotや全app contextは持たない。
+
+rootは注記用のappearance reader・拘束操作port、画像用のsnap／clipboard／mode portと編集scope・履歴を明示する。既存Canvas所有者からviewport・placement・surface・export frame readerを接続する。注記factoryは従来のbare一引数、hit準備は同じsessionをreceiverとする引数なし呼出し、画像は従来のbrowser factory。AnnotationFeatureの公開→hit準備→画像resource／interaction／input生成の順と失敗時の原例外を維持する。生成途中の失敗で既存注記の公開を取り消さない。rootの三つの結果別名は組立て後になるが先行読取りはなく、native constructorはモデル・描画・DOM bind・ID割当を先読みしない。clearSnapだけは従来の遅延arrowを保つ。入力optionのその他十参照は初期化済みconst。旧factory本体は逆変換で一致し、rootにも新たな未束縛参照はない。
+
+app.jsは1,107→1,099行（8行減）、非空白712→704行（8行減）。空行削減はない。root180→178文・352束縛は不変、構築103→101文・423→415非空白行。別名72行・bind21行・test hooks151行は不変。画像生成にだけ使われていたgeometryAppearanceのroot別名を削除し、同じreadServicesの外観ownerから接続する。200〜500行の全体目標は未完了。
+
+native AnnotationFeatureとReferenceImageFeature／Renderer／Input／Interactionを用い、Workspace.currentと編集中scopeの分離・scope交換、export frameの開始／復元への追随、画像dragと同一参照・履歴一回を旧接続と比較した。注記option・注記生成／display／command・hit準備・画像option／feature／renderer／layer／interaction／inputの十一失敗段階でも順・原例外・冷たいモデル状態と完成済み注記の公開維持を確認した。UI・操作・履歴・保存形式v26は不変。既存application ownerの責務であるためフォルダは変更しない。
+
+構文639ファイル・全単体2,692件・関連単体78件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E136件（4file、2.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。E2E終了時まで710入力と開始HEADは不変。終了後、単体テスト末尾の空行一行だけを整理し、内容の同一性・構文と関連単体78件を再確認した。production／E2E入力は変更していない。この単位では全E2E未実施。
+
+## 拘束Workspaceと寸法入力の共通接続を集約（2026-11-29）
+
+ConstraintEditing.prepareのprepareForWorkspaceで、同じDocumentWorkspace・interaction・sessions・Presentation・viewport・placement・valueInputを一度受け取る。既存FirstDimensionScalingを同じ時点で準備し、後段のcreateDimensionValuesはDocumentWorkspace.parametersとsessions.pending、既存のguard付きaddDistanceConstraintFromTargetを接続する。createEditingは同じprepared Workspace生成を呼び、完成後のfeature公開を維持する。新しいモデル状態やglobal、アプリ全体contextは持たない。controls・readServices・operand・annotation等は必要な後段の生成へ明示的に渡す。
+
+初期化はFirstDimensionScaling→ConstraintSolvePreparation／DimensionValueCommand→拘束操作の順で不変。共有引数は初期化済みconstで、二つの生成factoryに先行参照はない。Workspace.currentと編集scopeの区別、実commandの同一性、例外・guard・失敗時に以前の完成済みWorkspaceを保持する公開契約は既存ownerに残す。従来のstandalone APIと既存factory本体は変更していない。新規フォルダは追加せず、既存applicationの拘束機能に接続責務を集約する。UI・操作・履歴・保存形式v26は不変。
+
+app.jsは1,108→1,107行（1行減）、非空白713→712行（1行減）。root180文は不変、351→352束縛。構築424→423非空白行、別名72行・bind21行・test hooks151行は不変。共通依存を一度結線する責務整理であり、数百行への全体目標は未完了。単なるfactory追加だけでは目標へ届かないため、次はより大きい機能の所有境界と段階構築の必要性を再監査する。
+
+既存native寸法編集の成功・拒否・求解例外、live scope、viewport receiver、constructor失敗の比較に新経路を加え、拘束のnative操作・可変長引数・原例外・未生成guardと生成失敗時の公開維持を検証した。
+
+構文639ファイル・全単体2,690件・関連単体55件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E140件（5file、11.8m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 寸法境界と矩形選択の接続を集約（2026-11-29）
+
+CanvasHitInteractionのWorkspace sceneにcreateRectangleWithDimensionsを加え、呼出し側の寸法traversal factoryから同じDimension scopeの境界／描画layerを生成し、その境界を既存矩形選択へ接続する。rootのdimensionSelectionBounds別名を除き、実query／rectangle／dimensionLayerを返す。描画はDimensionDisplay、選択sessionはRectangleSelectionFeatureの既存ownerに残し、新たなglobal・可変状態・モデル処理を追加しない。
+
+traversal factoryはbare・一引数で、既存dimensionScopeと同じreadDraggedDimensionを渡す。境界生成→layer生成→selectionBounds／layer取得→選択optionsのgetter→既存矩形生成の順を保つ。scopeをWorkspace.currentへ置換したり、scopeの値を生成時にcacheしたりしない。描画と選択は引き続き同じliveなDimension scopeを使い、Workspaceのhit query scopeとは分ける。
+
+rootの選択options六値は初期化済みconstへの副作用のないIdentifier参照とASTで確認したため、追加reader callbackは設けずrecordで渡す。そのgetterはtraversal完成後に読む。既存createRectangleSelectionはthisを使わないclosureであることも確認し、内部から直接呼ぶ。生のcreateRectangleSelection／寸法traversal APIは維持する。
+
+rootのlayer／query／rectangle公開は組立て成功後になる。先行参照はdimensionLayerを読む診断callback一か所とrectangleSelectionQueryを読む投影callback一か所だけで、いずれも既存arrow内の遅延参照。native constructorは描画・scope・選択を先読みしない。途中例外は元のまま伝えて後続を開始せず、新たなrollbackや公開slotは設けない。
+
+app.jsは1,111→1,108行（3行減）、非空白715→713行（2行減）。1行は統合した二生成の間の空行で、分離成果と区別する。root181→180文・352→351束縛、構築104→103文・426→424行。別名72行・bind21行・test hooks151行は不変。旧CanvasHitInteraction本体の逆変換一致、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native DimensionDisplay／bounds／layer／Rectangle queryとsessionを使い、寸法選択と同一参照、描画順とdrag強調、active／hidden Sketch、scope交換とWorkspace分離を旧接続と比較した。traversal／戻り値getter／options getter／矩形側constructorの十一失敗段階でも順・原例外・冷たいmodel状態を比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,688件・関連単体28件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E192件（6file、2.6m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Canvas描画準備とPresentation接続を集約（2026-11-29）
+
+CanvasDisplayにprepareRenderingForWorkspaceを加え、既存prepareRenderingとPresentation.bindCanvasの接続をまとめた。PNG command reader、pendingの現在値、mode、Annotation input同期、Geometry read cacheと描画portを実ownerから接続し、元のfrozen描画準備recordをそのまま返す。frame、stack、描画レイヤーとCanvasRefreshの状態は従来のownerに残し、新たな可変状態やglobalを追加しない。
+
+描画準備→同じPresentationをreceiverとする一引数bindCanvasの順を保つ。PNG／mode／Annotation／cacheの関数は同じ参照を渡し、pendingは同じsessions.pending.currentを描画時だけ読む。生成中にPNG・pending・mode・Annotation・cacheやframeを読まない。CanvasRefreshのPNG取消、panel更新、input同期、選択中要素公開、cache／profilingの順、callbackのreceiver・引数・返却値・原例外は不変。
+
+rootのdrawCanvas／prepareHatchFrame別名公開はbinding成功後になるが、ASTで両方の全参照がさらに後と確認した。drawCanvasの唯一のroot読取りは後段Workspace生成。描画frameの完成公開は従来のcreateFrameのまま、未公開時のcanvasFrameRenderer guardと再生成失敗時の以前のframeを保持する。binding失敗ではPresentationの以前のCanvasRefreshを保持する。生のprepareRenderingとbindCanvasも不変。
+
+app.jsは1,113→1,111行（2行減）、非空白717→715行（2行減）。空行整理はない。root182→181文、352束縛は不変。構築104文は不変で423→426行、bind6→5文・26→21行。新しい構築factoryのoptions配線が構築分類へ移るため、実constructor増加を意味しない。別名72行・test hooks151行は不変。旧CanvasDisplay本体の逆変換一致、rootの描画準備／接続以外は不変、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native Presentation／CanvasRefresh／描画準備を使い、冷たいframe guard、liveなPNG active／busy・pending・mode、選択中要素、cache関数と描画返却値、profilingを旧接続と比較した。九つの描画失敗段階の原例外と選択公開の部分状態、bindingとnative CanvasRefresh生成失敗後の以前の更新先も確認した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,686件・関連単体76件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E144件（6file、2.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Documentファイル機能とPersistenceの接続を集約（2026-11-29）
+
+DocumentFileFeatureのprepared APIにcreateForWorkspaceFromPersistenceを加え、serializeModel／loadModelData／readRepairMessageを既存Persistenceから、requestChoiceを既存Presentationから接続する。rootはPersistence ownerとsolveAndRefreshを明示し、個別callbackの配線と不要になった修復message別名を除いた。codec、Document適用、File Session、ダイアログの状態は既存ownerのまま。
+
+callbackは同じ関数参照を渡し、生成時には実行しない。明示的なown callback optionsはundefined／nullも保持して優先し、その項目の既定getterを読まない。既存createForWorkspaceへ委譲するため、Sessionの早期生成、Status→Bookmarks→Command→Controlsの順と既存読込・保存・checkpoint・fit・通知の順は不変。生のcreateForWorkspaceとcreateも維持する。
+
+修復message callbackの値取得はファイル機能の生成時になるが、実Persistenceはfrozenなfunction値のrecordであり、同じguard付き関数をそのまま渡す。修復照会の実行時機・bareゼロ引数・二回の読取りを維持する。loadのbare二引数、serializeのbareゼロ引数、Choice adapterのreceiver・一引数とpromiseも変えない。getter失敗では後続constructorを開始せず、native constructorや保存・読込時の失敗処理はそのまま。
+
+app.jsは1,114→1,113行（1行減）、非空白718→717行（1行減）。空行整理はない。root182文は不変、353→352束縛。構築104文・424→423行、別名72行・bind26行・test hooks151行は不変。除去した修復message別名の読取りは旧File生成の一か所だけとAST確認した。旧DocumentFileFeature本体との逆変換一致、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native File Command／Sessionでv26 fixtureの保存内容と再読込、非同期確認の取消、修復通知、読込失敗、unloadとdisposeを旧接続と比較した。明示overrideで不要な既定getterを読まないこと、四getterと四constructorの失敗段階も確認した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,684件・関連単体22件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E140件（6file、1.9m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Workspace UI更新の接続をPresentationへ集約（2026-11-29）
+
+PresentationFeatureにbindWorkspaceUIを加え、Annotation／Properties／Sketch navigationの更新portの取出しと、Sketch Treeの遅延参照をPresentationで接続する。Toolbar／Statusは同じPresentationの既存portを既定利用する。rootは実featureとreadSketchTree、Parameter／解析／Document名／Block／拘束buttons／寸法inputの明示callbackを渡す。新たなview状態・app context・globalは追加しない。
+
+bind時にAnnotation.syncResizeSelection／Properties.render／navigation.readMovingを同じ裸functionとして取得し、Treeは取得しない。readSketchTreeは実際の全体／Tree更新または選択更新時だけbare・ゼロ引数で呼ぶ。返された実Treeのrender／refreshSelectionは元のmember receiver・ゼロ引数と戻り値・原例外を保つ。root readerは従来と同じsketchTreeViewのconstを読み、未初期化時のguard対象も変えない。Document名の既存late callbackはそのまま。
+
+既存ApplicationRefreshを同じ段階で生成して返し、全面更新と選択更新、profiling、Properties.inert更新順を変えない。明示的なown callback optionsで既定接続を上書きできる。getter／ApplicationRefresh生成失敗は以前のUI更新先を保持し、実行途中失敗は従来の部分更新のまま伝える。生のbindUIと各view APIは不変。
+
+app.jsは1,118→1,114行（4行減）、非空白722→718行（4行減）。空行整理はない。root182文・353束縛は不変、bind30→26非空白行。構築104文・424行、別名72行・test hooks151行も不変。旧Presentation本体との逆変換一致、rootのUI接続以外は不変、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native ApplicationRefreshとPresentationの実Toolbar portを使い、profiling有無、全面／選択更新、Tree差替え、receiver／引数／返却値、15箇所の実行時失敗、三featureのgetterとconstructor失敗を旧接続と比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,682件・関連単体50件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E184件（6file、2.5m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Geometry・寸法・Blockのドラッグ入口生成を集約（2026-11-29）
+
+GeometryDragFeatureのprepared APIにcreatePointerEntriesForWorkspaceを加え、Geometryと拘束入力／寸法drag生成、寸法command取得、Block drag入口の生成を同じ機能でまとめた。rootは返された実Geometry feature／command・拘束input・Dimension feature／command・Block入口を接続する。新しいdrag状態やcontextを持たず、元のcreateWithConstraintInputForWorkspaceと単独createBlockEntryも維持する。
+
+生成順は投影drag inputs→Geometryの完成公開→拘束input factory→input／dragging取得→dragging.command取得→Block入口のまま。拘束input factoryのbare・一引数、同じpointer／clearSnap／recordHistoryの接続、Geometry featureのmember・ゼロ引数createBlockEntryを保つ。返却するdimensionCommandとblockDraggingは既存実体で、各drag sessionやGeometry plan／数値処理は既存ownerに残す。
+
+rootの各別名公開はBlock入口の生成後になる。Babel scopeで先行する参照はdimensionDragを読む既存arrow callback四か所だけ、他は全て生成より後と確認した。native Block入口生成はmodel・scope・pointerを読まない。Geometry生成失敗では以前のprepared ownerを保持し、Geometry成功後のinput／getter／Block生成失敗では完成済みGeometryの公開を維持する。以前のactive sessionを新たにrollbackしない。
+
+app.jsは1,120→1,118行（2行減）、非空白724→722行（2行減）。空行整理はない。root184→182文、束縛353個は不変、構築105→104文・425→424行、別名73→72行。bind30行・test hooks151行は不変。旧GeometryDragFeature本体の逆変換一致と新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native Geometry／Dimension／Block entryでpointer取得・解放と履歴、独立したdrag session、寸法display保持、固定Block拒否を旧順と比較した。Geometry・input factory・input／dragging／command getter・Block入口の六失敗段階でも原例外と公開／以前のsessionを比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,680件・関連単体23件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E166件（6file、4.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 作図Geometryと投影・authoringの生成を集約（2026-11-29）
+
+BasicDrawingToolsのsolver長さpolicyにcreateForWorkspaceを加え、Geometry／端点resolverと、そのGeometryを使う投影編集・Snap・Spline・基本作図コマンドの生成をまとめた。Workspace.current、Geometry IDs、Sketch所属付与、Construction.enabledを既存ownerから接続する。rootの中間authoring factoryと未使用になったGeometry IDs別名を除き、同じ実Geometry・authoring・projectionEditingを返す。
+
+長さpolicyは従来どおりsolverから一度だけ準備する。後段の生成はGeometry→端点resolver→authoring options reader→投影編集→Snap→Spline→Line等の順を保つ。readerはbare・ゼロ引数、既存authoring factoryはbare・一引数で呼ぶ。ConstructionはGeometry操作時の現在値を読み、Workspace.currentと最後にactivateされたediting scopeを統一しない。共通ownerの既定接続は明示的なoptionsの上書きを許す。従来のcreateGeometry／createAuthoringWithProjectionForEditing等の単独APIは不変。
+
+Geometryのroot別名公開は全生成の成功後になるが、Babel scopeでGeometry／authoring／projectionEditingの全参照が新factory呼出しより後と確認した。除去したgeometryIds別名の旧読取りはGeometry生成の一か所だけ。既存のprepared authoring公開と投影metadata公開の段階を保持する。途中失敗では原例外を伝え、ID・モデルを更新せず、以前のauthoring参照を保持する。new global・mutable context・別のGeometry ownerは追加しない。
+
+app.jsは1,121→1,120行（1行減）、非空白725→724行（1行減）。空行整理はない。root185→184文・355→353束縛、構築106→105文・426→425行。別名73行・bind30行・test hooks151行は不変。旧BasicDrawingTools本体の逆変換一致、新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+native Geometry／投影／Snap／作図を使い、端点の同一性とexplicit pointの分離、Constructionとscope切替、長さpolicy、失敗した再生成での以前のauthoring保持、reader／各constructorの停止段階を比較した。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,678件・関連単体69件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E146件（7file、2.0m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 選択context menuの候補・取消・描画順準備を集約（2026-11-29）
+
+CanvasContextInteractionのWorkspace menuにprepareSceneForSelectionを加え、候補Scene→取消コマンド→Selection所有の描画順コマンドの生成をまとめた。startInteractionへ同じ描画順commandのstate／reorderを既定接続し、rootの重複配線と中間prepare別名を除いた。描画順はCanvasSelectionFeature／DrawingOrderCommand、取消はOperation sessions／CanvasCommandCancellationが引き続き所有し、新たな状態・global・app contextは加えない。
+
+取消options readerは候補Scene完成後、描画順readerは取消生成後にbare・ゼロ引数で呼ぶ。既存prepareInteractionのbare呼出し、Selection featureのmember生成・一引数、後段のinteraction生成→公開→native menu.startの順を保つ。候補の公開はScene完成直後の既存段階のまま。原例外と成功済み段階を保持し、途中失敗で後続処理や新たなrollbackは実行しない。start時の明示的なown optionsで描画順の既定接続を上書きできる既存spreadの方針を維持する。
+
+rootの候補formatterと描画順別名の取得は準備完了後になるが、Babel scopeでformatter／reorderの読取りは後段createTestApiだけ、topmostOwnerは後続Canvas入力準備だけと確認した。実DrawingOrderCommandはfrozenな関数値を返す。Workspaceと編集scopeの実体・現在scopeのlive読取りを維持する。従来のcreateSceneForEditing／createSceneForPresentation／prepareInteractionはそのまま使用できる。新APIは生成段階をまとめるが、メニュー開始は後段へ明示して残す。
+
+app.jsは1,150→1,121行（29行減）、非空白726→725行（1行減）。28行は置換した準備ブロック内の空行整理であり、分離成果と区別する。root187→185文・357→355束縛、構築108→106文・427→426行。別名73行・bind30行・test hooks151行は不変。旧owner本体との逆変換一致と新たな未束縛参照なしを確認した。200〜500行の全体目標は未完了。
+
+候補・取消・描画順・actions・listenerの失敗段階とreaderのreceiver／引数、nativeコマンドによる並べ替え・scope交換・取消を旧順と比較する。既存application ownerに合致するためフォルダは変更しない。UI・操作・履歴・保存形式v26の変更はない。
+
+構文639ファイル・全単体2,676件・関連単体25件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E159件（6file、2.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Workspaceブラウザcontrolsの開始順をPresentationへ集約（2026-11-29）
+
+PresentationFeatureのToolbar WorkspaceにstartBrowserControlsを加え、通常UIの開始順を同じownerで調整する。既存startWithDrawingTools→ファイル出力準備／開始→参照画像controls→Sketch作成binding→Sidebar生成／bind→固定選択生成→拘束controls→layout.bindWindowの順を保つ。編集モデル・履歴・保存の処理本体は既存ownerに残し、新しいglobal・可変状態・registry・アプリ全体contextは追加しない。
+
+ファイル出力のoptions readerはメニュー／描画tools開始後、固定選択のreaderはSidebar binding後にbare・ゼロ引数で呼ぶ。prepareExportControlsのreceiver・一引数、png→command→start取得の順とstartのbare・ゼロ引数呼出し、各native ownerのmember呼出し、fixed factoryのbare・一引数と拘束bindingのbare・ゼロ引数を保つ。戻り値は同じ実PNG commandであり、PNGやSidebar等の状態を複製・cacheしない。
+
+closeAppMenusのroot公開は開始前のまま。PNG commandのroot別名は開始完了後になるが、ASTで唯一の読取りがさらに後段のcreateCommandPanelsForEditingと確認した。早期のPNG操作は従来どおりPngExport ownerの完成参照を使い、root別名の公開を待つ必要がない。途中例外では元例外を伝え、後続生成・bindingを実行しない。既に完了したstart／listener登録を新たにrollbackせず、既存の部分状態を維持する。旧の単独start／prepare APIも不変。
+
+Sidebarの生成はrootから同じPresentationのdocument／setHintを使う箇所へ移すだけで、静的な既存module参照と実Sidebarのbindを維持する。フォルダ配置は既存application ownerに合致するため変更しない。ソース逆変換で旧Presentation本体とrootの開始段階以外は不変。UI・操作・履歴・保存形式v26を変更しない。
+
+app.jsは1,162→1,150行（12行減）、非空白729→726行（3行減）。9行は変更したoptionsブロック内の空行整形であり、責務分離の成果と区別する。root195→187文・358→357束縛。AST分類は構築108文・419→427行、bind11→6文・35→30行、その他call10→9文・30→26行、start5→3文・16→14行、別名73行・test hooks151行。構築分類には新しい開始factoryの引数配線も含まれ、実constructor数の増加を意味しない。新たな未束縛参照なし。200〜500行の全体目標は未完了。
+
+関連単体48件が成功。native menu／Toolbar／Sidebarを使い、従来の明示呼出しと同じ起動・getter順、実PNG identity、Sidebar折畳みと既存label、Sketch作成・Tool操作を確認した。20段階の失敗で元例外・後続停止と、それ以前のlistenerや部分状態が同じであることを照合した。直前のframe／Sketch単位の文書に転記された単体総数も、実ログの2,670／2,672件へ訂正した。過去のテスト結果・期待値を変更していない。
+
+構文639ファイル・全単体2,674件・関連単体48件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E185件（8file、2.4m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Sketch削除とブラウザツリーの結線を同じownerへ集約（2026-11-29）
+
+SketchEditingFeature.prepareNavigationのbrowser編集APIにcreateTreeWithDeletionを加え、実SketchDeletionCommandの生成と、その削除操作を使う固定controls／Treeの結線をまとめた。app.jsはremove・icons・fixed selection factory・実Treeを受け取り、削除commandの中間変数を保持しない。command自身の編集状態・現在scope・取消や確認は既存commandが所有する。新module・global・可変slot・registry・全体contextは追加しない。
+
+既存browser createDeletionForEditingを先に呼び、実removeを取得してから、既存createTreeWithFixedControlsを呼ぶ。削除生成→remove取得→icons→fixed options→固定command→Tree options→native Treeの順を保つ。Tree用readerはbare・三引数でicons／operand／同じ削除commandを受け取る。removeは同じ実関数を返し、Treeにもそのcommandを渡す。browser confirmは従来どおり削除操作時にliveで一引数member呼出しし、生成中にUI操作やscope読取りを行わない。
+
+rootのdeleteSketch別名の公開はcohort完成後になるが、ASTでその参照二つは後段createTestApi内のみと確認した。Treeの削除portはrootの後段別名を読まず、直接同じcommandへ接続する。Treeのboundな表示scopeとcommandのWorkspace.currentを混同しない。移動commandと入力の公開→bind、Hatch生成、Tree menuの明示start、後段fixed selectionの生成位置は不変。
+
+削除・getter・icons・固定／Tree生成の失敗は元例外を伝え、後続生成を行わない。新しいTreeが完成するまでは以前のnative menuを保持し、既に完了した固定command等の部分公開を巻き戻さない。旧の個別createDeletionForEditing／createTreeWithFixedControls等は維持する。ソース逆変換で旧owner本体と他のroot結線は不変。UI・操作・履歴・保存形式v26を変更しない。既存Sketch application ownerへ組立てを集約するため、フォルダ移動は不要。
+
+app.jsは1,164→1,162行（2行減）、非空白731→729行。root197→195文・359→358束縛、構築109→108文・420→419行、別名74→73行・bind35行・test hooks151行。新たな未束縛参照なし。200〜500行の全体目標は未完了。
+
+関連単体35件が成功。native削除command／Treeを使い、表示scopeの分離、coldな生成、同一remove、確認キャンセルの無変更、確定時の実Geometry削除と履歴一回を確認した。削除生成／remove getter／icons／固定options／固定command／Tree options／native Treeの失敗順と、前のmenu保持・部分公開も検証した。
+
+構文639ファイル・全単体2,672件・関連単体35件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E193件（7file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## 描画スタックと配置プレビューのフレーム準備を集約（2026-11-29）
+
+CanvasDisplay.prepareRenderingが返すHatch準備にprepareFrameWithPlacementsを加え、描画スタックの準備と配置プレビューの生成を同じCanvasフレームの組立てとして扱う。app.jsは別々に生成していたcreateFrameとplacementPreviewLayerを一つの固定cohortから受け取る。GeometryとHatch layerの既定値は同じscene／Hatch ownerから接続し、rootのhatchLayer別名を除く。新module・global・可変状態・汎用contextは追加しない。
+
+既存のprepareFrameを先に呼んで実DrawingStackとframe生成関数を得てから、readOptionsをbare・ゼロ引数で呼ぶ。注記rendererと配置commandを取得し、元と同じgeometry→annotations→hatchLayer→配置optionsの順で既存createPlacementPreviewへbare・一引数で渡す。通常生成のGeometryとHatchは同じ実体、commandも同じ実参照であり、配置や編集の状態を描画ownerへ移さない。annotations以外の返却optionsは既定接続後に渡し、既存preview factoryの個別port上書きも可能にする。optionsはスタック生成後だけ読むため、従来の初期化時機と途中例外の順を保つ。
+
+実DrawingStack→PlacementPreviewRenderer→PlacementPreview layerの生成順を保つ。前後にあるReferenceImage・Annotation・Geometry・Dimension等のnative生成位置は動かさない。新しいcohortは同じstack・createFrame・placementsを保持するだけで、フレームや投影bundleを先に作らない。最終createFrameが完成するまでは既存drawCanvasの未完成guardを保ち、途中失敗では前に完成したframeを使い続ける。旧prepareFrame単独生成APIと低水準の描画アルゴリズムは不変。
+
+実Geometry／Hatchの描画、投影・プレビューの遅延、Canvas save／restore、DrawingStackの順序と可視性、UI・操作・履歴・保存形式v26を変更しない。既存application ownerの組立て責務なのでフォルダ移動は不要。ソース逆変換で旧factory本体と他のroot結線は不変であり、新たな未束縛参照なし。
+
+app.jsは1,166→1,164行（2行減）、非空白733→731行。root198→197文・360→359束縛、構築110→109文・422→420行、別名74行・bind35行・test hooks151行。全体の200〜500行目標は未完了。
+
+関連単体74件が成功。実DrawingStackとPlacementPreviewRendererを使い、coldな生成順・options取得時機・bare呼出し・実actor同一性・同じHatch描画・投影の遅延と最終frame公開を確認した。stack／options reader／annotations getter／renderer／layerの途中失敗が元例外を伝え、後続生成を行わず、以前の完成frameを保持することも検証した。
+
+構文639ファイル・全単体2,670件・関連単体74件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E208件（7file、3.2m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
+
+## Canvas寸法入力の完成公開と同期・非表示の所有（2026-11-29）
+
+CanvasDisplay.prepareは寸法入力のsyncDimensionValueInput／hideDimensionValueInputを先に返し、Canvas／Properties panelを含むWorkspaceの生成完了後に実Controllerのhide・syncだけを取得して公開する。app.jsの後段変数参照を読む三つのsync callbackと一つのhide callbackを除き、Canvas生成の同期接続も同じportへ集約した。入力Controller・DOM・モデルを複製せず、新しいglobal・汎用setter・app全体contextは設けない。追加状態は同じprepareに閉じた二つの完成関数参照だけで、入力値やscopeのcacheではない。
+
+preparedなcreateForBrowserは既存createForBrowserを呼び、通常のsync callbackを接続する。返すcreateWorkspaceForPanel(panel, ...options)はpanel.createWorkspaceへ既存browser Workspace factoryとoptionsを渡す。panelのreceiverと引数、native ViewControls→Viewport→Surface／Layout→Dimensions→Inputの生成順、PropertiesPanelの完成公開を保つ。panelから実Workspaceが返った後でhide・syncを取得し、両方の取得成功後に公開する。返すWorkspaceと内包actorは元の実体である。通常起動では後続のroot別名抽出は不変な公開data fieldだけを読むため、間に操作が発火しない。
+
+公開前は従来のsyncDimensionValueInput／hideDimensionValueInput初期化前ReferenceErrorを維持する。公開後は取得済みの実関数をbare・ゼロ引数で呼び、返値と元例外をそのまま返す。panel生成やhide／sync取得失敗では前の完成参照を保つ。正常に取得したundefined／nullは未完成状態と区別し、操作時の元のTypeError名を維持する。個別prepareの状態は独立し、既存のraw prepareForWorkspace／create APIと明示sync注入を変更しない。
+
+寸法入力のPending読取り、数式検証、Canvas座標への配置、ズーム後の再同期、非表示時のinvalid表示解除は実DimensionInputController／Viewの責務に残る。低水準CanvasDisplay／DimensionInput／PropertiesPanelの生成・Controller本体は逆変換照合で不変。生成→公開→bind／startの順、UI・履歴・保存形式v26を維持する。既存application ownerへ生成の完成管理を集めるためフォルダ移動は不要。
+
+app.jsは1,166→1,166行（0行変化）、非空白733行。root198文・359→360束縛、構築109→110文・421→422行、別名75→74行・bind35行・test hooks151行。準備factoryの別名一つが増えるが、rootの後段sync／hide参照と完成管理はCanvas ownerへ移る。新しい未束縛参照・root可変状態は追加しない。200〜500行の目標は未完了。
+
+関連単体72件が成功。実WorkspaceとProperties panelを使い、panel内部の生成完了時点でも未公開であることとnative生成順の一致、実入力・Pendingの変更・ズーム後の同期・invalid／非表示を確認した。panelのreceiver・factoryとvariadic options・Workspace同一性、bare呼出し・引数／返値・元例外、panel／getter失敗時の前回保持、別prepareの分離とinvalid callbackも検証した。
+
+構文639ファイル・全単体2,668件・関連単体72件・通常ja/light／en/darkとtest=1／contest=1／test=0の計5条件が成功。関連E2E175件（7file、2.7m、exit 0）が成功。710入力と開始HEAD不変、filter三つ未設定、receipt exitCode 0／listeners 0、last-run passed／failedTests空を照合した。この単位では全E2E未実施。
 
 ## 停止checkpoint：週枠残量49%・最新全E2E成功（2026-11-12）
 

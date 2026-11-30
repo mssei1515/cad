@@ -232,7 +232,8 @@ function browserDocumentFixture(assembled, failure) {
       fileSession.setHandle({ name: file.name }); return true;
     },
   };
-  const options = { ...f.options, files, fileSession }, cases = { ...f.caseOptions,
+  const resetHistory = function() { 'use strict'; assert.equal(this, undefined); assert.equal(f.state.ready, true); f.events.push('history-reset'); f.state.history = { undoCount: 0, redoCount: 0 }; };
+  const options = { ...f.options, files, fileSession }, cases = { ...f.caseOptions, resetHistory,
     performance: { now: () => { assert.equal(f.state.ready, true); return f.state.time; } }, File };
   let support;
   if (assembled) support = w.DocumentTestDriver.createBrowserSupportForWorkspace(options, cases);
@@ -251,11 +252,19 @@ test('Document browser support publishes the same cold groups and shares live hi
     const f = browserDocumentFixture(assembled), { documents, sketchDeletionFixture } = f.support;
     assert.ok(Object.isFrozen(f.support)); assert.ok(Object.isFrozen(documents));
     assert.deepEqual(Object.keys(documents), ['documentTestApi','readTestHistory','cyclicReferenceFixture']);
+    const operations = assembled ? f.support.operations : Object.freeze({ resetModelState: f.cases.resetModelState,
+      resetHistory: f.cases.resetHistory, serializeModel: f.cases.serializeModel, loadModelData: f.cases.loadModelData, readHistory: documents.readTestHistory });
+    assert.ok(Object.isFrozen(operations));
+    for (const key of ['resetModelState', 'resetHistory', 'serializeModel', 'loadModelData']) assert.equal(operations[key], f.cases[key]);
+    assert.equal(operations.readHistory, documents.readTestHistory);
+    const { readHistory, serializeModel, resetHistory } = operations;
     f.state.ready = true; f.state.history = { undoCount: 5, redoCount: 2 };
-    assert.equal(documents.readTestHistory().undoCount, 5);
+    assert.equal(readHistory().undoCount, 5);
+    resetHistory(); assert.equal(readHistory().undoCount, 0);
     f.state.scope = workspaceSandbox.window.DocumentState.create(); f.state.scope.documentName = 'Bound';
     const names = documents.documentTestApi.observations.documentNameState();
     assert.equal(names.modelName, 'Root'); assert.equal(names.serializedName, 'Bound');
+    assert.equal(serializeModel().documentName, 'Bound');
     const deleted = sketchDeletionFixture.reset();
     assert.ok(f.state.scope.lines[0] instanceof workspaceSandbox.window.GeometrySolver.Line);
     assert.equal(f.state.scope.lines[0].p1, f.state.scope.points[0]);

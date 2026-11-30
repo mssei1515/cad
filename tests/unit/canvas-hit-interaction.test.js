@@ -374,7 +374,7 @@ function workspaceSceneFixture(composed, probe = {}) {
     const presentation = { setHint: effect("hint"), updateGeometrySelectionUI: effect("ui"), draw: effect("draw") };
     const clearSelection = () => { effects.push(["clear"]); f.state.clears = (f.state.clears || 0) + 1; selection.clear(); };
     const options = { dimensionBounds, instanceSourceCommand: source, geometryInstanceCommand: instances, sketchProjection: projection, canvas, clearSelection, presentation };
-    const rectangle = composed ? f.scene.createRectangleSelection(options) : w.RectangleSelectionFeature.create({ currentScope: f.ports.dimensionScope,
+    const rectangle = probe.buildRectangle ? probe.buildRectangle({ ...f, options, owners, selection }) : composed ? f.scene.createRectangleSelection(options) : w.RectangleSelectionFeature.create({ currentScope: f.ports.dimensionScope,
       viewport: f.ports.viewport, canvasSelection: selection, selectionScope: owners.interaction.scope, sketches: f.ports.sketchContext, pointUsage: f.ports.pointUsage,
       appearance: f.ports.geometryAppearance, geometryReads: f.ports.geometryReads, projections: f.ports.projections, hatches: f.ports.hatches,
       dimensionBounds, annotationBounds: f.ports.annotationBounds, hatchAppearanceForDisplay: f.ports.hatchAppearanceForDisplay,
@@ -469,8 +469,10 @@ function annotationPolicyFixture(composed, { real = false, failAt = null, probe 
    viewport:ports.viewport,dimensionScope:ports.dimensionScope,dimensions:ports.dimensions,dimensionLabelForConstraint:ports.dimensionLabelForConstraint,
    annotationBounds:ports.annotationBounds,operandValues:ports.operandValues};
  },()=>{
-  if(composed==='prepared'){
-   const preparation=w.CanvasHitInteraction.prepareSceneWithAnnotationsForWorkspace();probe.preparation=preparation;
+  if(composed==='prepared'||composed==='authoring'){
+   const authoring=composed==='authoring'?w.CanvasHitInteraction.prepareAuthoringSceneForWorkspace():null;probe.authoring=authoring;
+   const preparation=authoring?authoring.forSessions(owners.sessions):w.CanvasHitInteraction.prepareSceneWithAnnotationsForWorkspace();probe.preparation=preparation;
+   if(authoring)for(const [name,hit] of Object.entries({...authoring.previewHits,...authoring.endpointHits}))assert.throws(()=>hit(),{name:'ReferenceError',message:`Cannot access '${name}' before initialization`});
    const unready=()=>assert.throws(()=>preparation.hitReferenceImageAt(),{name:'ReferenceError',message:"Cannot access 'regionHitQuery' before initialization"});
    unready();const scene=preparation.createScene({...owners,annotationSpatial:spatial});unready();return scene;
   }
@@ -485,7 +487,7 @@ function annotationPolicyFixture(composed, { real = false, failAt = null, probe 
 
 test('annotation scene policy preserves bare query, argument narrowing, live policy order and caller option overrides',()=>{
  const traces=[];
- for(const composed of [false,true,'prepared']){
+ for(const composed of [false,true,'prepared','authoring']){
   const f=annotationPolicyFixture(composed),hit=f.scene.hitAnnotationElement,marker={},symbol=Symbol('option');f.state.hitResult=marker;
   assert.equal(Object.isFrozen(f.scene),true);assert.equal(hit(1,2,undefined,'ignored'),marker);assert.equal(f.probe.rawCalls.at(-1).length,3);assert.equal(f.probe.rawCalls.at(-1)[2].activeOnly,false);
   assert.deepEqual(f.state.reads,['mode','pending','command','raw']);
@@ -501,12 +503,12 @@ test('annotation scene policy preserves bare query, argument narrowing, live pol
   f.state.rawFailure=true;assert.throws(()=>hit(1,2),error=>error===f.probe.error);
   traces.push(JSON.stringify(f.probe.rawCalls.map(args=>[args[0],args[1],args[2].activeOnly])));
  }
- assert.equal(traces[1],traces[0]);assert.equal(traces[2],traces[0]);
+ assert.equal(traces[1],traces[0]);assert.equal(traces[2],traces[0]);assert.equal(traces[3],traces[0]);
 });
 
 test('annotation scene policy retains actual annotation identities and scope across selection, commands, visibility and model replacement',()=>{
  const traces=[];
- for(const composed of [false,true,'prepared']){
+ for(const composed of [false,true,'prepared','authoring']){
   const f=annotationPolicyFixture(composed,{real:true}),active={id:'A1',type:'text',text:'active',sketchId:'S1'},inactive={id:'A2',type:'text',text:'inactive',sketchId:'S2'};
   f.state.scope.annotations.push(active,inactive);const picks=[];
   const pick=(options,expected)=>{const hit=f.scene.hitAnnotationElement(0,0,options);assert.equal(hit?.element,expected);if(hit)assert.equal(hit.part,'label');picks.push(hit?.element.id||null);};
@@ -517,11 +519,11 @@ test('annotation scene policy retains actual annotation identities and scope acr
   f.state.scope=f.empty();pick(undefined,undefined);f.state.scope.annotations.push(inactive);pick(undefined,inactive);
   traces.push(JSON.stringify(picks));
  }
- assert.equal(traces[1],traces[0]);assert.equal(traces[2],traces[0]);
+ assert.equal(traces[1],traces[0]);assert.equal(traces[2],traces[0]);assert.equal(traces[3],traces[0]);
 });
 
 test('annotation scene construction fails at the original policy or geometry stage without invoking annotation or reading the model',()=>{
- for(const composed of [false,true,'prepared'])for(const failAt of ['policy','geometry']){const probe={};assert.throws(()=>annotationPolicyFixture(composed,{failAt,probe}),error=>error===probe.error);assert.deepEqual(probe.rawCalls,[]);assert.deepEqual(probe.state.reads,[]);}
+ for(const composed of [false,true,'prepared','authoring'])for(const failAt of ['policy','geometry']){const probe={};assert.throws(()=>annotationPolicyFixture(composed,{failAt,probe}),error=>error===probe.error);assert.deepEqual(probe.rawCalls,[]);assert.deepEqual(probe.state.reads,[]);}
 });
 
 test('prepared image hit uses the same live regions, order, bounds and scope policy as Canvas picking',()=>{
@@ -598,4 +600,111 @@ test('Workspace operand entry uses the current Target session through actual sym
  f.owners.sessions.targets.operands=[{kind:'line'},{kind:'point'}];
  const second=f.queries.hitConstraintOperand(pointer,'symmetry',hits);assert.equal(second.kind,'point');assert.equal(second.point,p);
  assert.equal(f.selection.points,selected);assert.equal(selected.length,0);assert.equal(f.owners.sessions.targets.operands.length,2);
+});
+
+function dimensionRectangleFixture(composed, probe = {}) {
+  const w = sandbox.window, order = [], paints = [], marker = probe.error || new Error('dimension rectangle');
+  Object.assign(probe, { boundaryOrder: order, paints, error: marker });
+  probe.buildRectangle = function(f) {
+    probe.state = f.state; probe.selection = f.selection;
+    function step(name) { order.push(name); if (probe.failBoundary === name) throw marker; }
+    const ctx = new Proxy({ font: '10px sans-serif', measureText(text) { assert.equal(f.state.ready, true); return { width: String(text).length * 5 }; } }, {
+      get(target, key) { return key in target ? target[key] : () => { assert.equal(f.state.ready, true); }; },
+    });
+    const raw = w.DimensionPresentation;
+    w.DimensionPresentation = { ...raw, createPainter(options) {
+      const painter = raw.createPainter(options), { drawDimension } = painter;
+      return { drawDimension: function() { 'use strict'; assert.equal(this, undefined); const args = Array.from(arguments); paints.push([args[2], args[4]]); return drawDimension(...args); } };
+    }, createSelectionBounds(options) { step('bounds'); return probe.bounds = raw.createSelectionBounds(options); },
+      createLayer(options) { step('layer'); return probe.layer = raw.createLayer(options); } };
+    try {
+      const sketches = f.owners.documentWorkspace.sketches, appearance = f.owners.readServices.geometryAppearance;
+      const display = w.DimensionDisplay.create({ ctx, viewport: f.ports.viewport, currentLines: () => f.state.dimensionScope.lines, minLineLength: 1e-6,
+        canvasThemeColor: () => '#000000', effectiveDimensionAppearance: () => ({ ...w.Appearance.DEFAULT_DIMENSION_APPEARANCE, fixedDisplaySize: false, visible: true }), activeSketchId: sketches.activeSketchId });
+      function readDraggedDimension() { 'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 0); assert.equal(f.state.ready, true); return f.state.dragged; }
+      function createTraversal(options) {
+        'use strict'; assert.equal(this, undefined); assert.equal(arguments.length, 1); step('traversal');
+        assert.equal(options.currentScope, f.ports.dimensionScope); assert.equal(options.readDraggedDimension, readDraggedDimension);
+        const traversal = display.createTraversal({ ...options, isActiveSketchConstraint: sketches.isActiveSketchConstraint,
+          isVisibleSketchId: id => appearance.isVisibleSketchId(id), constraintSketchId: sketches.constraintSketchId, isVisibleValue: value => appearance.isVisibleValue(value),
+          canvasSelection: f.selection, readHoverDimension: () => null, readPending: () => f.owners.sessions.pending.current,
+          readExportFrame: () => null, readConstraintStatus: () => false, inactiveColor: '#999999', dimensionLabelForConstraint: c => c.id, dimensionUsesExpression: () => false });
+        return { get selectionBounds() { step('bounds-get'); return traversal.selectionBounds; }, get layer() { step('layer-get'); return traversal.layer; } };
+      }
+      const selectionOptions = { ...f.options }; delete selectionOptions.dimensionBounds;
+      Object.defineProperty(selectionOptions, 'instanceSourceCommand', { enumerable: true, get() { step('selection-options'); return f.options.instanceSourceCommand; } });
+      if (composed) return f.scene.createRectangleWithDimensions(createTraversal, readDraggedDimension, selectionOptions);
+      const { selectionBounds, layer } = createTraversal({ currentScope: f.ports.dimensionScope, readDraggedDimension });
+      const rectangle = f.scene.createRectangleSelection({ dimensionBounds: selectionBounds, ...selectionOptions });
+      return { ...rectangle, dimensionLayer: layer };
+    } finally { w.DimensionPresentation = raw; }
+  };
+  const f = workspaceSceneFixture(true, probe);
+  assert.equal(f.rectangle.dimensionLayer, probe.layer); assert.equal(f.captured['rectangle-feature'].dimensionBounds, probe.bounds);
+  assert.equal(f.captured['rectangle-query'].currentScope, f.ports.dimensionScope); assert.deepEqual(f.state.reads, []);
+  return { ...f, probe };
+}
+
+test('dimension rectangle assembly shares native bounds and layer with actual selection over the live Dimension scope', () => {
+  const outputs = [];
+  for (const composed of [false, true]) {
+    const f = dimensionRectangleFixture(composed), w = sandbox.window;
+    assert.deepEqual(f.probe.boundaryOrder, ['traversal', 'bounds', 'layer', 'bounds-get', 'layer-get', 'selection-options']);
+    const a = f.point('P1', 0, 0), b = f.point('P2', 20, 0), ghost = f.point('host-only', 10, 5);
+    const make = (id, sketchId) => Object.assign(new w.GeometrySolver.DistanceConstraint(a, b, 20), { id, sketchId });
+    const active = make('D1', 'S1'), inactive = make('D2', 'S2'); f.state.dimensionScope.constraints.push(active, inactive); f.state.scope.points.push(ghost);
+    const bounds = f.probe.bounds.read(active); assert.ok(Object.values(bounds).every(Number.isFinite));
+    const rect = { x1: bounds.x1 - 10, y1: bounds.y1 - 10, x2: bounds.x2 + 10, y2: bounds.y2 + 10 };
+    const hits = f.rectangle.query.read(rect, false); assert.deepEqual(Array.from(hits.dimensionConstraints), [active]); assert.equal(hits.points.includes(ghost), false);
+    f.rectangle.rectangle.begin({ x: rect.x1, y: rect.y1 }); f.rectangle.rectangle.update({ x: rect.x2, y: rect.y2 }); f.rectangle.rectangle.finish({ pointerId: 7 });
+    assert.equal(f.selection.dimensionConstraints[0], active); f.selection.clear(); f.state.dragged = active; f.rectangle.dimensionLayer.draw();
+    assert.deepEqual(f.probe.paints, [['D2', false], ['D1', true]]); assert.equal(f.state.dimensionScope.constraints[0], inactive);
+    f.state.active = 'S2'; assert.deepEqual(Array.from(f.rectangle.query.read(rect, false).dimensionConstraints), [inactive]);
+    f.state.hidden = true; assert.equal(f.rectangle.query.read(rect, false).dimensionConstraints.length, 0); f.state.hidden = false;
+    const previous = f.state.dimensionScope; f.state.dimensionScope = f.empty(); f.probe.paints.length = 0; f.rectangle.dimensionLayer.draw();
+    assert.deepEqual(f.probe.paints, []); assert.equal(f.rectangle.query.read(rect, false).dimensionConstraints.length, 0); assert.equal(previous.constraints[1], active);
+    outputs.push(JSON.stringify({ stages: f.stages, order: f.probe.boundaryOrder, effects: f.effects, selected: f.selection.dimensionConstraints.map(c => c.id) }));
+  }
+  assert.equal(outputs[1], outputs[0]);
+});
+
+test('dimension rectangle assembly preserves traversal, options getter and native selection constructor failures without eager reads', () => {
+  for (const stage of ['traversal', 'bounds', 'layer', 'bounds-get', 'layer-get', 'selection-options', 'rectangle-feature', 'rectangle-query', 'selection', 'sources', 'rectangle']) {
+    const results = [];
+    for (const composed of [false, true]) {
+      const marker = new Error(stage), probe = { error: marker, ...(['traversal', 'bounds', 'layer', 'bounds-get', 'layer-get', 'selection-options'].includes(stage) ? { failBoundary: stage } : { failAt: stage }) };
+      assert.throws(() => dimensionRectangleFixture(composed, probe), error => error === marker);
+      assert.deepEqual(probe.state.reads, []); assert.equal(probe.state.dimensionScope.constraints.length, 0); assert.equal(probe.selection.hasSelection(), false);
+      results.push(JSON.stringify({ boundary: probe.boundaryOrder, stages: probe.stages, effects: probe.effects }));
+    }
+    assert.equal(results[1], results[0], stage);
+  }
+});
+
+test('authoring hit readers preserve native picking identities, live scope and original query failures',()=>{
+ const f=annotationPolicyFixture('authoring'),a=f.probe.authoring,hits={...a.previewHits,...a.endpointHits};
+ assert.ok(Object.isFrozen(a));assert.ok(Object.isFrozen(a.previewHits));assert.ok(Object.isFrozen(a.endpointHits));
+ const first=f.point('P1',0,0);f.state.scope.points.push(first);assert.equal(hits.hitPoint(0,0),first);
+ for(const [name,hit]of Object.entries(hits)){assert.equal(hit.length,2);assert.equal(hit.name,name);assert.equal(hit(0,0,'ignored'),f.queries.geometry[name](0,0));}
+ f.state.scale=4;f.state.scope=f.empty();const next=f.point('P2',50,60);f.state.scope.points.push(next);
+ assert.equal(hits.hitPoint(0,0),null);assert.equal(hits.hitPoint(50,60),next);assert.equal(f.state.scope.points[0],next);
+ const marker=new Error('scope');f.state.error=marker;assert.throws(()=>hits.hitPoint(50,60),error=>error===marker);
+});
+
+test('authoring hit publication snapshots bare two-argument readers only after complete queries and retains prior generations on failure',()=>{
+ const w=sandbox.window,original=w.GeometryHitQuery,originalOperands=w.OperandHitQuery,names=['hitPoint','hitLine','hitCircle','hitArc','hitEndpointPoint','hitExplicitPoint'];
+ const failure=new Error('construction'),calls=[];let generation=0,fail=null;
+ w.GeometryHitQuery={...original};
+ for(const name of ['createRegions','createDimensions','createInstances','create'])w.GeometryHitQuery[name]=function(options){
+  if(fail===name)throw failure;const actual=original[name](options);if(name!=='create')return actual;
+  const marker={generation:++generation};return Object.freeze({...actual,...Object.fromEntries(names.map(binding=>[binding,function(x,y){'use strict';assert.equal(this,undefined);assert.equal(arguments.length,2);calls.push([binding,x,y]);return marker;}]))});
+ };
+ w.OperandHitQuery={create(options){if(fail==='operands')throw failure;return originalOperands.create(options);}};
+ try{
+  const f=annotationPolicyFixture('authoring'),a=f.probe.authoring,hits={...a.previewHits,...a.endpointHits},first=hits.hitPoint(1,2,{});
+  for(const name of names)assert.equal(hits[name](3,4,{}),first);assert.deepEqual(calls.at(-1),['hitExplicitPoint',3,4]);
+  for(const stage of ['createRegions','createDimensions','createInstances','create','operands']){fail=stage;assert.throws(()=>f.scene.createQueries(),error=>error===failure);for(const hit of Object.values(hits))assert.equal(hit(1,2),first);}
+  fail=null;const latest=f.scene.createQueries(),next=hits.hitPoint(5,6);assert.notEqual(next,first);const {hitPoint}=latest.geometry;assert.equal(next,hitPoint(5,6));
+  const independent=w.CanvasHitInteraction.prepareAuthoringSceneForWorkspace();for(const [name,hit]of Object.entries({...independent.previewHits,...independent.endpointHits}))assert.throws(()=>hit(),{name:'ReferenceError',message:`Cannot access '${name}' before initialization`});
+ }finally{w.GeometryHitQuery=original;w.OperandHitQuery=originalOperands;}
 });

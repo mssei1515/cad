@@ -1,6 +1,10 @@
 /* Browser property fixtures and observations; existing owners retain appearance and edit rules. */
 (() => {
   "use strict";
+  function createBrowserSupportForCanvas({ view, scene }, options) {
+    return window.PropertiesTestDriver.createBrowserSupportForDisplay({ ...options, display: scene.geometry, placement: view.dimensions.display.placement, viewport: view.viewport, document: view.document, canvas: view.canvas,
+      clearSelection: view.interaction.clearSelection, fit: scene.fit });
+  }
   function createBrowserSupportForDisplay(options) {
     return createBrowserSupportForWorkspace(Object.hasOwn(options, "constructionAlpha") ? options
       : { ...options, constructionAlpha: options.display.constructionAlpha });
@@ -336,5 +340,5 @@
       fixedObservation: factories.createFixedObservation(),
     });
   }
-  window.PropertiesTestDriver = Object.freeze({ createBrowserSupportForDisplay, createBrowserSupportForWorkspace, createBrowserFactories, createBrowserSupport, createAppearanceAction, createAppearanceObservation, createFixture, createPropertiesObservation, createFixedObservation, createHoverObservation, createInspectionFixture, createStrokeStyleCases, createHighlightObservation, createHoverKeyObservation, createThemeObservation });
+  window.PropertiesTestDriver = Object.freeze({ createBrowserSupportForCanvas, createBrowserSupportForDisplay, createBrowserSupportForWorkspace, createBrowserFactories, createBrowserSupport, createAppearanceAction, createAppearanceObservation, createFixture, createPropertiesObservation, createFixedObservation, createHoverObservation, createInspectionFixture, createStrokeStyleCases, createHighlightObservation, createHoverKeyObservation, createThemeObservation });
 })();

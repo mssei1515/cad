@@ -1,6 +1,11 @@
 /* Hatch browser-test setup and observations; application owners retain live state. */
 (() => {
   "use strict";
+  function createForCanvas({ view, scene }, { documentOperations, ...options }) {
+    const defaults = documentOperations ? { resetModelState: documentOperations.resetModelState, resetHistory: documentOperations.resetHistory,
+      serializeModel: documentOperations.serializeModel } : {};
+    return window.HatchTestDriver.createForWorkspace({ ...defaults, ...options, viewport: view.viewport, canvas: view.canvas, document: view.document, fit: scene.fit, clearSelection: view.interaction.clearSelection });
+  }
   const { createRegionIndex: createHatchRegionIndex, findFaceInIndex: findHatchFaceInIndex,
     resolveBoundary: resolveHatchBoundaryLoops, boundaryGeometryRefs: hatchBoundaryGeometryRefs } = window.HatchRegionEngine;
   function create({ resetModelState, viewport, addPoint, addLine, addCircle, currentScope,
@@ -235,5 +240,5 @@
       clipboardSession: clipboard.session, pasteGeometryClipboard: () => clipboard.command.paste(), geometryRefId: window.GeometryRef.id,
       blockSelectionGeometry: blockSelection.read, createBlockDefinitionFromSelection: blocks.editing.fromSelection, blockSelectionBoundsCenter: blockSelection.center });
   }
-  window.HatchTestDriver = Object.freeze({ create, createProjection, createTransfer, createBrowserApi, createForWorkspace });
+  window.HatchTestDriver = Object.freeze({ createForCanvas, create, createProjection, createTransfer, createBrowserApi, createForWorkspace });
 })();

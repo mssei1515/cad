@@ -2,6 +2,7 @@
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 const files = [
+  "tests/unit/canvas-feature.test.js",
   "tests/unit/authoring-test-workspace.test.js",
   "src/application/geometry_mutation_feature.js",
   "tests/unit/geometry-mutation-feature.test.js",
@@ -68,7 +69,7 @@ const files = [
   "tests/unit/spline-command.test.js",
   "src/editing/spline_draft.js",
   "tests/unit/spline-draft.test.js",
-  "src/ui/keyboard_interaction_controller.js", "src/application/keyboard_input.js", "src/application/basic_drawing_tools.js", "src/application/offset_feature.js", "src/application/fillet_feature.js", "src/application/trim_feature.js", "src/application/sketch_projection_feature.js", "src/application/sketch_editing_feature.js", "src/application/geometry_drag_feature.js", "src/application/application_refresh.js", "src/application/geometry_read_services.js", "src/application/block_editing_feature.js", "src/application/derived_instance_feature.js", "src/application/properties_display.js", "src/application/canvas_context_interaction.js", "src/application/property_editing_feature.js", "src/application/appearance_ui.js", "src/application/dimension_drag_feature.js", "src/application/geometry_display.js", "src/application/canvas_hit_interaction.js", "src/application/canvas_command_inputs.js", "src/application/canvas_display.js", "src/application/dimension_display.js", "src/application/annotation_display.js", "src/application/document_editing_reset.js", "src/application/editing_scope_binding.js", "src/ui/constraint_status_view.js", "src/ui/canvas_view_controls.js", "src/ui/constraint_feedback.js", "src/ui/application_feedback.js", "tests/unit/application-feedback.test.js", "src/ui/authoring_feedback.js", "tests/unit/authoring-feedback.test.js", "src/ui/canvas_input_binding.js", "src/ui/canvas_navigation.js", "src/ui/canvas_workspace_layout.js", "src/ui/pointer_move_scheduler.js",
+  "src/ui/keyboard_interaction_controller.js", "src/application/keyboard_input.js", "src/application/basic_drawing_tools.js", "src/application/offset_feature.js", "src/application/fillet_feature.js", "src/application/trim_feature.js", "src/application/sketch_projection_feature.js", "src/application/sketch_editing_feature.js", "src/application/geometry_drag_feature.js", "src/application/application_refresh.js", "src/application/geometry_read_services.js", "src/application/block_editing_feature.js", "src/application/derived_instance_feature.js", "src/application/properties_display.js", "src/application/canvas/canvas_context_interaction.js", "src/application/property_editing_feature.js", "src/application/appearance_ui.js", "src/application/dimension_drag_feature.js", "src/application/geometry_display.js", "src/application/canvas/canvas_hit_interaction.js", "src/application/canvas/canvas_command_inputs.js", "src/application/canvas/canvas_display.js", "src/application/dimension_display.js", "src/application/annotation_display.js", "src/application/document_editing_reset.js", "src/application/editing_scope_binding.js", "src/ui/constraint_status_view.js", "src/ui/canvas_view_controls.js", "src/ui/constraint_feedback.js", "src/ui/application_feedback.js", "tests/unit/application-feedback.test.js", "src/ui/authoring_feedback.js", "tests/unit/authoring-feedback.test.js", "src/ui/canvas_input_binding.js", "src/ui/canvas_navigation.js", "src/ui/canvas_workspace_layout.js", "src/ui/pointer_move_scheduler.js",
   "tests/unit/pointer-move-scheduler.test.js", "tests/unit/canvas-navigation.test.js", "tests/unit/canvas-workspace-layout.test.js", "tests/unit/canvas-command-cancellation.test.js", "tests/unit/constraint-command-input.test.js",
   "src/document/state.js",
   "tests/unit/document-state.test.js",
@@ -90,7 +91,7 @@ const files = [
   "tests/e2e/sketch-edit.spec.js",
   "tests/e2e/fixed-command.spec.js",
   "tests/e2e/block-geometry-fixed.spec.js",
-  "app.js",
+  "src/application/canvas/canvas_feature.js", "app.js",
   "src/solver/constraint_solver.js",
   "tools/run-unit-tests.js",
   "tools/runtime-version.js",
@@ -165,7 +166,7 @@ const files = [
   "tests/unit/block-layout.test.js", "tests/unit/block-projection.test.js",
   "src/geometry/read_model.js", "src/geometry/appearance_query.js",
   "tests/unit/geometry-read-model.test.js",
-  "src/constraints/candidates.js", "src/constraints/intent_resolver.js", "tests/unit/constraint-intent-resolver.test.js", "src/constraints/operands.js", "src/editing/constraint_target_session.js", "src/editing/pending_command_session.js", "src/editing/constraint_selection_query.js", "tests/unit/constraint-selection-query.test.js", "src/commands/constraint_target_command.js", "src/application/constraint_editing.js", "src/application/rectangle_selection_feature.js", "src/application/canvas_selection_feature.js", "src/application/canvas_interaction_feature.js", "src/commands/constraint_commit_command.js", "tests/unit/constraint-target-session.test.js", "tests/unit/pending-command-session.test.js", "tests/unit/constraint-target-command.test.js",
+  "src/constraints/candidates.js", "src/constraints/intent_resolver.js", "tests/unit/constraint-intent-resolver.test.js", "src/constraints/operands.js", "src/editing/constraint_target_session.js", "src/editing/pending_command_session.js", "src/editing/constraint_selection_query.js", "tests/unit/constraint-selection-query.test.js", "src/commands/constraint_target_command.js", "src/application/constraint_editing.js", "src/application/canvas/rectangle_selection_feature.js", "src/application/canvas/canvas_selection_feature.js", "src/application/canvas/canvas_interaction_feature.js", "src/commands/constraint_commit_command.js", "tests/unit/constraint-target-session.test.js", "tests/unit/pending-command-session.test.js", "tests/unit/constraint-target-command.test.js",
   "tests/unit/constraint-editing.test.js", "tests/unit/constraint-commit-command.test.js",
   "tests/unit/constraint-candidates.test.js",
   "src/geometry/bounds.js", "src/geometry/block_layout.js", "src/geometry/reference_image_geometry.js", "src/rendering/drawing_bounds.js", "src/rendering/viewport.js",

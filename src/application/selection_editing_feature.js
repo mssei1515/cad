@@ -20,9 +20,12 @@
       if (!("normalizeGeometryInstance" in options)) defaults.normalizeGeometryInstance = options.persistence.normalizeGeometryInstance;
       return createPreparedFeature({ ...defaults, ...options });
     }
+    function createForDrawingWithSolving({ editingScope, geometry, solving, analysis }, options) {
+      return createForDrawing({ ...options, editingScope, geometry, solving, analysis });
+    }
     function copySelectionToClipboard(options = {}) { return readCommand().copy(options); }
     function pasteGeometryClipboard() { return readCommand().paste(); }
-    return Object.freeze({ createForEditing: createPreparedFeature, createForDrawing, copy: copySelectionToClipboard, paste: pasteGeometryClipboard });
+    return Object.freeze({ createForEditing: createPreparedFeature, createForDrawing, createForDrawingWithSolving, copy: copySelectionToClipboard, paste: pasteGeometryClipboard });
   }
   function createForEditing({ documentWorkspace, editingScope, readServices, interaction, references, geometry,
     annotationFeature, annotationLeaderAnchor, splineEditing, guardDimensionSymbolDeletion, sessions, lineCommand, circularCommands,

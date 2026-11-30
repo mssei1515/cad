@@ -40,7 +40,15 @@
       const completed = Object.freeze({ ...feature, createDxfForWorkspace, startForEmptyDocument, prepareExportControls });
       return completed;
     }
-    return Object.freeze({ session, createForWorkspace });
+    function createForWorkspaceFromPersistence({ persistence, presentation, ...options }) {
+      const defaults = {};
+      if (!Object.hasOwn(options, "serializeModel")) defaults.serializeModel = persistence.serializeModel;
+      if (!Object.hasOwn(options, "loadModelData")) defaults.loadModelData = persistence.loadModelData;
+      if (!Object.hasOwn(options, "repairMessage")) defaults.repairMessage = persistence.readRepairMessage;
+      if (!Object.hasOwn(options, "requestChoice")) defaults.requestChoice = presentation.requestChoice;
+      return createForWorkspace({ ...defaults, ...options, presentation });
+    }
+    return Object.freeze({ session, createForWorkspace, createForWorkspaceFromPersistence });
   }
   function create({ window: browserWindow, document, fileSession, applicationText,
     readDocumentName, currentSnapshot, isEditingBlock, serializeModel, requestChoice,

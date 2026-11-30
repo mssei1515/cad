@@ -1,6 +1,11 @@
 /* Drawing-order browser fixtures and interaction observations with separate dependencies. */
 (() => {
   "use strict";
+  function createForCanvas({ view, scene }, { documentOperations, ...options }) {
+    const defaults = documentOperations ? { resetModelState: documentOperations.resetModelState, resetHistory: documentOperations.resetHistory,
+      serializeModel: documentOperations.serializeModel, readHistory: documentOperations.readHistory } : {};
+    return window.DrawingOrderTestDriver.createForWorkspace({ ...defaults, ...options, viewport: view.viewport, canvas: view.canvas, fit: scene.fit, clearSelection: view.interaction.clearSelection });
+  }
   const { createRegionIndex: createHatchRegionIndex, findFaceInIndex: findHatchFaceInIndex } = window.HatchRegionEngine;
   function createFixture({ drawingOrder, resetModelState, viewport, addPoint, addLine, currentScope, hatchGeometryQuery,
     DEFAULT_SKETCH_ID, DEFAULT_HATCH_APPEARANCE, ROOT_SKETCH_ID, createEmptyBlockDefinition, Point, Line,
@@ -153,5 +158,5 @@
       resetHistory, updateUI: presentation.updateUI, draw: presentation.draw, canvas, worldToCanvasScreen: viewport.worldToCanvasScreen, serializeModel,
       isRootSketch: sketches.isRootSketch, readHistory, clearSelection, canvasSelection: interaction.selection, reorderSelectedDrawingObjects });
   }
-  window.DrawingOrderTestDriver = Object.freeze({ createBrowserApi, createFixture, createInteraction, createForWorkspace });
+  window.DrawingOrderTestDriver = Object.freeze({ createForCanvas, createBrowserApi, createFixture, createInteraction, createForWorkspace });
 })();

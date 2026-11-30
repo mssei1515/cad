@@ -86,8 +86,10 @@
       }
       return Object.freeze({ close: navigation.close, start });
     }
-    function createToolbar({ lifecycle, pending, constraints, constructionCommand, readSplineEditing, readHistory, updateDocumentStatus, isGeometryMode }) {
-      const history = window.ToolbarView.createHistory({ document, readHistory, updateDocumentStatus });
+    function createToolbar(options) {
+      const { lifecycle, pending, constraints, constructionCommand, readSplineEditing, readHistory, updateDocumentStatus, isGeometryMode, history: historyFeature } = options;
+      const history = window.ToolbarView.createHistory({ document,
+        readHistory: historyFeature && !("readHistory" in Object(options)) ? historyFeature.controller.active : readHistory, updateDocumentStatus });
       let controls = null;
       function requireControls(binding) {
         if (!controls) throw new ReferenceError(`Cannot access '${binding}' before initialization`);
@@ -125,8 +127,11 @@
         }
         return Object.freeze({ constraintButtons, constraintMenuButtons, fixPointBtn, cursor, createControls: createPreparedControls, createForSelection });
       }
-      function createEditingBinding({ undo, redo, toggleVisibility, deleteSelection, annotation }) {
-        return window.ToolbarView.createEditingBinding({ document, undo, redo, toggleVisibility,
+      function createEditingBinding(options) {
+        const { undo, redo, toggleVisibility, deleteSelection, annotation } = options;
+        return window.ToolbarView.createEditingBinding({ document,
+          undo: historyFeature && !("undo" in Object(options)) ? historyFeature.controller.undo : undo,
+          redo: historyFeature && !("redo" in Object(options)) ? historyFeature.controller.redo : redo, toggleVisibility,
           isGeometryMode, deleteSelection, updateUI, draw, annotation });
       }
       function createDrawingBinding({ startCenterlineCommand, startCircleCenterCrossCommand, startSketchProjectionCommand,
@@ -149,7 +154,20 @@
           const drawingToolBinding = workspace.createDrawingBinding();
           drawingToolBinding.bind();
         }
-        const workspace = Object.freeze({ ...controls, createDrawingBinding: createWorkspaceDrawingBinding, startWithDrawingTools });
+        function startBrowserControls({ files, readExports, images, tree, createSketch, createFixedSelection, readFixedSelection, bindConstraints }) {
+          workspace.startWithDrawingTools();
+          const { png: { command }, start } = files.prepareExportControls(readExports());
+          start();
+          images.bindControls();
+          tree.bindCreation(createSketch);
+          window.SidebarController.create({ document, setHint }).bind();
+          if (readFixedSelection === undefined) createFixedSelection();
+          else createFixedSelection(readFixedSelection());
+          bindConstraints();
+          layout.bindWindow();
+          return command;
+        }
+        const workspace = Object.freeze({ ...controls, createDrawingBinding: createWorkspaceDrawingBinding, startWithDrawingTools, startBrowserControls });
         return workspace;
       }
       toolbar = Object.freeze({ updateHistory: history.update, createIcons, createControls, prepareControls, createEditingBinding, createDrawingBinding, prepareWorkspace, update, updateStatus });
@@ -163,6 +181,12 @@
         updateBlockUI, renderProperties, readSketchMoving, updateStatusUI, updateConstraintButtons,
         localizeApplicationUI: settings.localizeApplicationUI, syncDimensionInput, refreshSketchSelection });
       return ui;
+    }
+    function bindWorkspaceUI({ annotations, properties, navigation, readSketchTree, ...options }) {
+      return bindUI({ syncAnnotationResize: annotations.syncResizeSelection,
+        renderProperties: properties.render, readSketchMoving: navigation.readMoving,
+        renderSketch: () => readSketchTree().render(), refreshSketchSelection: () => readSketchTree().refreshSelection(),
+        updateToolbar, updateStatusUI, ...options });
     }
     function readCommandPanel() { return commandPanels ? commandPanels.commandPanel : null; }
     function readDerivedPanel() { return commandPanels ? commandPanels.derivedPanel : null; }
@@ -192,7 +216,7 @@
         interactionProfiler: profiler, profileInteractionWork: profiler.work, withGeometryReadCache, drawCanvas });
       return canvas;
     }
-    return Object.freeze({ settings, profiler, constraintFeedback: feedback.constraints, createAuthoringFeedback, createStartup, createToolbar, createToolNavigation, prepareWorkspaceControls, createCommandPanels, createCommandPanelsForEditing, readCommandPanel, bindUI, bindCanvas, createChoiceDialog, requestChoice,
+    return Object.freeze({ settings, profiler, constraintFeedback: feedback.constraints, createAuthoringFeedback, createStartup, createToolbar, createToolNavigation, prepareWorkspaceControls, createCommandPanels, createCommandPanelsForEditing, readCommandPanel, bindUI, bindWorkspaceUI, bindCanvas, createChoiceDialog, requestChoice,
       log, setHint, setSolveResultHint, updateUI, updateGeometrySelectionUI, updatePropertiesUI, updateSketchUI, draw, updateToolbar, updateStatusUI, updateHistoryButtons,
       get selectedItem() { return canvas.selectedItem; } });
   }

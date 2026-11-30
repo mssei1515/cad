@@ -25,6 +25,10 @@
       }
     }
 
+    function forCategory(category) {
+      return callback => work(category, callback);
+    }
+
     function phase(phase, callback) {
       if (!interactionProfile) return callback();
       const sample = { work: {} };
@@ -60,6 +64,7 @@
         return result;
       },
       work,
+      forCategory,
       phase,
     });
   }
