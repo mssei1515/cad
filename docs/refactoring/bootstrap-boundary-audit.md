@@ -1,5 +1,12 @@
 # Composition rootの残存責務と依存監査
 
+### 633行の構成を採用して正式反映（2026-11-30）
+
+ユーザーは現在の633行の構成を今回の区切りとして承認し、mainへのマージ・Pushを依頼した。app.jsは633→633行、非空白585行で製品・test・loaderの変更はない。直前の全E2E589件（全50file、23.2m、exit 0）と、同一コードに対する構文641ファイル・全単体2,769件・起動5条件をリリース根拠とする。713入力のうち追跡中の711入力が全E2Eの基準commit 636c8d95から変わっていないことと、Git管理外fixture二件のSHA-256不変を照合する。
+
+今回の文書変更をdevelopへ先行統合し、mainを最後に通常merge・Pushする。直後にdevelopへ戻ってmainのrelease merge commitをff-onlyで取り込み、developもPushする。両作業フォルダの実行versionを更新し、local／tracking／実originのmain・developが同一commitであることと未コミット変更なしを最終確認する。今回の分離はここで一区切りとし、追加の設計は今後の機能開発で必要になった範囲から行う。
+
+
 ### 最新633行の責務境界と全体検証（2026-11-30）
 
 基準developは636c8d954f17b214b579ac8d5c97a5892434700e、作業branchはcodex/current-composition-validation。製品・test・loaderに変更はなく、app.jsは633→633行、非空白585→585行。全treeが直前の検証済み実装5d08f548と一致する。

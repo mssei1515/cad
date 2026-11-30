@@ -1,12 +1,18 @@
 # Jot2D リファクタリング方針と再開手順
 
+## 現在の合意（2026-11-30）
+
+ユーザーは633行の構成で今回のリファクタリングを一区切りとし、mainへのマージ・Pushを明示的に承認した。200〜500行という従来の目安に合わせるための追加分離は今回の完了条件に含めない。状態の所有、依存の明示、UI・挙動・保存互換性と検証を優先した現在の責務境界を採用する。以降の過去の「active・未完了」「最終形の選択待ち」は当時の記録であり、この最新判断を優先する。
+
+正式反映はdevelopを先行させ、mainへ通常merge・Push後、developをmainへff-onlyで同期してPushする。両作業フォルダのruntime-version.jsを再生成し、local／tracking／実際のoriginのmain・developが同じcommitを指すことを確認する。最終commit IDはGitの各refを参照する。今回の区切りはクレジット切れによる途中停止ではない。
+
 この文書は、会話やクレジットの継続に依存せず作業を再開するための入口である。ユーザーと合意した方針、未完了の範囲、次の判断基準を保持する。変更履歴は[composition-root.md](composition-root.md)、現在の配置は[implementation-map.md](implementation-map.md)、正式な内部設計は[モジュール構成](../../spec/architecture/モジュール構成.md)を参照する。
 
 ## 1. 合意した目的
 
-`app.js`を、UI・モデル・操作状態・描画・保存読込を直接実装する巨大なモジュールから、各機能を生成し、依存関係を接続して起動する側へ近づける。最終的には数百行程度（目安200〜500行）を目指す。
+`app.js`を、UI・モデル・操作状態・描画・保存読込を直接実装する巨大なモジュールから、各機能を生成し、依存関係を接続して起動する側へ近づける。今回の最終構成は、ユーザーが承認した633行とする。当初の200〜500行は規模の目安であり、行数だけを合わせるための分離は行わない。
 
-ただし、行数を達成するために巨大な別ファイルへ移したり、細かい関数ファイルを大量に作ったりしない。保守・機能追加・テストがしやすい責務境界を優先する。必要な接続が残る場合は理由を説明し、目標達成を装わない。現在の途中成果をもって全体完了とはしない。
+ただし、行数を達成するために巨大な別ファイルへ移したり、細かい関数ファイルを大量に作ったりしない。保守・機能追加・テストがしやすい責務境界を優先する。必要な接続が残る場合は理由を説明し、目標達成を装わない。今回の633行の採用理由と既存ownerの境界は[現在の責務境界](current-boundary-assessment.md)に記録する。
 
 ユーザーは長時間の段階的な実装を許可している。「無理に終わらせる必要はない」「今後の開発に過不足なく良い単位で分離する」が最新方針であり、残りクレジットに合わせて設計を急いだり、分離数を固定したりしない。
 
@@ -37,7 +43,7 @@
 | `src/diagnostics/` | 診断・計測と描画の観測 | 通常機能を代わりに所有する実装 |
 | `src/testing/` | ブラウザテストの準備・状態照会・シナリオ支援 | 通常機能の所有、アプリ全体の可変context |
 | `src/application/` | 機能単位の生成・接続と狭い公開API | 巨大なapp context、モデル編集やDOM表示の再実装 |
-| `app.js` | 構築・接続・起動。移行中は未分離の責務も残る | 最終形での機能実装の集中 |
+| `app.js` | 機能の構築・接続・公開と起動、条件付きテスト支援の組立て | モデル更新・UI実装・計算処理の集中 |
 
 この表は、既存フォルダを生かす基本方針である。新しい上位の機能組立てモジュールが必要なら、実際の依存を見て導入する。最初から固定の階層を押しつけず、`app.js`をそのまま移した別の巨大な組立てモジュールも作らない。
 
@@ -54,7 +60,7 @@
 
 ## 5. 現在地と残作業
 
-2026-11-30のToolbar履歴接続単位ではapp.jsは633行、非空白585行（八つの段階コメントを含む）。AST監査ではroot164文・301束縛、構築339非空白行とbind8行、別名・設定65行、条件付きtest hooks127行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。全体目標はactive・未完了。最新の残量2%条件とsection 8の再開地点に従う。
+2026-11-30のToolbar履歴接続単位ではapp.jsは633行、非空白585行（八つの段階コメントを含む）。AST監査ではroot164文・301束縛、構築339非空白行とbind8行、別名・設定65行、条件付きtest hooks127行。rootの後段可変参照・代入はゼロ。これは構文上の計測であり、即時callbackや初期化順の安全性を単独で証明しない。空行整理による減少と共有依存の分離による減少を区別する。ユーザーはこの633行の構成を今回の最終境界として採用した。正式反映と同期は上記の現在の合意およびsection 8のリリース地点に従う。
 
 前回2026-10-24の停止時点（develop e84648b）ではapp.jsは2,208行、非空白1,756行、root493文、条件付きtest hooks362行。rootの可変参照は五つで、最新の監査と再開候補はsection 8の停止地点を参照する。目安200〜500行には未到達である。
 
@@ -66,7 +72,7 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 
 最後の性能traceは生成ownerのConstraintCommitCommandへ、参照を外す注記コピーの表示値変換は既存ClipboardTransferへ統合済み。共有外観UIの組立てはAppearanceUIへ集約した。PropertiesのController／Viewの結線は既存PropertiesDisplayへ集約した。Canvas context menuの操作結線はCanvasContextInteractionへ集約した。拘束・寸法開始準備はDrawOperationLifecycle、角度間隔寸法開始はDimensionPlacementCommandへ統合した。Geometry削除時の操作終了はGeometryDeletionCommandへ統合した。拘束の共有装飾と保存metadataはConstraintPersistenceへ統合した。Annotation Parameter候補の読取り検証はParameterNamespaceへ統合した。Canvas描画診断groupの五部品の組立ては既存CanvasRenderTestDriverへ集約した。Canvas pressの選択事前処理も同じCanvasSelectionInteractionへ統合した。Canvasの表示座標・navigation・surface等はCanvasDisplayへ二段階で集約した。command panel／PNGと通常pointerの入力振分けは既存CanvasInputBindingへ統合した。五つのcommand inputの組立てはCanvasCommandInputsへ集約した。press／hoverの共通hit queryと注記interaction hitはCanvasHitInteractionへ集約した。最新の構築依存再監査を終え、特殊寸法callbackは既存DimensionValueCommandへ統合した。PointUsageを描画側へ共有して依存を削減した。command targets／Sketch styleも描画側へ共有した。Geometry描画群の組立てはGeometryDisplayへ集約した。通常content／export／interactive描画の接続は既存CanvasDisplay.createRenderingへ集約した。通常矩形選択の適用はCanvasSelectionInteractionへ集約した。Instance参照元の矩形追加はInstanceCommandInputへ集約した。固定拘束の三照会はConstraintReferencesへ集約した。拘束所属付与・モデル挿入はConstraintCommitCommandへ集約した。operandのSketch関係はSketchContextへ集約した。Hatchの既存content／Layerを包むだけの分割は見送る。小関数の移動だけで数百行へ届くとは見積もらない。
 
-各区切りの履歴・検証は[composition-root.md](composition-root.md)、現在の配置は[implementation-map.md](implementation-map.md)へ記録する。順番・file数・task数を固定せず、再監査の結果から次の責務境界を選ぶ。200〜500行の目標、UI・挙動・互換性・状態owner・全体検証を維持し、現在の中間成果で全体完了とはしない。
+各区切りの履歴・検証は[composition-root.md](composition-root.md)、現在の配置は[implementation-map.md](implementation-map.md)へ記録する。今後の機能開発でも順番・file数・task数を固定せず、実際の変更に必要な責務境界を選ぶ。今回採用した633行の境界、UI・挙動・互換性・状態ownerを基準とし、500行以下を目的とする自動的な追加分離は行わない。
 
 ## 6. 実装・検証・履歴の進め方
 
@@ -96,7 +102,14 @@ Document／Workspace、Geometry read、solver・constraint、command／session�
 - 仕様と実装配置が一致し、未解決の不具合・未検証項目を隠していない。
 - 差分確認、Commit、許可された範囲のPush、実行コミット情報更新が済んでいる。
 
-## 8. 再開地点（2026-11-29）
+## 8. 区切り・再開地点の記録
+
+### 633行の構成を採用して正式反映（2026-11-30）
+
+ユーザーは現在の633行の構成を今回の区切りとして承認し、mainへのマージ・Pushを依頼した。app.jsは633→633行、非空白585行で製品・test・loaderの変更はない。直前の全E2E589件（全50file、23.2m、exit 0）と、同一コードに対する構文641ファイル・全単体2,769件・起動5条件をリリース根拠とする。713入力のうち追跡中の711入力が全E2Eの基準commit 636c8d95から変わっていないことと、Git管理外fixture二件のSHA-256不変を照合する。
+
+今回の文書変更をdevelopへ先行統合し、mainを最後に通常merge・Pushする。直後にdevelopへ戻ってmainのrelease merge commitをff-onlyで取り込み、developもPushする。両作業フォルダの実行versionを更新し、local／tracking／実originのmain・developが同一commitであることと未コミット変更なしを最終確認する。今回の分離はここで一区切りとし、追加の設計は今後の機能開発で必要になった範囲から行う。
+
 
 ### 最新633行の責務境界と全体検証（2026-11-30）
 
