@@ -1,13 +1,13 @@
 /* Assemble reference-image resources, presentation, interaction and input over shared owners. */
 (() => {
   "use strict";
-  function create({ canvas, ctx, viewport, document, window: browserWindow, withCanvasState, createImage,
+  function create({ canvas, ctx, viewport, document, window: browserWindow, withCanvasState, createImage, sketchAlpha,
     readImages, currentScope, canvasSelection, readHover, isVisibleValue, isVisibleSketchId, activeSketchId,
     guardSketchEdit, clearSelection, applicationText, setHint, updateUI, draw, clearSnap, hypot2,
     hitReferenceImageAt, formatDisplayNumber, recordHistory, screenToWorld, nextId, canCreateInActiveSketch,
     pasteGeometry, copyGeometry, isGeometryMode, isTextEditingTarget }) {
     const { referenceImageCorners, referenceImageWorldToLocal, referenceImageLocalToWorld } = window.ReferenceImageGeometry;
-    const renderer = window.ReferenceImageRenderer.create({ ctx, viewport, withCanvasState, createImage,
+    const renderer = window.ReferenceImageRenderer.create({ ctx, viewport, withCanvasState, createImage, sketchAlpha,
       onImageLoad: draw, referenceImageCorners });
     const layer = window.ReferenceImageRenderer.createLayer({ renderer, readImages, canvasSelection, readHover,
       isVisibleValue, isVisibleSketchId, activeSketchId, readCalibrationPoints: () => interaction.calibrationPoints });
@@ -26,14 +26,14 @@
     }
     return Object.freeze({ renderer, layer, interaction, input, prepareImages });
   }
-  function createForWorkspace({ canvas, ctx, viewport, document, window: browserWindow, withCanvasState, createImage,
+  function createForWorkspace({ canvas, ctx, viewport, document, window: browserWindow, withCanvasState, createImage, sketchAlpha,
     documentWorkspace, editingScope, interaction, presentation, appearance, clearSelection, clearSnap,
     hitReferenceImageAt, recordHistory, pasteGeometry, copyGeometry, isGeometryMode, isTextEditingTarget }) {
     const { workspace, sketches, documentIds } = documentWorkspace;
     const { selection: canvasSelection, hover, access } = interaction;
     const { settings: { applicationText }, setHint, updateUI, draw } = presentation;
     return create({
-      canvas, ctx, viewport, document, window: browserWindow, withCanvasState, createImage,
+      canvas, ctx, viewport, document, window: browserWindow, withCanvasState, createImage, sketchAlpha,
       readImages: () => editingScope.current.referenceImages, currentScope: workspace.current, canvasSelection, readHover: () => hover.current,
       isVisibleValue: appearance.isVisibleValue, isVisibleSketchId: appearance.isVisibleSketchId, activeSketchId: sketches.activeSketchId,
       guardSketchEdit: access.guardSketchEdit, clearSelection, applicationText, setHint, updateUI, draw, clearSnap, hypot2: window.GeometrySolver.hypot2,

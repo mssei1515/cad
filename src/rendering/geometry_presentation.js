@@ -202,7 +202,7 @@
     }
     return Object.freeze({ isConstraintOperandSelected, isReferenceHoverElement, isPendingReferenceTarget });
   }
-  function createSketchStyle({ sketchHasSolveError, elementSketchId, sketchRelationOfElement, constraintStatusOf, isVisibleSketchElement, isActiveSketchElement }) {
+  function createSketchStyle({ dimInactive = () => false, sketchHasSolveError, elementSketchId, sketchRelationOfElement, constraintStatusOf, isVisibleSketchElement, isActiveSketchElement }) {
     function constraintStatusColor(item, selected = false, hovered = false) {
       if (selected) return "#1d4ed8";
       if (hovered) return "#3b82f6";
@@ -228,7 +228,7 @@
     function sketchAlpha(item) {
       const relation = sketchRelationOfElement(item);
       if (relation === "active") return 1;
-      if (relation === "reference" || relation === "descendant" || relation === "inactive") return 1;
+      if (relation === "reference" || relation === "descendant" || relation === "inactive") return dimInactive() ? 0.4 : 1;
       return 0;
     }
     return Object.freeze({ constraintStatusColor, sketchStrokeWidth, drawOrderBySketch, sketchAlpha });

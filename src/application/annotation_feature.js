@@ -68,10 +68,10 @@
         },
       });
     }
-    function createFeature({ ctx, viewport, surface, editingScope, sessions, placement, readAppearance, readExportFrame, canvasThemeColor,
+    function createFeature({ ctx, viewport, surface, editingScope, sessions, placement, readAppearance, readExportFrame, sketchAlpha, canvasThemeColor,
       resizeEnabled, constraintOperandsFromSelection, recordHistory, cancelPendingCommand, cancelConstraintTargetCommand, startDistanceResolution, clearSelection, updateToolbar }) {
       return createForEditing({ documentWorkspace, readServices, interaction, presentation, targets,
-        ctx, viewport, surface, editingScope, sessions, placement, readAppearance, readExportFrame, canvasThemeColor,
+        ctx, viewport, surface, editingScope, sessions, placement, readAppearance, readExportFrame, sketchAlpha, canvasThemeColor,
         resizeEnabled, constraintOperandsFromSelection, recordHistory, cancelPendingCommand, cancelConstraintTargetCommand, startDistanceResolution, clearSelection, updateToolbar });
     }
     return Object.freeze({ targets, createConstrainedDrag, createConstrainedDragForFeature, createFeature, syncDragResizeSelection });
@@ -86,7 +86,7 @@
       isVisibleSketchElement: geometryAppearance.isVisibleSketchElement, isExplicitPoint, isPointUsedByPrimitive, isPointUsedByLine, isReferencePoint,
       geometry: { allGeometryPoints, allGeometryLines, allGeometryCircles, allGeometryArcs, allGeometrySplines } });
   }
-  function create({ ctx, viewport, surface, canvasSelection, readHover, readExportFrame, canvasThemeColor,
+  function create({ ctx, viewport, surface, canvasSelection, readHover, readExportFrame, sketchAlpha, canvasThemeColor,
     effectiveAnnotationStyle, annotationLeaderAnchor, resolveGeometryRef, isEditableSketchElement, resizeEnabled,
     activeSketchId, allAnnotations, isVisibleSketchElement, isVisibleValue, isVisibleSketchId, currentScope, readEditingScope,
     constraintTargetSession, pendingCommandSession, lastPointer, elementSketchId, guardSketchEdit, isReferenceSourceSketchId,
@@ -96,7 +96,7 @@
     ensureDimensionParameter, applyStyle, readAppearance, parameterErrorText, exitDrawMode, nextAnnotationId,
     canCreateInActiveSketch, rejectRootSketchCreation, clearSelection, updateToolbar, annotationLeaderTargetFromHit }) {
     const display = window.AnnotationDisplay.create({ ctx, viewport, surface, effectiveAnnotationStyle, canvasSelection,
-      readHover, readExportFrame, canvasThemeColor, annotationLeaderAnchor, resolveGeometryRef, isEditableSketchElement,
+      readHover, readExportFrame, sketchAlpha, canvasThemeColor, annotationLeaderAnchor, resolveGeometryRef, isEditableSketchElement,
       resizeEnabled, activeSketchId, allAnnotations, isVisibleValue, isVisibleSketchId, readPreview: () => command.preview() });
     const spatial = display.createSpatialQueries();
     const { annotationPlacementAnchor: readAnchor, annotationLeaderDisplayGeometry, annotationTextLayout, annotationTextMetrics } = display.renderer;
@@ -182,7 +182,7 @@
   }
   // Keep Workspace reads separate from the activated editing scope and late drag callbacks.
   function createForEditing({ ctx, viewport, surface, documentWorkspace, editingScope, readServices, interaction, sessions, targets,
-    placement, presentation, readAppearance, readExportFrame, canvasThemeColor, resizeEnabled, constraintOperandsFromSelection,
+    placement, presentation, readAppearance, readExportFrame, sketchAlpha, canvasThemeColor, resizeEnabled, constraintOperandsFromSelection,
     recordHistory, cancelPendingCommand, cancelConstraintTargetCommand, startDistanceResolution, clearSelection, updateToolbar }) {
     const { workspace, sketches, parameters: parameterNamespace, documentIds } = documentWorkspace;
     const { activeSketchId, elementSketchId, isEditableSketchElement, isReferenceSourceSketchId } = sketches;
@@ -195,7 +195,7 @@
     const { settings: { applicationText }, updateUI, draw, setHint } = presentation;
     const { geometryRefForItem } = window.GeometryObjects;
     return create({ ctx, viewport, surface, canvasSelection: interaction.selection, readHover: () => interaction.hover.current,
-      readExportFrame, canvasThemeColor, effectiveAnnotationStyle, annotationLeaderAnchor, resolveGeometryRef, isEditableSketchElement, resizeEnabled,
+      readExportFrame, sketchAlpha, canvasThemeColor, effectiveAnnotationStyle, annotationLeaderAnchor, resolveGeometryRef, isEditableSketchElement, resizeEnabled,
       activeSketchId, allAnnotations, isVisibleSketchElement, isVisibleValue, isVisibleSketchId, currentScope: workspace.current, readEditingScope: () => editingScope.current,
       constraintTargetSession: sessions.targets, pendingCommandSession: sessions.pending, lastPointer: sessions.pointer.readLastPointer,
       elementSketchId, guardSketchEdit, isReferenceSourceSketchId, geometryRefForItem, constraintOperandsFromSelection,

@@ -255,6 +255,7 @@ test('document Canvas reset retains phases around pointer, snap and related sele
 function pressSelectionFixture() {
   const calls = [], state = { sketchId: null, sketches: new Map(), onDraw: null, clearError: null, guardError: null };
   const selection = { inspection: null, sketchId: null, lines: [],
+    selectInspection(target, sketchId) { calls.push(['inspect']); this.inspection = { targets: [target], sketchId }; },
     set(field, value) { calls.push(['set', field, value]); this[field] = value; },
     toggleById(field, item) { calls.push(['toggle', field, item]); const index = this[field].findIndex(value => value.id === item.id); if (index < 0) this[field].push(item); else this[field].splice(index, 1); } };
   const api = sandbox.window.CanvasSelectionInteraction.createIdentitySelection({
@@ -312,19 +313,17 @@ test('Canvas press clears inspection or tree selection only when ordinary select
   assert.equal(f.api.prepareSelection({}, {}), false); assert.deepEqual(f.calls, []);
 });
 
-test('inactive selection checks lock after selection effects and preserves refusal and exception boundaries', () => {
+test('inactive selection uses inspection and preserves refusal and exception boundaries', () => {
   const f = pressSelectionFixture();
   f.state.onDraw = () => f.state.sketches.set('S1', { locked: true });
   assert.equal(f.api.selectInactive({}, f.identity), undefined);
-  assert.deepEqual(f.names(), ['clear', 'set', 'ui', 'draw', 'lookup', 'guard']); assert.equal(f.selection.lines[0], f.identity.item);
-  f.calls.length = 0; f.state.sketchId = 'S2';
-  assert.equal(f.api.selectInactive({ ctrlKey: true }, f.identity), undefined);
-  assert.deepEqual(f.names(), ['selection-sketch', 'selection-sketch', 'lookup', 'guard']); assert.equal(f.selection.lines[0], f.identity.item);
+  assert.deepEqual(f.names(), ['clear', 'inspect', 'ui', 'draw']);
+  assert.equal(f.selection.inspection.targets[0].item, f.identity.item); assert.equal(f.selection.lines.length, 0);
   f.calls.length = 0; const error = new Error('clear failed'); f.state.clearError = error;
   assert.throws(() => f.api.selectInactive({}, f.identity), value => value === error); assert.deepEqual(f.names(), ['clear']);
   f.calls.length = 0; f.state.clearError = null; f.state.guardError = error;
   assert.throws(() => f.api.prepareSelection({}, { sketchIdentity: f.identity }), value => value === error);
   assert.deepEqual(f.names(), ['lookup', 'clear', 'set', 'ui', 'draw', 'guard']);
   f.calls.length = 0; f.state.sketches.delete('S1'); f.state.onDraw = null;
-  assert.equal(f.api.selectInactive({}, f.identity), undefined); assert.deepEqual(f.names(), ['clear', 'set', 'ui', 'draw', 'lookup']);
+  assert.equal(f.api.selectInactive({}, f.identity), undefined); assert.deepEqual(f.names(), ['clear', 'inspect', 'ui', 'draw']);
 });

@@ -1,7 +1,7 @@
 /* Reference-image resources, Canvas painting and read-only presentation. */
 (function () {
   "use strict";
-  function create({ ctx, viewport, withCanvasState, createImage, onImageLoad, referenceImageCorners }) {
+  function create({ ctx, viewport, withCanvasState, createImage, sketchAlpha = () => 1, onImageLoad, referenceImageCorners }) {
     const images = new Map();
     function cachedImage(item) {
       let image = images.get(item.dataUrl);
@@ -27,7 +27,7 @@
           ctx.translate(item.x, item.y);
           ctx.rotate(item.rotation);
           ctx.scale(item.scale, item.scale);
-          ctx.globalAlpha = item.opacity;
+          ctx.globalAlpha = item.opacity * sketchAlpha(item);
           ctx.drawImage(image, -item.pixelWidth / 2, -item.pixelHeight / 2, item.pixelWidth, item.pixelHeight);
         });
       }

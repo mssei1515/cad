@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 
-function fixture(ids = ['constraintStatusViewBtn', 'viewConstraintStatusInput', 'viewShowHiddenElementsInput', 'viewGeometryIdsInput']) {
+function fixture(ids = ['constraintStatusViewBtn', 'viewConstraintStatusInput', 'viewShowHiddenElementsInput', 'viewDimInactiveSketchesInput', 'viewGeometryIdsInput']) {
   const events = [], browser = new EventTarget();
   const nodes = Object.fromEntries(ids.map(id => [id, new EventTarget()]));
   for (const node of Object.values(nodes)) {
@@ -27,7 +27,7 @@ function fixture(ids = ['constraintStatusViewBtn', 'viewConstraintStatusInput', 
 
 test('display options expose live read-only defaults and redraw after each checkbox change without history', () => {
   const f = fixture(), state = f.controls.state;
-  assert.deepEqual({ ...state }, { constraintStatus: false, geometryIds: false, showHiddenElements: false });
+  assert.deepEqual({ ...state }, { constraintStatus: false, geometryIds: false, dimInactiveSketches: true, showHiddenElements: false });
   assert.equal(Object.isFrozen(state), true); assert.throws(() => { state.geometryIds = true; }, TypeError);
   assert.deepEqual(f.events, []); f.controls.bindControls(); f.controls.bindControls();
   for (const [id, key] of [['viewGeometryIdsInput', 'geometryIds'], ['viewShowHiddenElementsInput', 'showHiddenElements']]) {
@@ -35,7 +35,9 @@ test('display options expose live read-only defaults and redraw after each check
     assert.equal(state[key], true); assert.equal(f.events.at(-1)[1][key], true);
     f.nodes[id].dispatchEvent(new Event('change'));
   }
-  assert.equal(f.events.length, 4); assert.ok(f.events.every(e => e[0] === 'draw'));
+  f.nodes.viewDimInactiveSketchesInput.dispatchEvent(new Event('change'));
+  assert.equal(state.dimInactiveSketches, false);
+  assert.equal(f.events.length, 5); assert.ok(f.events.every(e => e[0] === 'draw'));
 });
 
 test('constraint controls preserve mouse latch and held Space through release and blur', () => {

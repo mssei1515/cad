@@ -173,7 +173,7 @@ function dimensionFixture() {
 test('dimension hits preserve reverse constraint order, visibility, scope eligibility and returned references', () => {
   const f = dimensionFixture(), first = f.make('first'), last = f.make('last', 'other'), hidden = f.make('hidden', 'hidden');
   f.state.constraints = [first, last, hidden];
-  let hit = f.query.hitDimension(0, 0); assert.equal(hit.constraint, last); assert.equal(hit.target, last.target); assert.equal(hit.dimension, f.dimension); assert.equal(hit.part, 'label');
+  let hit = f.query.hitDimension(0, 0, { activeOnly: false }); assert.equal(hit.constraint, last); assert.equal(hit.target, last.target); assert.equal(hit.dimension, f.dimension); assert.equal(hit.part, 'label');
   f.state.ordinary = false; assert.equal(f.query.hitDimension(0, 0).constraint, first);
   assert.equal(f.query.hitDimension(0, 0, { activeOnly: false }).constraint, last);
   first.dimension = { ...f.dimension, appearance: { visible: false } }; assert.equal(f.query.hitDimension(0, 0), null);
@@ -215,7 +215,7 @@ test('region Hatch hits use owner drawing order, scope and visibility without mu
   const projected = { sketchId: 'other', drawingOrder: 0, owner: { drawingOrder: 4 }, resolved: { inside: true } };
   const hidden = { sketchId: 'hidden', drawingOrder: 10, resolved: { inside: true } };
   f.state.hatches = [first, projected, hidden];
-  assert.equal(f.query.hitHatchAt(0, 0), projected); assert.deepEqual(f.resolved, [projected]);
+  assert.equal(f.query.hitHatchAt(0, 0, { activeOnly: false }), projected); assert.deepEqual(f.resolved, [projected]);
   f.state.ordinary = false; assert.equal(f.query.hitHatchAt(0, 0), first);
   assert.equal(f.query.hitHatchAt(0, 0, { activeOnly: false }), projected);
   projected.appearance = { visible: false }; assert.equal(f.query.hitHatchAt(0, 0, { activeOnly: false }), first);
@@ -233,7 +233,7 @@ test('Reference Image hits use reverse array order, transformed inclusive bounds
   const f = regionFixture();
   const first = { sketchId: 'active', drawingOrder: 10, x: 0, y: 0, scale: 2, rotation: Math.PI / 2, pixelWidth: 20, pixelHeight: 10 };
   const last = { ...first, sketchId: 'other', drawingOrder: 0, locked: true };
-  f.state.referenceImages = [first, last]; assert.equal(f.query.hitReferenceImageAt(0, 20), last);
+  f.state.referenceImages = [first, last]; assert.equal(f.query.hitReferenceImageAt(0, 20, { activeOnly: false }), last);
   assert.equal(f.query.hitReferenceImageAt(0, 20.1), null);
   f.state.ordinary = false; assert.equal(f.query.hitReferenceImageAt(0, 0), first);
   assert.equal(f.query.hitReferenceImageAt(0, 0, { activeOnly: false }), last);
@@ -258,11 +258,11 @@ function scopePolicyFixture() {
   return { state, reads, policy };
 }
 
-test('scope hit policy permits inspection across visible locked Sketches and follows command and destination changes', () => {
+test('scope hit policy limits ordinary selection to the visible active sketch even when locked and follows command and destination changes', () => {
   const { state, reads, policy } = scopePolicyFixture();
   assert.deepEqual(reads, []); // Creating a query must not capture the initial interaction state.
   const item = { sketchId: 'S2' };
-  assert.equal(policy.hitElementAllowed(item), true);
+  assert.equal(policy.hitElementAllowed(item), false);
   assert.equal(policy.hitSketchAllowed('hidden'), false);
   for (const command of ['pending', 'constraint']) {
     state[command] = {};
@@ -276,7 +276,10 @@ test('scope hit policy permits inspection across visible locked Sketches and fol
   state.mode = 'line';
   assert.equal(policy.hitElementAllowed(item), false);
   state.mode = 'select';
+  assert.equal(policy.hitElementAllowed(item), false);
+  state.active = 'S2';
   assert.equal(policy.hitElementAllowed(item), true);
+  state.active = 'S1';
   item.visible = false;
   assert.equal(policy.hitElementAllowed(item), false);
   assert.deepEqual(Object.keys(item), ['sketchId', 'visible']);
@@ -296,8 +299,8 @@ test('scope hit policy preserves short circuits before command, owner and permis
   assert.equal(policy.hitElementAllowed(hidden), false); assert.deepEqual(reads, [['visibleElement', hidden]]);
   reads.length = 0;
   assert.equal(policy.hitSketchAllowed('S2'), false);
-  assert.deepEqual(reads, [['visibleSketch', 'S2'], 'mode', 'pending', 'active']);
+  assert.deepEqual(reads, [['visibleSketch', 'S2'], 'active']);
   reads.length = 0; state.pending = null;
-  assert.equal(policy.hitSketchAllowed('S2'), true);
-  assert.deepEqual(reads, [['visibleSketch', 'S2'], 'mode', 'pending', 'constraint']);
+  assert.equal(policy.hitSketchAllowed('S2'), false);
+  assert.deepEqual(reads, [['visibleSketch', 'S2'], 'active']);
 });

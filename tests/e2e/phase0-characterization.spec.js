@@ -519,6 +519,8 @@ test("visual regression: geometry and constraint states", async ({ page }) => {
 test("visual regression: nested block projections", async ({ page }) => {
   await openTestDocument(page);
   await importFixture(page);
+  // Compare the full-opacity drawing against the original projection baseline.
+  await page.locator("#viewDimInactiveSketchesInput").evaluate(input => input.click());
   await page.evaluate(() => window.__jot2dTest.focusWorldForTest({ x: 0, y: 170 }, 2.2));
   await expect(page.locator("#canvas")).toHaveScreenshot("phase0-nested-block.png", { animations: "disabled", maxDiffPixelRatio: 0.002 });
 });

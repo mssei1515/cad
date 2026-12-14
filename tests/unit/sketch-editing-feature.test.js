@@ -149,7 +149,7 @@ function treeFixture(buildTree = (f, options) => f.feature.createTree(options), 
 }
 
 test('Sketch feature Tree keeps bound view and dimension selection scopes separate from the command scope and shares Selection', () => {
-  const f = treeFixture(); f.tree.view.render(); assert.equal(f.label.textContent, 'Drawing sketch: Bound view');
+  const f = treeFixture(); f.tree.view.render(); assert.equal(f.label.textContent, 'Active sketch: Bound view');
   f.tree.controller.keyDown(f.event('dimension-only','sketchActivateBtn'));
   assert.equal(f.selection.sketchId, 'dimension-only'); assert.equal(f.state.scope.activeSketchId, 'S1');
   assert.equal(f.state.scope.sketches.some(sketch => sketch.id === 'dimension-only'), false);
@@ -327,7 +327,7 @@ test('editing Tree stage reuses captured interaction, presentation and command i
     assert.equal(p.updateSketchUI, f.owners.presentation.updateSketchUI); assert.equal(p.updateSelectionUI, f.owners.presentation.updateGeometrySelectionUI);
     assert.equal(p.targetFromConstraint, w.DimensionQueries.targetFromConstraint); assert.equal(p.unfixPoint, f.config.fixedOperands.unfixPoint);
     assert.equal(p.viewScope(), f.state.viewScope); assert.equal(p.currentScope(), f.state.dimensionScope); assert.notEqual(p.currentScope(), f.state.scope);
-    f.state.viewScope = { sketches: [{ id: 'S1', name: 'Replacement' }] }; f.tree.view.render(); assert.equal(f.label.textContent, 'Drawing sketch: Replacement');
+    f.state.viewScope = { sketches: [{ id: 'S1', name: 'Replacement' }] }; f.tree.view.render(); assert.equal(f.label.textContent, 'Active sketch: Replacement');
     for (const [session, expected, reads] of [[null, 'document', 1], [{ draft: { id: '' } }, 'document', 1], [{ draft: { id: 'BD1' } }, 'block:BD1', 2]]) {
       f.state.treeSession = session; f.state.keyReads = 0; assert.equal(p.getScopeKey(), expected); assert.equal(f.state.keyReads, reads);
     }
@@ -683,7 +683,7 @@ test('Tree fixed controls share actual icons and operand with the native Tree an
   assert.ok(Object.isFrozen(controls)); assert.equal(controls.icons, icons); assert.equal(controls.createFixedSelection, createSelection);
   assert.deepEqual(events, ['icons', 'fixed-options', 'fixed', 'tree-options']); assert.equal(selectionCalls, 0);
   assert.equal(ports.unfixPoint, operand.unfixPoint); assert.equal(f.state.keyReads, 0);
-  controls.tree.view.render(); assert.equal(f.label.textContent, 'Drawing sketch: Bound view');
+  controls.tree.view.render(); assert.equal(f.label.textContent, 'Active sketch: Bound view');
   controls.tree.controller.doubleClick(f.event('S2')); assert.equal(f.state.scope.activeSketchId, 'S2');
   assert.equal(f.state.scope.points[0], f.point); assert.equal(controls.createFixedSelection(), operand); assert.equal(selectionCalls, 1);
   navigation.startContext(); navigation.closeContext(); controls.tree.menu.dispose();
@@ -793,7 +793,7 @@ test('browser Tree assembly connects its native deletion command to both the Tre
   }); } finally { w.SketchDeletionCommand = originalDeletion; w.SketchTreeController = originalTree; }
   assert.ok(Object.isFrozen(group)); assert.equal(group.remove, deletion.remove); assert.equal(ports.deleteSketch, group.remove);
   assert.equal(confirmations, 0); assert.deepEqual(f.calls, []); assert.deepEqual(steps, []); assert.equal(f.state.keyReads, 0); assert.deepEqual(f.listeners, []);
-  f.state.ready = true; group.tree.view.render(); assert.equal(f.label.textContent, 'Drawing sketch: Bound view');
+  f.state.ready = true; group.tree.view.render(); assert.equal(f.label.textContent, 'Active sketch: Bound view');
   const sketch = f.state.scope.sketches.find(s => s.id === 'S1');
   group.tree.controller.click(f.event('S1', 'sketchDeleteBtn')); assert.equal(confirmations, 1); assert.ok(f.state.scope.sketches.includes(sketch)); assert.equal(f.state.scope.points[0], f.point);
   assert.equal(f.calls.filter(c => c[0] === 'history').length, 0);
@@ -926,7 +926,7 @@ test('Workspace Tree assembly shares native deletion, fixed controls and the pub
   assert.equal(ports.tree.sketchHasSolveError,q.solveState.hasError);assert.equal(ports.tree.deleteElements,q.deletionOptions.deletion.remove);
   assert.equal(ports.tree.deleteCurrentSelection,q.deletionOptions.deletion.removeSelection);assert.equal(ports.fixed.deleteElements,ports.tree.deleteElements);
   assert.equal(ports.fixed.projection,q.controls.projection);assert.equal(ports.fixed.selectionHighlight,ports.tree.selectionHighlight);
-  f.state.ready=true;group.tree.view.render();assert.equal(f.label.textContent,'Drawing sketch: Bound view');
+  f.state.ready=true;group.tree.view.render();assert.equal(f.label.textContent,'Active sketch: Bound view');
   assert.equal(ports.tree.currentScope(),f.state.dimensionScope);assert.equal(ports.tree.viewScope(),f.state.viewScope);
   group.tree.controller.click(f.event('S1','sketchDeleteBtn'));assert.ok(f.state.scope.sketches.some(s=>s.id==='S1'));assert.equal(f.state.scope.points[0],f.point);
   assert.equal(f.calls.filter(c=>c[0]==='history').length,0);q.state.answer=true;assert.equal(group.remove('S1'),true);

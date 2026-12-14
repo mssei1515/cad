@@ -83,7 +83,7 @@ test('edit access reports the first denied unique selection owner and preserves 
   state.selected = selected; state.allowed = id => id !== 'S2';
   assert.equal(access.guardSelectionEdit('constraint'), false);
   assert.deepEqual(events, [['check', 'S1', 'constraint'], ['check', 'S2', 'constraint'], ['sketch', 'S2'],
-    ['hint', 'Set the owning sketch as the drawing sketch for this operation.', 'error']]);
+    ['hint', 'Activate the owning sketch for this operation.', 'error']]);
   assert.equal(state.selected, selected);
   events.length = 0; state.selected = [];
   assert.equal(access.guardSelectionEdit(), true);
@@ -95,7 +95,7 @@ test('rejected creation reports a lock before clearing snap and pointer then dra
   state.active = 'LOCKED'; state.allowed = false; state.locked = true;
   assert.equal(access.rejectRootSketchCreation(), true);
   assert.deepEqual(events, [['check', 'LOCKED', 'create'], ['check', 'LOCKED', 'create'], ['sketch', 'LOCKED'],
-    ['hint', 'Sketch is locked. Unlock it or change the drawing sketch.', 'error'], 'snap', 'pointer', 'draw']);
+    ['hint', 'Sketch is locked. Unlock it or change the active sketch.', 'error'], 'snap', 'pointer', 'draw']);
   assert.equal(state.pointer, null); assert.equal(state.snap, null); assert.equal(state.active, 'LOCKED');
 });
 

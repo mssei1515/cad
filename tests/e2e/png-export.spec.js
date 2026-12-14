@@ -159,6 +159,36 @@ test('changing tool ends export input and starts the requested tool', async ({ p
   expect((await state(page)).doc.lines).toHaveLength(4);
 });
 
+test('inactive image is dimmed only on screen and the View switch preserves the document', async ({ page }) => {
+  await page.evaluate(async () => {
+    const image = document.createElement('canvas'); image.width = image.height = 64;
+    const context = image.getContext('2d'); context.fillStyle = '#ff0000'; context.fillRect(0, 0, 64, 64);
+    await window.__jot2dTest.importReferenceImageDataForTest(image.toDataURL(), 'red.png', 'image/png');
+  });
+  await page.locator('#addSketchBtn').click();
+  await page.evaluate(() => window.__jot2dTest.focusWorldForTest({ x: 0, y: 0 }, 3));
+  const before = await state(page);
+  const maxAlpha = () => page.evaluate(() => {
+    const c = document.querySelector('#canvas');
+    const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let alpha = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 240 && pixels[i + 1] < 10) alpha = Math.max(alpha, pixels[i + 3]);
+    return alpha;
+  });
+  const option = page.locator('#viewDimInactiveSketchesInput');
+  await expect(option).toBeChecked();
+  const normal = 255 * before.doc.referenceImages[0].opacity;
+  await expect.poll(maxAlpha).toBeCloseTo(Math.round(normal * 0.4), 0);
+  await option.evaluate(input => input.click());
+  expect(await maxAlpha()).toBeCloseTo(Math.round(normal), 0);
+  await option.evaluate(input => input.click());
+  await openExport(page); await crop(page); await dpi(page, 96);
+  const image = await download(page);
+  const [center] = await pixels(page, image, [[120, 60]]);
+  expect(center[3]).toBeCloseTo(Math.round(normal), 0);
+  expect((await state(page)).doc).toEqual(before.doc);
+});
+
 test('reference image colors survive transparent PNG export', async ({ page }) => {
   await page.evaluate(async () => {
     const c = document.createElement('canvas'); c.width = c.height = 20;

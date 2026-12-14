@@ -13,7 +13,7 @@
       try {
         const prepared = await referenceImageImport.prepare(file);
         if (!canCreateInActiveSketch()) {
-          setHint(applicationText("作図先のロック解除または作図先変更が必要です", "Unlock or change the drawing sketch"), "error");
+          setHint(applicationText("アクティブスケッチのロック解除または変更が必要です", "Unlock or change the active sketch"), "error");
           return false;
         }
         const rect = canvas.getBoundingClientRect();

@@ -82,7 +82,7 @@ test('Sketch and operation display targets preserve selection priority and handl
   assert.equal(target.item, f.operation.freeInstancePlacement); assert.equal(target.readOnly, true);
   f.operation.mode = 'instance-sources'; f.operation.instanceSourceEdit = { instance: Object.freeze({ sketchId: 'missing' }) };
   target = f.query.selectedDisplayTarget(); assert.equal(target.item, f.operation.instanceSourceEdit.instance);
-  assert.equal(target.owningSketchLabel, 'undefined (missing)'); assert.equal(target.readOnly, false);
+  assert.equal(target.owningSketchLabel, 'undefined (missing)'); assert.equal(target.readOnly, true);
 });
 test('common values use effective appearance and mixed sentinel while inherited resets remove overrides', () => {
   const f = fixture(), a = new Line(), b = new Line();

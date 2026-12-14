@@ -213,11 +213,16 @@
       updateGeometrySelectionUI(); draw(); return true;
     }
     function selectInactive(event, identity) {
-      selectIdentity(identity, event.ctrlKey || event.shiftKey);
-      if (sketchById(identity.sketchId)?.locked) guardSketchEdit(identity.sketchId);
+      const item = identity.item.blockInstance || identity.item.derivedInstance || identity.item;
+      const category = identity.item.blockInstance ? "block" : identity.item.derivedInstance ? "instance"
+        : identity.kind === "dimension" ? "constraint" : identity.kind;
+      clearSelection();
+      canvasSelection.selectInspection({ item, category }, identity.sketchId);
+      updateGeometrySelectionUI();
+      draw();
     }
     function prepareSelection(event, hits) {
-      const identity = hits.sketchIdentity;
+      const identity = hits.inactiveHit ? null : hits.sketchIdentity;
       if ((event.ctrlKey || event.shiftKey) && identity && selectionSketchId() && selectionSketchId() !== identity.sketchId) return true;
       if (identity && sketchById(identity.sketchId)?.locked) {
         selectIdentity(identity, event.ctrlKey || event.shiftKey);

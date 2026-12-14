@@ -10,8 +10,11 @@
       try {
         for (const dimension of session.dimensions) {
           const item = dimension.constraint;
-          if (!session.namespace.sketches?.some(sketch => sketch.id === item.sketchId && sketch.locked)) continue;
-          if (dimension.name.trim() !== item.parameterName || !dimension.readOnly && namespace.expressionFromUserInput(dimension.expression) !== item.expression) {
+          const owner = session.namespace.sketches?.find(sketch => sketch.id === item.sketchId);
+          if (!owner || !owner.locked && owner.id === session.namespace.activeSketchId) continue;
+          const expected = owner.locked ? item.expression : dimension.renamedExpression ?? item.expression;
+          if (dimension.name.trim() !== item.parameterName || !dimension.readOnly && namespace.expressionFromUserInput(dimension.expression) !== expected) {
+            if (!owner.locked) throw new Error(applicationText("寸法・注記の編集には所属スケッチを有効化してください", "Activate the owning sketch to edit dimensions or annotations"));
             throw new Error(applicationText("ロック中のスケッチの寸法・注記は変更できません", "Unlock the owning sketch to edit dimensions or annotations"));
           }
         }

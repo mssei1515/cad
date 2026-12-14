@@ -50,6 +50,19 @@ test('closed dialog does not capture or apply', () => {
   assert.deepEqual(f.calls, []);
 });
 
+test('parameter dialog rejects direct edits to an inactive unlocked sketch before solving', () => {
+  const f = fixture();
+  f.driving.sketchId = 'S1';
+  f.scope.activeSketchId = 'S2';
+  f.scope.sketches = [{ id: 'S1' }, { id: 'S2' }];
+  const before = { ...f.driving };
+  const outcome = f.apply();
+  assert.equal(outcome.success, false);
+  assert.match(outcome.error.message, /Activate/);
+  assert.deepEqual(f.driving, before);
+  assert.deepEqual(f.calls, ['capture', 'restore']);
+});
+
 test('parameter dialog rejects direct edits to a locked sketch dimension before solving', () => {
   const f = fixture();
   f.driving.sketchId = 'S1';

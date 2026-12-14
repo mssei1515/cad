@@ -105,10 +105,12 @@
     function hitSketchIdentityElement(x, y, options = {}) {
       const model = currentScope();
       const allowInactiveGeometry = Boolean(options.allowInactiveGeometry);
+      const excludeSketchId = options.excludeSketchId;
+      const scope = { activeOnly: !allowInactiveGeometry, excludeSketchId };
       const threshold = 7 / viewportScale();
       const pointThreshold = 10 / viewportScale();
-      const accepts = (item) => isVisibleSketchElement(item) && (allowInactiveGeometry || isEditableSketchElement(item));
-      const dimensionHit = hitDimension(x, y, { activeOnly: false });
+      const accepts = (item) => isVisibleSketchElement(item) && (!excludeSketchId || elementSketchId(item) !== excludeSketchId) && (allowInactiveGeometry || isEditableSketchElement(item));
+      const dimensionHit = hitDimension(x, y, { activeOnly: false, excludeSketchId });
       if (dimensionHit) {
         const sketchId = constraintSketchId(dimensionHit.constraint);
         return {
@@ -146,7 +148,7 @@
         const closest = window.SplineGeometry.closestPoint(spline.curve(), { x, y }, { samplesPerSpan: 28 });
         if (closest?.distance <= threshold) return { id: spline.id, sketchId: elementSketchId(spline), item: spline, kind: "spline" };
       }
-      const block = hitBlockInstance(x, y, !allowInactiveGeometry);
+      const block = hitBlockInstance(x, y, !allowInactiveGeometry, excludeSketchId);
       if (block) {
         const definition = blockDefinitionById(block.definitionId);
         return {
@@ -158,10 +160,10 @@
         };
       }
       for (const [kind, item] of [
-        ["instance", hitGeometryInstance(x, y, !allowInactiveGeometry)],
-        ["annotation", hitAnnotationElement(x, y, { activeOnly: !allowInactiveGeometry })?.element],
-        ["hatch", hitHatchAt(x, y, { activeOnly: !allowInactiveGeometry })],
-        ["image", hitReferenceImageAt(x, y, { activeOnly: !allowInactiveGeometry })],
+        ["instance", hitGeometryInstance(x, y, !allowInactiveGeometry, excludeSketchId)],
+        ["annotation", hitAnnotationElement(x, y, scope)?.element],
+        ["hatch", hitHatchAt(x, y, scope)],
+        ["image", hitReferenceImageAt(x, y, scope)],
       ]) {
         if (item) return { item, id: item.id, sketchId: elementSketchId(item), kind };
       }
@@ -173,10 +175,11 @@
   function createInstances({ currentScope, viewportScale, hitSketchAllowed, isVisibleSketchId, blockProjectionBundle,
     annotationBounds, resolvedHatchBoundary, isVisibleValue, hatchAppearanceForDisplay, hatchContainsSelectablePoint, geometryInstanceBundles }) {
     function hitBlockRotationHandle(x, y) { return null; }
-    function hitBlockInstance(x, y, editableOnly = true) {
+    function hitBlockInstance(x, y, editableOnly = true, excludeSketchId) {
       const threshold = 8 / viewportScale();
       const instances = currentScope().blockInstances.slice().sort((a, b) => (normalizedDrawingOrder(b.drawingOrder) ?? 0) - (normalizedDrawingOrder(a.drawingOrder) ?? 0));
       for (const instance of instances) {
+        if (excludeSketchId && instance.sketchId === excludeSketchId) continue;
         if (editableOnly && !hitSketchAllowed(instance.sketchId)) continue;
         if (!isVisibleSketchId(instance.sketchId)) continue;
         const bundle = blockProjectionBundle(instance);
@@ -207,9 +210,10 @@
       return bundle.splines.some((spline) => window.SplineGeometry.closestPoint(spline.curve(), { x, y }, { samplesPerSpan: 28 })?.distance <= threshold);
     }
 
-    function hitGeometryInstance(x, y, editableOnly = true) {
+    function hitGeometryInstance(x, y, editableOnly = true, excludeSketchId) {
       const bundles = geometryInstanceBundles().slice().sort((a, b) => (normalizedDrawingOrder(b.instance.drawingOrder) ?? 0) - (normalizedDrawingOrder(a.instance.drawingOrder) ?? 0));
       for (const bundle of bundles) {
+        if (excludeSketchId && bundle.instance.sketchId === excludeSketchId) continue;
         if (editableOnly && !hitSketchAllowed(bundle.instance.sketchId)) continue;
         if (isVisibleSketchId(bundle.instance.sketchId) && geometryBundleHit(bundle, x, y)) return bundle.instance;
       }
@@ -250,13 +254,14 @@
     }
     return Object.freeze({ hitBlockInstance, hitGeometryInstance, hitDerivedGeometryForDrag, hitBlockRotationHandle });
   }
-  function createDimensions({ currentScope, viewportScale, ordinarySelectionMode, isActiveSketchConstraint, isVisibleSketchId,
+  function createDimensions({ currentScope, viewportScale, isActiveSketchConstraint, isVisibleSketchId,
     constraintSketchId, targetFromConstraint, defaultDimensionForTarget, isVisibleValue, effectiveDimensionAppearance,
     dimensionLayout, dimensionLabelForConstraint, dimensionTextDrawingMetrics, dimensionTextWidth, dimensionUsesExpression, pointInExpandedBox }) {
-    function hitDimension(x, y, { activeOnly = !ordinarySelectionMode() } = {}) {
+    function hitDimension(x, y, { activeOnly = true, excludeSketchId } = {}) {
       const threshold = 12 / viewportScale();
       for (let i = currentScope().constraints.length - 1; i >= 0; i--) {
         const constraint = currentScope().constraints[i];
+        if (excludeSketchId && constraintSketchId(constraint) === excludeSketchId) continue;
         if (activeOnly && !isActiveSketchConstraint(constraint)) continue;
         if (!isVisibleSketchId(constraintSketchId(constraint))) continue;
         const target = targetFromConstraint(constraint);
@@ -287,12 +292,13 @@
     }
     return Object.freeze({ hitDimension });
   }
-  function createRegions({ currentScope, ordinarySelectionMode, allHatches, isVisibleSketchId, isVisibleValue, hatchAppearanceForDisplay,
+  function createRegions({ currentScope, allHatches, isVisibleSketchId, isVisibleValue, hatchAppearanceForDisplay,
     activeSketchId, drawingOrderOwner, resolvedHatchBoundary, hatchContainsSelectablePoint, referenceImageWorldToLocal }) {
-    function hitHatchAt(x, y, { activeOnly = !ordinarySelectionMode() } = {}) {
+    function hitHatchAt(x, y, { activeOnly = true, excludeSketchId } = {}) {
       const point = { x, y };
       const candidates = allHatches().filter((hatch) => {
         if (!isVisibleSketchId(hatch.sketchId) || !isVisibleValue(hatchAppearanceForDisplay(hatch).visible)) return false;
+        if (excludeSketchId && hatch.sketchId === excludeSketchId) return false;
         if (!activeOnly) return true;
         return hatch.sketchId === activeSketchId();
       });
@@ -304,11 +310,12 @@
       return null;
     }
 
-    function hitReferenceImageAt(x, y, { activeOnly = !ordinarySelectionMode() } = {}) {
+    function hitReferenceImageAt(x, y, { activeOnly = true, excludeSketchId } = {}) {
       const point = { x, y };
       for (let index = currentScope().referenceImages.length - 1; index >= 0; index -= 1) {
         const item = currentScope().referenceImages[index];
         if (!isVisibleValue(item.visible) || !isVisibleSketchId(item.sketchId)) continue;
+        if (excludeSketchId && item.sketchId === excludeSketchId) continue;
         if (activeOnly && item.sketchId !== activeSketchId()) continue;
         const local = referenceImageWorldToLocal(item, point);
         if (Math.abs(local.x) <= item.pixelWidth / 2 && Math.abs(local.y) <= item.pixelHeight / 2) return item;
@@ -317,12 +324,12 @@
     }
     return Object.freeze({ hitHatchAt, hitReferenceImageAt });
   }
-  // Selection may inspect visible Sketches; command targets stay in the editable drawing Sketch.
+  // Locked active sketches remain selectable. Reference and inspection queries opt in separately.
   function createScopePolicy({ readMode, readPendingCommand, readConstraintCommand,
     isVisibleSketchId, isVisibleSketchElement, elementSketchId, activeSketchId, isEditableSketchId }) {
     function ordinarySelectionMode() { return readMode() === "select" && !readPendingCommand() && !readConstraintCommand(); }
     function hitSketchAllowed(id) {
-      return isVisibleSketchId(id) && (ordinarySelectionMode() || id === activeSketchId() && isEditableSketchId(id));
+      return isVisibleSketchId(id) && id === activeSketchId() && (ordinarySelectionMode() || isEditableSketchId(id));
     }
     function hitElementAllowed(item) { return isVisibleSketchElement(item) && hitSketchAllowed(elementSketchId(item)); }
     return Object.freeze({ ordinarySelectionMode, hitSketchAllowed, hitElementAllowed });

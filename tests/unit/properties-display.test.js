@@ -200,7 +200,7 @@ test('the real mixed-value query and rows keep mixed controls and read-only stat
   const f = fixture(); f.state.ready = true; const a = f.point('P1'), b = f.point('P2');
   a.appearance = { color: '#112233', visible: true }; b.appearance = { color: '#445566', visible: false };
   f.selection.set('points', [a, b]); const target = f.propertySelection.selectedPropertiesTarget(), before = JSON.stringify(f.model);
-  f.view.render({ ...target, readOnly: true });
+  f.view.render({ ...target, locked: true, readOnly: true });
   assert.match(f.panel.innerHTML, /Mixed/); assert.match(f.panel.innerHTML, /Locked/); assert.equal(f.state.checkbox.indeterminate, true);
   assert.equal(f.state.controls[0].disabled, true); assert.equal(f.calls.includes('highlight'), false);
   assert.equal(JSON.stringify(f.model), before);

@@ -14,18 +14,18 @@
     const policy = window.GeometryHitQuery.createScopePolicy({ readMode, readPendingCommand, readConstraintCommand,
       isVisibleSketchId, isVisibleSketchElement, elementSketchId, activeSketchId, isEditableSketchId });
     function createQueries() {
-      const { ordinarySelectionMode, hitSketchAllowed, hitElementAllowed } = policy;
+      const { hitSketchAllowed, hitElementAllowed } = policy;
       const { resolvedHatchBoundary, hatchContainsSelectablePoint } = hatches;
       const { allHatches, geometryInstanceBundles, blockProjectionBundles, allGeometryPoints, allGeometryLines, allGeometryCircles,
         allGeometryArcs, allGeometrySplines } = geometryReads;
       const { isExplicitPoint, isSelectableEndpointPoint, isPointUsedByPrimitive, isReferencePoint } = pointUsage;
       const { blockProjectionBundle } = projections;
       const viewportScale = () => viewport.scale;
-      const regions = window.GeometryHitQuery.createRegions({ currentScope, ordinarySelectionMode, allHatches,
+      const regions = window.GeometryHitQuery.createRegions({ currentScope, allHatches,
         isVisibleSketchId, isVisibleValue, hatchAppearanceForDisplay, activeSketchId, drawingOrderOwner,
         resolvedHatchBoundary, hatchContainsSelectablePoint, referenceImageWorldToLocal });
       const dimensionQueries = window.GeometryHitQuery.createDimensions({ currentScope: dimensionScope, viewportScale,
-        ordinarySelectionMode, isActiveSketchConstraint, isVisibleSketchId, constraintSketchId, targetFromConstraint,
+        isActiveSketchConstraint, isVisibleSketchId, constraintSketchId, targetFromConstraint,
         defaultDimensionForTarget: dimensions.placement.defaultDimensionForTarget, isVisibleValue, effectiveDimensionAppearance,
         dimensionLayout: (...args) => dimensions.layout(...args), dimensionLabelForConstraint,
         dimensionTextDrawingMetrics: dimensions.metrics.dimensionTextDrawingMetrics, dimensionTextWidth: dimensions.metrics.dimensionTextWidth,
@@ -71,7 +71,7 @@
       }
       function createContextQuery({ editedFitPoints, canvasContextAnnotationHit }) {
         return window.CanvasContextQuery.create({
-          currentScope, viewportScale, selectionScope: { sketch: isVisibleSketchId, element: isVisibleSketchElement },
+          currentScope, viewportScale, selectionScope: { sketch: hitSketchAllowed, element: hitElementAllowed },
           hitReferenceImageAt: (...args) => regions.hitReferenceImageAt(...args), isVisibleValue,
           canvasContextPointIsSelectable: point => isExplicitPoint(point) || isSelectableEndpointPoint(point), editedFitPoints,
           sketches: { isEditableSketchId, isVisibleSketchId, isEditableSketchElement: sketchContext.isEditableSketchElement,
@@ -153,9 +153,8 @@
   function createAnnotatedWorkspaceScene({ annotationSpatial, ...options }, publishRegions) {
     const { hitAnnotationElement: queryAnnotationElement } = annotationSpatial;
     const scene = createWorkspaceScene({ ...options, hitAnnotationElement }, publishRegions);
-    const { ordinarySelectionMode } = scene.policy;
-    function hitAnnotationElement(x, y, options = {}) {
-      return queryAnnotationElement(x, y, { activeOnly: !ordinarySelectionMode(), ...options });
+    function hitAnnotationElement(x, y, options) {
+      return queryAnnotationElement(x, y, { activeOnly: true, ...options });
     }
     return Object.freeze({ ...scene, hitAnnotationElement });
   }

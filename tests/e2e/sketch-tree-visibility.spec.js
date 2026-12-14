@@ -33,7 +33,7 @@ async function fixture(page, category, locked = false) {
   const data = await state(page);
   data.sketches.find(sketch => sketch.id === 'S1').locked = locked;
   if (!data.sketches.some(sketch => sketch.id === 'S2')) data.sketches.push({ id: 'S2', name: 'Other', kind: 'sketch', parentSketchId: 'ROOT' });
-  data.activeSketchId = 'S2';
+  data.activeSketchId = 'S1';
   expect(await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data, 'visibility.jot2d', { resetLoadedHistory: true }), data)).toMatchObject({ success: true });
   await expand(page, category);
   return page.locator(`.sketch-object-row[data-sketch-id="S1"][data-object-kind="${category === 'dimension' ? 'constraint' : category}"]`).first();
@@ -50,7 +50,7 @@ for (const category of ['point', 'line', 'circle', 'arc', 'spline', 'hatch', 'bl
     await expect(toolbar).toBeEnabled();
     await expect(toolbar).toHaveAttribute('aria-pressed', 'true');
     const hidden = await state(page);
-    expect(hidden.activeSketchId).toBe('S2');
+    expect(hidden.activeSketchId).toBe('S1');
     await page.locator('#undoBtn').click();
     expect(await state(page)).toEqual(before);
     await page.locator('#redoBtn').click();
@@ -125,6 +125,7 @@ test('constraint and reference dimensions appear only in the Dimension category'
 
 test('toolbar toggles a selected non-drawing sketch, including a locked sketch, and excludes Root and drawing sketch', async ({ page }) => {
   await fixture(page, 'line', true);
+  await page.locator('.sketchActivateBtn[data-id="S2"]').dblclick();
   const source = page.locator('.sketch-item[data-id="S1"]');
   await source.locator('.sketchActivateBtn').click();
   const toolbar = page.locator('#selectionVisibilityBtn');

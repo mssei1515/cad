@@ -23,7 +23,7 @@
     const painter = window.DimensionPresentation.createPainter({ renderer, layouts, metrics, dimensionLayout: layout,
       effectiveDimensionAppearance, activeSketchId, outsideShaftLengthFactor: window.DimensionLayout.DIMENSION_OUTSIDE_SHAFT_LENGTH_FACTOR });
     function createTraversal({ currentScope, isActiveSketchConstraint, isVisibleSketchId, constraintSketchId, isVisibleValue,
-      canvasSelection, readHoverDimension, readDraggedDimension, readPending, readExportFrame, readConstraintStatus, inactiveColor,
+      canvasSelection, readHoverDimension, readDraggedDimension, readPending, readExportFrame, sketchAlpha, readConstraintStatus, inactiveColor,
       dimensionLabelForConstraint, dimensionUsesExpression }) {
       const { targetFromConstraint } = window.DimensionQueries;
       const selectionBounds = window.DimensionPresentation.createSelectionBounds({ isActiveSketchConstraint, isVisibleSketchId,
@@ -34,7 +34,7 @@
       const layer = window.DimensionPresentation.createLayer({ ctx, currentScope, isActiveSketchConstraint, isVisibleSketchId,
         constraintSketchId, targetFromConstraint, defaultDimensionForTarget: placement.defaultDimensionForTarget,
         effectiveDimensionAppearance, isVisibleValue, canvasSelection, readHoverDimension, readDraggedDimension,
-        readPending, readExportFrame, readConstraintStatus, inactiveColor,
+        readPending, readExportFrame, sketchAlpha, readConstraintStatus, inactiveColor,
         dimensionLabelForConstraint, drawDimension: painter.drawDimension, dimensionUsesExpression });
       return Object.freeze({ selectionBounds, layer });
     }

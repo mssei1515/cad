@@ -339,9 +339,12 @@ test('inline editing follows owning sketch permissions and preserves saved appea
   saved.activeSketchId = 'S2';
   expect((await page.evaluate(d => window.__jot2dTest.loadDocumentFixtureForDragTest(d), saved)).success).toBe(true);
   await doubleClickNote(page);
-  const input = page.locator('#annotationValueInput'); await expect(input).toBeVisible();
+  const input = page.locator('#annotationValueInput'); await expect(input).toBeHidden();
+  expect((await data(page)).annotations[0]).toEqual(saved.annotations[0]);
+  await page.locator('.sketchActivateBtn[data-id="S1"]').dblclick();
+  await doubleClickNote(page); await expect(input).toBeVisible();
   await input.fill('Other sketch note'); await input.press('Enter');
-  saved = await data(page); expect(saved.annotations[0].text).toBe('Other sketch note'); expect(saved.activeSketchId).toBe('S2');
+  saved = await data(page); expect(saved.annotations[0].text).toBe('Other sketch note'); expect(saved.activeSketchId).toBe('S1');
   saved.sketches.find(s => s.id === 'S1').locked = true;
   expect((await page.evaluate(d => window.__jot2dTest.loadDocumentFixtureForDragTest(d), saved)).success).toBe(true);
   await doubleClickNote(page); await expect(input).toBeHidden();

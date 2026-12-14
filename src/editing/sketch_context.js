@@ -105,6 +105,10 @@
 
     function isEditableSketchId(sketchId) {
       const id = sketchId || activeSketchId();
+      return id === activeSketchId() && isUnlockedSketch(id);
+    }
+
+    function isUnlockedSketch(id) {
       const sketch = sketchById(id);
       return Boolean(sketch && !isRootSketch(sketch) && !sketch.locked);
     }
@@ -112,8 +116,8 @@
     function canEditSketch(sketchId, operation = "edit") {
       const id = sketchId || activeSketchId();
       if (operation === "inspect" || operation === "reference") return Boolean(sketchById(id));
-      if (!isEditableSketchId(id)) return false;
-      return !["create", "constraint", "structure"].includes(operation) || id === activeSketchId();
+      if (operation === "rename") return isUnlockedSketch(id);
+      return isEditableSketchId(id);
     }
 
     function operandRelationForSketch(sketchId) {

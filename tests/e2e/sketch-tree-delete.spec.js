@@ -20,9 +20,10 @@ async function fixture(page, category, locked = false) {
   if (category === 'instance') data.geometryInstances = [{ id: 'FI1', type: 'pattern', count: 2, occurrences: [''], placementPointDefined: true, anchor: { relation: null, fallbackPosition: {x:0,y:0} }, placement: {kind:'linear'}, reflected: false, rotationLocked: false, sketchId: 'S1', sources: [{ kind: 'line', path: [data.lines[0].id] }], origin: { x: 0, y: 0 }, x: 100, y: 100, rotation: 0, mirrorX: false, mirrorY: false, appearanceOverride: {} }];
   data.sketches.find(sketch => sketch.id === 'S1').locked = locked;
   if (!data.sketches.some(sketch => sketch.id === 'S2')) data.sketches.push({ id: 'S2', name: 'Other', kind: 'sketch', parentSketchId: 'ROOT' });
-  data.activeSketchId = 'S2';
+  data.activeSketchId = 'S1';
   expect(await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data, 'tree-delete.jot2d', { resetLoadedHistory: true }), data)).toMatchObject({ success: true });
-  await page.locator('.sketch-item[data-id="S1"] .sketchExpandBtn').click();
+  const expand = page.locator('.sketch-item[data-id="S1"] .sketchExpandBtn');
+  if (await expand.getAttribute('aria-expanded') !== 'true') await expand.click();
   await page.locator(`.sketch-group-row[data-sketch-id="S1"][data-category="${category}"]`).click();
 }
 
@@ -60,11 +61,12 @@ test('Tree point unfix preserves drawing destination, one Undo step and reload f
 test('Tree point unfix outside the drawing sketch preserves model and history and requests an explicit destination change', async ({ page }) => {
   const { button } = await pointUnfixFixture(page, { inactive: true });
   const before = await state(page), history = await page.evaluate(() => window.__jot2dTest.historyState());
-  await button.click();
+  await expect(button).toBeDisabled();
+  await button.evaluate(element => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
   expect(await state(page)).toEqual(before);
   expect(await page.evaluate(() => window.__jot2dTest.historyState())).toEqual(history);
   await expect(button).toBeVisible();
-  await expect(page.locator('#hint')).toContainText('所属スケッチを作図先に指定してください');
+  await expect(page.locator('#hint')).toContainText('所属スケッチを有効化してください');
 });
 
 test('Tree point unfix is disabled and rejects manually dispatched clicks for a locked owner', async ({ page }) => {
@@ -83,7 +85,7 @@ for (const [category, field, buttonClass] of [['block', 'blockInstances', 'remov
     await page.locator(`.sketch-object-row[data-object-kind="${category}"] .${buttonClass}`).click();
     const after = await state(page);
     expect(after[field]).toHaveLength(0);
-    expect(after.activeSketchId).toBe('S2');
+    expect(after.activeSketchId).toBe('S1');
     // Deletion compacts drawing-order numbers; geometry and relative line order remain intact.
     const lineGeometry = lines => lines.map(({ drawingOrder, ...line }) => line);
     expect(lineGeometry(after.lines)).toEqual(lineGeometry(before.lines));
@@ -106,7 +108,8 @@ test('tree hatch deletion retains the existing dependency guard', async ({ page 
   data.geometryInstances = [{ id: 'FI1', type: 'pattern', count: 2, occurrences: [''], placementPointDefined: true, anchor: { relation: null, fallbackPosition: {x:0,y:0} }, placement: {kind:'linear'}, reflected: false, rotationLocked: false, sketchId: 'S1', sources: [{ kind: 'hatch', path: [data.hatches[0].id] }], origin: { x: 0, y: 0 }, x: 100, y: 100, rotation: 0, mirrorX: false, mirrorY: false, appearanceOverride: {} }];
   const result = await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data), data);
   expect(result.success, JSON.stringify(result)).toBe(true);
-  await page.locator('.sketch-item[data-id="S1"] .sketchExpandBtn').click();
+  const expand = page.locator('.sketch-item[data-id="S1"] .sketchExpandBtn');
+  if (await expand.getAttribute('aria-expanded') !== 'true') await expand.click();
   await page.locator('.sketch-group-row[data-sketch-id="S1"][data-category="hatch"]').click();
   const before = await state(page);
   await page.locator('.removeHatchBtn').click();

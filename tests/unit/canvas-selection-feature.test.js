@@ -41,18 +41,18 @@ test('both construction phases defer work and share current selection, scope and
   assert.equal(f.hover.current.dimension, null); assert.deepEqual(f.calls, []);
 });
 
-test('identity selection uses the same clearing and keeps a locked identity selected before the guard', () => {
+test('identity selection uses the same clearing and inspects a locked identity without enabling edits', () => {
   const f = fixture(), first = point('P1'), second = point('P2', 'S2');
   f.state.sketches.set('S2', { locked: true }); f.feature.selection.set('points', [first]);
   f.targets.begin('distance', [{ kind: 'point', point: first }]); const command = f.targets.command;
   f.pointer.setLastPointer(first); f.hover.update({ point: first, annotation: first });
   f.presentation.highlight.setSidebarHover('geometry', first, new Set([first]), { redraw: false });
   assert.equal(f.feature.identity.selectInactive({}, { kind: 'point', item: second, sketchId: 'S2' }), undefined);
-  assert.equal(f.feature.selection.points[0], second); assert.equal(f.feature.scope.selectionSketchId(), 'S2');
+  assert.equal(f.feature.selection.inspection.targets[0].item, second); assert.equal(f.feature.scope.selectionSketchId(), 'S2');
   assert.equal(f.targets.operands.length, 0); assert.equal(f.targets.command, command);
   assert.equal(f.pointer.readLastPointer(), first); assert.equal(f.hover.current.point, first);
   assert.equal(f.hover.current.annotation, null); assert.equal(f.presentation.highlight.current, null);
-  assert.deepEqual(f.calls, ['clear', 'ui', 'draw', 'lookup:S2', 'guard:S2']);
+  assert.deepEqual(f.calls, ['clear', 'ui', 'draw']);
 });
 
 test('document reset retains its distinct selection, target-command and annotation-hover boundaries', () => {
@@ -156,8 +156,8 @@ test('editing Selection composition uses the same live scope for access and iden
  assert.deepEqual(Object.keys(f.feature),['selection','scope','identity','createConstraintOperands','createPresentation','access','createDrawingOrder']);
  f.feature.selection.set('points',[a]);assert.equal(f.feature.scope.selectionItems()[0],a);assert.equal(f.feature.access.guardSelectionEdit(),true);
  f.calls.length=0;f.state.locked.add('S2');f.feature.identity.selectInactive({}, {kind:'point',item:b,sketchId:'S2'});
- assert.equal(f.feature.selection.points[0],b);assert.equal(f.feature.scope.selectionSketchId(),'S2');assert.deepEqual(f.calls.slice(0,3),['clear','ui','draw']);
- assert.equal(f.calls.at(-1)[0],'hint');assert.match(f.calls.at(-1)[1],/locked/);assert.equal(f.feature.access.guardSelectionEdit(),false);
+ assert.equal(f.feature.selection.inspection.targets[0].item,b);assert.equal(f.feature.scope.selectionSketchId(),'S2');assert.deepEqual(f.calls.slice(0,3),['clear','ui','draw']);
+ assert.equal(f.feature.access.guardSelectionEdit(),false);assert.equal(f.calls.at(-1)[0],'hint');assert.match(f.calls.at(-1)[1],/locked/);
  f.state.active='S2';f.state.locked.delete('S2');assert.equal(f.feature.access.guardSelectionEdit(),true);
  f.calls.length=0;assert.equal(f.feature.access.guardSketchEdit(undefined,'create'),true);assert.deepEqual(f.calls,[['permission','S2','create']]);
  f.calls.length=0;f.state.geometryMode=false;assert.equal(f.feature.access.canCreateInActiveSketch(),false);assert.deepEqual(f.calls,[]);

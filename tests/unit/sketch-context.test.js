@@ -84,7 +84,7 @@ test("active, ancestor reference, descendant and unrelated Sketches remain disti
   assert.equal(context.sketchRelationToActive("S4"), "descendant");
   assert.equal(context.sketchRelationToActive("S3"), "inactive");
   assert.equal(context.wouldCreateSketchCycle("S1", "S4"), true);
-  assert.equal(context.isEditableSketchId("S1"), true);
+  assert.equal(context.isEditableSketchId("S1"), false);
   assert.equal(context.isEditableSketchId("S2"), true);
 });
 
@@ -107,8 +107,8 @@ test("manual editing policy separates ownership, destination and lock without ch
   const context = create({ currentScope: () => document, constraintGraphNodes: () => [] });
   for (const id of ["S1", "S2"]) for (const locked of [false, true]) {
     context.sketchById(id).locked = locked;
-    for (const operation of ["edit", "create", "constraint", "structure", "inspect", "reference"]) {
-      const expected = ["inspect", "reference"].includes(operation) || !locked && (operation === "edit" || id === "S1");
+    for (const operation of ["edit", "rename", "create", "constraint", "structure", "inspect", "reference"]) {
+      const expected = ["inspect", "reference"].includes(operation) || !locked && (operation === "rename" || id === "S1");
       assert.equal(context.canEditSketch(id, operation), expected, id + ":" + locked + ":" + operation);
       assert.equal(document.activeSketchId, "S1");
     }

@@ -155,7 +155,7 @@
 
       const dimensionThreshold = 12 / viewportScale();
       model.constraints.forEach((constraint, index) => {
-        if (!isVisibleSketchId(constraintSketchId(constraint))) return;
+        if (!acceptsSketch(constraintSketchId(constraint)) || !isVisibleSketchId(constraintSketchId(constraint))) return;
         const target = targetFromConstraint(constraint);
         if (!target) return;
         const dimension = constraint.dimension || defaultDimensionForTarget(target);
@@ -172,7 +172,7 @@
       });
 
       model.annotations.forEach((annotation, index) => {
-        if (!isVisibleSketchId(annotation.sketchId)) return;
+        if (!acceptsSketch(annotation.sketchId) || !isVisibleSketchId(annotation.sketchId)) return;
         const hit = canvasContextAnnotationHit(annotation, pointer);
         if (hit) push({ kind: "annotation", item: annotation, hit }, hit.distance, index);
       });
@@ -188,13 +188,13 @@
       });
 
       model.hatches.forEach((hatch, index) => {
-        if (!isVisibleSketchId(hatch.sketchId) || !isVisibleValue(hatchAppearanceForDisplay(hatch).visible)) return;
+        if (!acceptsSketch(hatch.sketchId) || !isVisibleSketchId(hatch.sketchId) || !isVisibleValue(hatchAppearanceForDisplay(hatch).visible)) return;
         const resolved = resolvedHatchBoundary(hatch);
         if (hatchContainsSelectablePoint(hatch, resolved, pointer)) push({ kind: "hatch", item: hatch }, 0, normalizedDrawingOrder(hatch.drawingOrder) ?? index);
       });
 
       const image = hitReferenceImageAt(pointer.x, pointer.y);
-      if (image) push({ kind: "image", item: image }, 0, (model.referenceImages || []).indexOf(image));
+      if (image && acceptsSketch(image.sketchId)) push({ kind: "image", item: image }, 0, (model.referenceImages || []).indexOf(image));
       const sorted = candidates.sort((a, b) => {
         const distanceDifference = a.contextDistance - b.contextDistance;
         if (Math.abs(distanceDifference) > 1e-9) return distanceDifference;

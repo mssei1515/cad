@@ -50,7 +50,7 @@
     const controller = create({ ...controllerOptions, openContextMenu: (event, id) => {
       closeCanvasContextMenu();
       if (isRootSketch(sketchById(id))) { menu.close(); return; }
-      menu.open({ event, target: { id }, items: [{ action: "sketch-edit", label: applicationText("作図先", "Drawing sketch"), disabled: id === activeSketchId() },
+      menu.open({ event, target: { id }, items: [{ action: "sketch-edit", label: applicationText("有効化", "Activate"), disabled: id === activeSketchId() },
         { action: "sketch-rename", label: applicationText("名前変更", "Rename"), disabled: Boolean(sketchById(id)?.locked) }] });
     } });
     menu = window.CanvasContextMenu.create({ document, window: windowTarget,
@@ -90,10 +90,7 @@
       const entry = resolveSelectionEntry(data);
       if (!entry) return;
       const item = category === "constraint" ? entry.point || entry.constraint : entry;
-      const kind = category === "constraint" && !entry.point ? "constraint"
-        : ["point", "line", "circle", "arc", "spline"].includes(category) || entry.point ? "geometry"
-          : ({ image: "referenceImage", instance: "geometryInstance" }[category] || category);
-      const target = { kind, item, category };
+      const target = { item, category, kind: category === "constraint" && entry.point ? "geometry" : null };
       if (!canvasSelection.selectInspection(target, data.sketchId, additive)) return;
       const inspection = canvasSelection.inspection;
       clearSelection();
@@ -106,6 +103,7 @@
       const sketchId = row.dataset.sketchId;
       const category = row.dataset.objectKind;
       if (additive && selectionSketchId() && selectionSketchId() !== sketchId) return;
+      if (sketchId !== activeSketchId()) return inspectObject(row, additive);
       const model = currentScope();
       if (additive && canvasSelection.inspection) return;
       if (canvasSelection.inspection || canvasSelection.sketchId) additive = false;
