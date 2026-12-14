@@ -39,7 +39,7 @@
           if (!accepted) return false;
         }
         if (!unchanged()) {
-          setHint(text("読込待機中に図面または作図先が変更されたため、DXF読込を中止しました", "DXF import canceled because the drawing or editing scope changed while reading"), "error");
+          setHint(text("読込待機中に図面またはアクティブスケッチが変更されたため、DXF読込を中止しました", "DXF import canceled because the drawing or editing scope changed while reading"), "error");
           return false;
         }
         const fields = ["points", "lines", "circles", "arcs"];

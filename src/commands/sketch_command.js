@@ -44,7 +44,7 @@
       model.sketches.push(sketch);
       model.activeSketchId = sketch.id;
       clearInteractionForSketchChange();
-      setHint(parentSketchId ? `作図先: ${sketch.name} / 親: ${sketchName(parentSketchId)}` : `作図先: ${sketch.name}`);
+      setHint(parentSketchId ? `アクティブスケッチ: ${sketch.name} / 親: ${sketchName(parentSketchId)}` : `アクティブスケッチ: ${sketch.name}`);
       updateUI();
       draw();
       recordHistory("スケッチ追加");
@@ -60,13 +60,13 @@
       sketch.visible = true;
       model.activeSketchId = sketchId;
       clearInteractionForSketchChange();
-      setHint(`作図先: ${sketchName(sketchId)}`);
+      setHint(`アクティブスケッチ: ${sketchName(sketchId)}`);
       updateUI();
       draw();
     }
 
     function renameSketch(sketchId) {
-      if (!guardEdit(sketchId)) return;
+      if (!guardEdit(sketchId, "rename")) return;
       const model = currentScope();
       const sketch = model.sketches.find((item) => item.id === sketchId);
       if (!sketch || isRootSketch(sketch)) return;
@@ -110,8 +110,8 @@
     function guardSketchEdit(sketchId = activeSketchId(), operation = "edit") {
       if (canEditSketch(sketchId, operation)) return true;
       setHint(sketchById(sketchId)?.locked
-        ? applicationText("スケッチはロック中です。ロック解除または作図先変更が必要です", "Sketch is locked. Unlock it or change the drawing sketch.")
-        : applicationText("この操作には所属スケッチを作図先に指定してください", "Set the owning sketch as the drawing sketch for this operation."), "error");
+        ? applicationText("スケッチはロック中です。ロック解除またはアクティブスケッチの変更が必要です", "Sketch is locked. Unlock it or change the active sketch.")
+        : applicationText("この操作には所属スケッチを有効化してください", "Activate the owning sketch for this operation."), "error");
       return false;
     }
 

@@ -42,6 +42,13 @@
         return;
       }
 
+      if (e.altKey && getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand()) {
+        e.preventDefault();
+        const inspected = press.query.inspectInactive(p);
+        if (inspected) press.selectInactive(e, inspected);
+        return;
+      }
+
       if (press.inputs.instance.click(e, p, { hitP, hitL, hitC, hitA, hitS, hatchHit })) return;
 
       if (getPendingCommand()?.annotationDraft && press.inputs.annotation.place(e, p, annotationTargetHit)) return;
@@ -62,7 +69,6 @@
       }
 
       if (getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand()) {
-        if (inactiveHit && press.selectInactive) { press.selectInactive(e, inactiveHit); return; }
         if (press.prepareSelection?.(e, hits)) return;
       }
       if (press.inputs.annotation.select(e, p, { blankAnnotationHit, directGeometryHit, hitD })) return;
@@ -94,7 +100,7 @@
         e.preventDefault();
         return;
       }
-      if (getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand() && press.query.read?.(p).inactiveHit) {
+      if (getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand() && (e.altKey || press.query.read?.(p).inactiveHit)) {
         e.preventDefault();
         return;
       }

@@ -56,7 +56,10 @@
       const hitBlock = hitBlockInstance(p.x, p.y);
       return preferDrawingSketch({ hitL, hitP, hitC, hitArcEnd, hitA, hitS, hitD, hitBlock, hitAnnotation: hitAnnotationElement(p.x, p.y) });
     }
-    return Object.freeze({ read, readDoubleClick, derivedGeometryAt: p => hitDerivedGeometryForDrag(p.x, p.y) });
+    function inspectInactive(p) {
+      return hitSketchIdentityElement(p.x, p.y, { allowInactiveGeometry: true, excludeSketchId: activeSketchId() });
+    }
+    return Object.freeze({ read, readDoubleClick, inspectInactive, derivedGeometryAt: p => hitDerivedGeometryForDrag(p.x, p.y) });
   }
   window.CanvasPressQuery = Object.freeze({ create });
 })();

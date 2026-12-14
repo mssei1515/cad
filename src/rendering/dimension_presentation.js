@@ -25,7 +25,7 @@
   }
   function createLayer({ ctx, currentScope, isActiveSketchConstraint, isVisibleSketchId, constraintSketchId,
     targetFromConstraint, defaultDimensionForTarget, effectiveDimensionAppearance, isVisibleValue, canvasSelection,
-    readHoverDimension, readDraggedDimension, readPending, readExportFrame, readConstraintStatus, inactiveColor,
+    readHoverDimension, readDraggedDimension, readPending, readExportFrame, sketchAlpha = () => 1, readConstraintStatus, inactiveColor,
     dimensionLabelForConstraint, drawDimension, dimensionUsesExpression }) {
     function draw() {
       const activeByConstraint = new Map();
@@ -46,6 +46,7 @@
         const editing = readPending()?.type === "distance-value" && readPending().constraint === c;
         const colorOverride = !readExportFrame() && readConstraintStatus() && !active(c) ? inactiveColor : null;
         ctx.save();
+        ctx.globalAlpha = sketchAlpha(c);
         drawDimension(target, dimension, label, false, !readExportFrame() && (highlighted || editing), !readExportFrame() && editing ? { hidden: true } : null, colorOverride, sketchId, !readExportFrame() && dimensionUsesExpression(c), appearance);
         ctx.restore();
       }

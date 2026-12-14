@@ -17,6 +17,10 @@ test('block projection fixture moves and deletes its instance while retaining th
   await openTestDocument(page);
   const fixture = await page.evaluate(() => window.__jot2dTest.resetForBlockProjectionSketchProjectionTest());
   expect(Number.isFinite(fixture.client.x) && Number.isFinite(fixture.client.y)).toBe(true);
+  const blocked = await page.evaluate(() => window.__jot2dTest.deleteBlockProjectionSketchProjectionSourceForTest());
+  expect(blocked.deleted).toBe(false);
+  expect(blocked.state.serialized.blockInstances).toHaveLength(1);
+  await page.locator('.sketchActivateBtn[data-id="S1"]').dblclick();
   const moved = await page.evaluate(() => window.__jot2dTest.moveBlockProjectionSketchProjectionSourceForTest());
   expect(moved.success).toBe(true);
   expect(moved.state.serialized.blockInstances[0]).toMatchObject({ id: fixture.instanceId, x: 28, y: 4, rotation: Math.PI / 2 });

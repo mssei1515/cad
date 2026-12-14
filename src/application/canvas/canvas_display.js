@@ -115,6 +115,7 @@
           elementSketchId: sketches.elementSketchId, readPending: () => pending.current,
         });
         const sketchStyle = window.GeometryPresentation.createSketchStyle({
+          dimInactive: () => viewState.dimInactiveSketches && !exportRenderer.frame,
           sketchHasSolveError: solveState.hasError, elementSketchId: sketches.elementSketchId, sketchRelationOfElement: sketches.sketchRelationOfElement,
           constraintStatusOf: analysis.statusOf, isVisibleSketchElement: readServices.geometryAppearance.isVisibleSketchElement, isActiveSketchElement: sketches.isActiveSketchElement,
         });
@@ -274,12 +275,13 @@
           return createSceneForEditing({ constructionAlpha: 0.72, ...options });
         }
         function createSceneMediaForEditing({ createAnnotations, editingScope, annotationOptions, imageOptions, recordHistory }) {
-          const annotations = createAnnotations({ ...annotationOptions, ctx, viewport: display.viewport, surface: displayWorkspace.surface,
+          const sketchAlpha = item => completedScene.sketchStyle.sketchAlpha(item);
+          const annotations = createAnnotations({ ...annotationOptions, sketchAlpha, ctx, viewport: display.viewport, surface: displayWorkspace.surface,
             editingScope, sessions, placement: displayWorkspace.dimensions.display.placement,
             readExportFrame: () => displayWorkspace.exportRenderer.frame, canvasThemeColor, recordHistory,
             cancelPendingCommand: interaction.cancelPendingCommand, clearSelection: interaction.clearSelection, updateToolbar: presentation.updateToolbar });
           const sceneHits = sessions.prepareSceneWithAnnotations();
-          const referenceImages = window.ReferenceImageFeature.createForBrowserWorkspace({ ...imageOptions,
+          const referenceImages = window.ReferenceImageFeature.createForBrowserWorkspace({ ...imageOptions, sketchAlpha,
             canvas, ctx, viewport: display.viewport, document, window: browserWindow, withCanvasState: displayWorkspace.surface.withCanvasState,
             documentWorkspace, editingScope, interaction, presentation, appearance: readServices.geometryAppearance,
             clearSelection: interaction.clearSelection, hitReferenceImageAt: sceneHits.hitReferenceImageAt, recordHistory });
@@ -335,6 +337,7 @@
             constraintSketchId, isVisibleValue, canvasSelection: interaction.selection,
             readHoverDimension: () => interaction.hover.current.dimension, readDraggedDimension,
             readPending: () => pending.current, readExportFrame: () => displayWorkspace.exportRenderer.frame,
+            sketchAlpha: item => completedScene.sketchStyle.sketchAlpha(item),
             readConstraintStatus: () => controls.state.constraintStatus, inactiveColor: window.GeometryPresentation.INACTIVE_CONSTRAINT_STATUS_COLOR,
             dimensionLabelForConstraint: displayWorkspace.dimensions.labels.label, dimensionUsesExpression });
         }

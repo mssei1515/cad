@@ -744,8 +744,8 @@ test("Sketch Tree owns object groups, inspects inactive rows, and copies annotat
   expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual([]);
   await inactiveLine.click();
   expect((await page.evaluate(() => window.__jot2dTest.serializedModelForTest())).activeSketchId).toBe("S2");
-  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual(["L1"]);
-  await expect(page.locator("#propertiesPanel .properties-read-only")).toHaveCount(0);
+  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual([]);
+  await expect(page.locator("#propertiesPanel .properties-read-only")).toHaveCount(1);
   await sketchTreeSketch(page, "S1").locator(".sketchActivateBtn").dblclick();
   await inactiveLine.click();
   expect((await page.evaluate(() => window.__jot2dTest.serializedModelForTest())).activeSketchId).toBe("S1");
@@ -1948,19 +1948,18 @@ test("Overlapping Canvas objects can be previewed and selected from context cand
   await expect(menu).toHaveClass(/candidate-menu/);
   await expect(menu.locator(".canvas-context-candidate-heading")).toContainText("選択候補");
   const rows = menu.locator("[data-context-candidate-index]");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText(`線${fixture.lineIds[1]}`);
-  await expect(rows.nth(3)).toContainText(`ブロック${fixture.blockId}`);
+  await expect(rows.nth(2)).toContainText(`ブロック${fixture.blockId}`);
   await expect(rows.nth(0).locator("svg")).toHaveAttribute("viewBox", await page.locator("#toolLine svg").getAttribute("viewBox"));
   const openedState = await page.evaluate(() => window.__jot2dTest.canvasContextSelectionStateForTest());
   expect(openedState.selected.lines).toEqual(fixture.lineIds);
   expect(openedState.candidates.map(({ kind, id }) => ({ kind, id }))).toEqual([
     { kind: "line", id: fixture.lineIds[1] },
     { kind: "line", id: fixture.lineIds[0] },
-    { kind: "line", id: fixture.excludedIds[1] },
     { kind: "block", id: fixture.blockId },
   ]);
-  expect(openedState.candidates.some(({ id }) => id === fixture.excludedIds[0])).toBe(false);
+  expect(openedState.candidates.some(({ id }) => fixture.excludedIds.includes(id))).toBe(false);
 
   await rows.nth(1).hover();
   let state = await page.evaluate(() => window.__jot2dTest.canvasContextSelectionStateForTest());
@@ -2150,12 +2149,12 @@ test("application language defaults to Japanese and persists the full UI selecti
   await openTestDocument(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(page.locator(".app-menu > summary").first()).toHaveText("ファイル");
-  await expect(page.locator("#activeSketchLabel")).toHaveText("作図先: Sketch-1");
+  await expect(page.locator("#activeSketchLabel")).toHaveText("アクティブスケッチ: Sketch-1");
   await expect(page.locator(".properties .panel-title-label")).toHaveText("プロパティ");
   await expect(page.locator("#propertiesPanel .property-heading")).toHaveText("スケッチ");
   await expect(page.locator("#propertiesPanel .property-section h3").first()).toHaveText("基本情報");
   expect(await page.locator("#propertiesPanel .property-section").first().locator(".property-row").allTextContents()).toEqual(expect.arrayContaining([
-    "種類スケッチ", "IDS1", "名前Sketch-1", "親スケッチRoot Sketch (ROOT)", "作図先はい",
+    "種類スケッチ", "IDS1", "名前Sketch-1", "親スケッチRoot Sketch (ROOT)", "アクティブはい",
   ]));
 
   await openApplicationSettings(page);
@@ -2166,7 +2165,7 @@ test("application language defaults to Japanese and persists the full UI selecti
   await expect(page.locator('[data-menu-tool="exportBtn"]')).toContainText("Overwrite Save");
   await expect(page.locator("#exportBtn")).toHaveAttribute("title", "Overwrite Save");
   await expect(page.locator("#exportBtn")).toHaveAttribute("aria-label", "Overwrite Save");
-  await expect(page.locator("#activeSketchLabel")).toHaveText("Drawing sketch: Sketch-1");
+  await expect(page.locator("#activeSketchLabel")).toHaveText("Active sketch: Sketch-1");
   await expect(page.locator(".properties .panel-title-label")).toHaveText("Properties");
   await expect(page.locator("#hint")).toContainText("Select or create geometry");
   await page.locator("#applicationSettingsDialog button[value=cancel]").first().click();
@@ -3240,7 +3239,7 @@ test("fixed explicit points show red emphasis and the fixed label only while hov
   }));
 });
 
-test("inactive sketch geometry, blocks, and dimensions show identity and select for editing without changing destination", async ({ page }) => {
+test("inactive sketch geometry, blocks, and dimensions show identity and allow Alt inspection without changing destination", async ({ page }) => {
   await openTestDocument(page);
   const points = await page.evaluate(() => window.__jot2dTest.resetForInactiveDimensionAndBlockHover());
   expect(points.relation).toBe("参照可");
@@ -3264,13 +3263,14 @@ test("inactive sketch geometry, blocks, and dimensions show identity and select 
     hoveredBlock: null,
   }));
   expect(await page.evaluate((id) => window.__jot2dTest.hoverDisplayStateForTest("line", id), points.lineId)).toEqual(expect.objectContaining({
-    canvasHovered: true,
+    canvasHovered: false,
     blockHovered: false,
   }));
+  await page.keyboard.down("Alt");
   await page.mouse.click(points.line.x, points.line.y);
-  await expect(page.locator('#propertiesPanel .properties-read-only')).toHaveCount(0);
+  await expect(page.locator('#propertiesPanel .properties-read-only')).toHaveCount(1);
   await expect(page.locator('#propertiesPanel')).toContainText(points.lineId);
-  expect(await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).toEqual({ points: [], lines: [points.lineId], circles: [], arcs: [], splines: [], blockInstances: [] });
+  expect(await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).toEqual({ points: [], lines: [], circles: [], arcs: [], splines: [], blockInstances: [] });
 
   await page.mouse.move(points.block.x, points.block.y);
   expect(await page.evaluate(() => window.__jot2dTest.hoverIdentityStateForTest())).toEqual(expect.objectContaining({
@@ -3279,18 +3279,19 @@ test("inactive sketch geometry, blocks, and dimensions show identity and select 
     sketchId: points.sourceSketchId,
     relation: "参照可",
     hoveredDimension: null,
-    hoveredBlock: points.blockId,
+    hoveredBlock: null,
   }));
   expect(await page.evaluate((id) => window.__jot2dTest.hoverDisplayStateForTest("block", id), points.blockId)).toEqual(expect.objectContaining({
     canvasHovered: false,
-    blockHovered: true,
+    blockHovered: false,
   }));
   await page.mouse.click(points.block.x, points.block.y);
-  await expect(page.locator('#propertiesPanel .properties-read-only')).toHaveCount(0);
+  await expect(page.locator('#propertiesPanel .properties-read-only')).toHaveCount(1);
   await expect(page.locator('#propertiesPanel')).toContainText(points.blockId);
-  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).blockInstances).toEqual([points.blockId]);
+  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).blockInstances).toEqual([]);
   await page.mouse.click(points.dimension.x, points.dimension.y);
-  await expect(page.locator('#propertiesPanel .properties-read-only')).toHaveCount(0);
+  await expect(page.locator('#propertiesPanel .properties-read-only')).toHaveCount(1);
+  await page.keyboard.up('Alt');
   await expect(page.locator('#dimensionValueInput')).toBeHidden();
 });
 
@@ -4255,7 +4256,7 @@ test("slot creation stays one undo step and cancellation leaves completed geomet
 });
 
 
-test("inactive Canvas annotations, fills and images are editable unless locked and hidden objects are excluded", async ({ page }) => {
+test("inactive Canvas annotations, fills and images support Alt inspection and hidden objects are excluded", async ({ page }) => {
   await openTestDocument(page);
   const setup = await page.evaluate(() => window.__jot2dTest.resetForHatchTest());
   await page.locator('#toolHatch').click();
@@ -4275,7 +4276,7 @@ test("inactive Canvas annotations, fills and images are editable unless locked a
   for (const [category, id, point] of [['hatch', 'H1', { x: 60, y: 40 }], ['annotation', 'AN1', { x: 155, y: 40 }], ['image', 'IMG1', { x: 200, y: 40 }]]) {
     await expandSketchTreeGroup(page, category, 'S1');
     const client = await page.evaluate(p => window.__jot2dTest.worldClientPositionForTest(p), point);
-    await page.mouse.click(client.x, client.y);
+    await page.keyboard.down("Alt"); await page.mouse.click(client.x, client.y); await page.keyboard.up("Alt");
     await expect(page.locator(`.sketch-object-row[data-object-kind="${category}"][data-id="${id}"]`)).toHaveClass(/selected/);
     await expect(page.locator('#propertiesPanel')).toContainText(/ロック中|Locked/);
     const before = await page.evaluate(() => window.__jot2dTest.serializedModelForTest());
@@ -4293,7 +4294,7 @@ test("inactive Canvas annotations, fills and images are editable unless locked a
   }
 });
 
-test("visible Canvas objects select across sketches, synchronize the tree and edit after unlocking without activation", async ({ page }) => {
+test("inactive objects remain protected after unlocking until activation", async ({ page }) => {
   await openTestDocument(page);
   const fixture = annotationSketchFixture();
   fixture.annotations = []; fixture.sketches.find(s => s.id === "S1").locked = true;
@@ -4306,7 +4307,7 @@ test("visible Canvas objects select across sketches, synchronize the tree and ed
   const position = p => page.evaluate(p => window.__jot2dTest.worldClientPositionForTest(p), p);
   const line1 = await position({ x: 0, y: 0 }), line2 = await position({ x: 0, y: 50 }), line3 = await position({ x: 0, y: -60 });
   const row = id => page.locator(`.sketch-object-row[data-object-kind="line"][data-id="${id}"]`);
-  await page.mouse.click(line1.x, line1.y);
+  await page.keyboard.down("Alt"); await page.mouse.click(line1.x, line1.y); await page.keyboard.up("Alt");
   await expect(row('L1')).toHaveClass(/selected/);
   await expect(page.locator('#propertiesPanel')).toContainText(/ロック中|Locked/);
   const before = await page.evaluate(() => window.__jot2dTest.serializedModelForTest());
@@ -4316,16 +4317,15 @@ test("visible Canvas objects select across sketches, synchronize the tree and ed
   await page.mouse.dblclick(line1.x, line1.y);
   const after = await page.evaluate(() => window.__jot2dTest.serializedModelForTest());
   expect(after.points).toEqual(before.points); expect(after.lines).toEqual(before.lines); expect(after.activeSketchId).toBe('S2');
-  await page.keyboard.down('Control');
   await page.mouse.click(line2.x, line2.y);
-  await expect(row('L1')).toHaveClass(/selected/); await expect(row('L2')).not.toHaveClass(/selected/);
-  await page.mouse.click(line3.x, line3.y); await page.keyboard.up('Control');
-  await expect(row('L1')).toHaveClass(/selected/); await expect(row('L3')).toHaveClass(/selected/);
-  await page.mouse.click(line2.x, line2.y);
-  await expect(row('L2')).toHaveClass(/selected/); await expect(row('L1')).not.toHaveClass(/selected/);
+  await page.keyboard.down('Control'); await page.mouse.click(line3.x, line3.y); await page.keyboard.up('Control');
+  await expect(row('L3')).not.toHaveClass(/selected/);
   await page.keyboard.down('Shift'); await page.mouse.click(line1.x, line1.y); await page.keyboard.up('Shift');
   await expect(row('L2')).toHaveClass(/selected/); await expect(row('L1')).not.toHaveClass(/selected/);
   await sketchTreeSketch(page, 'S1').locator('.sketchLockBtn').click();
+  await page.mouse.click(line1.x, line1.y);
+  await expect(row('L1')).not.toHaveClass(/selected/);
+  await sketchTreeSketch(page, 'S1').locator('.sketchActivateBtn').dblclick();
   await page.mouse.click(line1.x, line1.y);
   await expect(page.locator('#propertiesPanel .properties-read-only')).toHaveCount(0);
   await expect(row('L1')).toHaveClass(/selected/);
@@ -4402,16 +4402,19 @@ test("hidden sketches stay hidden when selected and activate explicitly; Root se
   await expect(sketchTreeSketch(page, "ROOT")).not.toHaveClass(/selected/);
 });
 
-test("sketch selection edits its own appearance and resets during undo and redo", async ({ page }) => {
+test("sketch activation enables appearance editing and resets during undo and redo", async ({ page }) => {
   await openTestDocument(page);
   await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data, "selection-history.json", { resetLoadedHistory: true }), annotationSketchFixture());
   await sketchTreeSketch(page, "S1").locator(".sketchActivateBtn").click();
   const section = page.locator('#propertiesPanel [data-property-section="general"]');
   await section.locator("summary").click();
+  await expect(section.locator('[data-appearance-key="color"]')).toBeDisabled();
+  await sketchTreeSketch(page, "S1").locator(".sketchActivateBtn").dblclick();
+  if (!await section.locator('[data-appearance-key="color"]').isVisible()) await section.locator("summary").click();
   await section.locator('[data-appearance-key="color"]').fill("#ff0000");
   await section.locator('[data-appearance-key="color"]').dispatchEvent("change");
   let state = await page.evaluate(() => window.__jot2dTest.serializedModelForTest());
-  expect(state.activeSketchId).toBe("S2"); expect(state.sketches.find(s => s.id === "S1").appearance.color).toBe("#ff0000");
+  expect(state.activeSketchId).toBe("S1"); expect(state.sketches.find(s => s.id === "S1").appearance.color).toBe("#ff0000");
   await page.keyboard.press("Control+z");
   await expect(page.locator('#sketchList .sketch-item.selected')).toHaveCount(0);
   state = await page.evaluate(() => window.__jot2dTest.serializedModelForTest());

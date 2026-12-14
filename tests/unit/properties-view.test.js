@@ -49,6 +49,6 @@ test('locked selection disables all editable controls and displays the reason', 
     querySelectorAll: selector => selector === 'input, select, textarea, button' ? controls : [] };
   const view = sandbox.window.PropertiesView.create({ document: { getElementById: () => panel },
     applicationText: (_ja, en) => en, content: () => '<input>', localizeApplicationUI() {}, installExpressionInputHighlights() {} });
-  view.render({ kind: 'geometry', item: {}, readOnly: true });
+  view.render({ kind: 'geometry', item: {}, locked: true, readOnly: true });
   assert.ok(panel.innerHTML.includes('Locked')); assert.ok(controls.every(control => control.disabled));
 });

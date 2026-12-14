@@ -177,7 +177,11 @@
       const t2 = parameter(b.p2);
       const lo = Math.max(0, Math.min(t1, t2));
       const hi = Math.min(1, Math.max(t1, t2));
-      return { points: [], overlap: hi - lo > epsilon };
+      const parameterEpsilon = epsilon / Math.max(epsilon, Math.hypot(ax, ay));
+      if (hi < lo - parameterEpsilon) return { points: [], overlap: false };
+      // Collinear intervals share an edge. Split both at the overlap ends;
+      // duplicate graph edges are removed below without changing source geometry.
+      return { points: [pointAt(a, lo), pointAt(a, Math.max(lo, hi))], overlap: false };
     }
     const t = (qx * by - qy * bx) / determinant;
     const u = (qx * ay - qy * ax) / determinant;
@@ -451,6 +455,7 @@
 
     const vertices = [];
     const edges = [];
+    const straightEdges = new Set();
     const standaloneCycles = [];
     for (const primitive of primitives) {
       const list = markers.get(primitive).sort((a, b) => a.t - b.t);
@@ -487,6 +492,11 @@
           startAnchor: markerAnchor(primitive, closedPrimitive ? interval.start.t % 1 : interval.start.t, intersectionRecords, parameterEpsilon),
           endAnchor: markerAnchor(primitive, closedPrimitive ? interval.end.t % 1 : interval.end.t, intersectionRecords, parameterEpsilon),
         };
+        if (primitive.kind === "line") {
+          const key = `${Math.min(edge.start.id, edge.end.id)}:${Math.max(edge.start.id, edge.end.id)}`;
+          if (straightEdges.has(key)) continue;
+          straightEdges.add(key);
+        }
         edges.push(edge);
       }
     }

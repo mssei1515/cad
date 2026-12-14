@@ -26,7 +26,8 @@
         committedName: constraint.parameterName,
         expression: isReadOnlyDimension(constraint) ? "" : expressionInputValue(constraint.expression),
         readOnly: isReadOnlyDimension(constraint),
-        locked: scope.namespace.sketches?.some(sketch => sketch.id === constraint.sketchId && sketch.locked) === true,
+        locked: scope.namespace.sketches?.some(sketch => sketch.id === constraint.sketchId
+          && (sketch.locked || sketch.id !== scope.namespace.activeSketchId)) === true,
       }));
       const session = {
         key: scope.key,
@@ -57,7 +58,12 @@
       if (!oldName || oldName === nextName) return;
       const replacements = new Map([[oldName, nextName]]);
       for (const parameter of parameterDialogSession.parameters) parameter.expression = rewriteExpressionInputIdentifiers(parameter.expression, replacements);
-      for (const dimension of parameterDialogSession.dimensions) if (!dimension.readOnly) dimension.expression = rewriteExpressionInputIdentifiers(dimension.expression, replacements);
+      for (const dimension of parameterDialogSession.dimensions) {
+        if (dimension.readOnly) continue;
+        dimension.expression = rewriteExpressionInputIdentifiers(dimension.expression, replacements);
+        // A symbol rename also updates references in inactive sketches.
+        if (dimension.locked) dimension.renamedExpression = expressionFromUserInput(dimension.expression);
+      }
     }
 
     function open(scope) { parameterDialogSession = createParameterDialogSession(scope); }

@@ -171,7 +171,7 @@
         action = `<button type="button" class="objectVisibilityBtn icon-small-btn" title="${visible ? applicationText("非表示にする", "Hide") : applicationText("表示する", "Show")}" aria-label="${visible ? applicationText("非表示にする", "Hide") : applicationText("表示する", "Show")}" aria-pressed="${visible}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/>${visible ? "" : '<path d="M4 4l16 16"/>'}</svg></button>${action}`;
       }
       const selected = sketchTreeObjectSelected(category, entry);
-      if (currentScope().sketches.find(sketch => sketch.id === sketchId)?.locked) action = action.replaceAll("<button ", "<button disabled ");
+      if (sketchId !== activeSketchId() || currentScope().sketches.find(sketch => sketch.id === sketchId)?.locked) action = action.replaceAll("<button ", "<button disabled ");
       const hovered = sketchTreeObjectHovered(category, entry);
       const related = category === "constraint" && entry.kind !== "fixed-point"
         ? constraintDirectlyReferencesCanvasSelection(entry.constraint, selectedConstraintReferenceElements())

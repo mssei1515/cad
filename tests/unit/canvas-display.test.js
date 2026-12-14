@@ -2129,7 +2129,7 @@ test('media hit scene preserves explicit overrides, option errors and previous r
    if(key==='documentWorkspace'||key==='annotationSpatial')assert.throws(()=>q.create({...q.input,[key]:undefined}),e=>e.name==='TypeError');
    else {const custom=q.create({...q.input,[key]:value});assert.ok(custom);}
   }
-  const scope=()=>({constraints:[]}),label=()=> 'custom',view={scale:7},spatial={hitAnnotationElement(x,y,options){assert.deepEqual([x,y,options.activeOnly],[11,12,false]);return marker;}};
+  const scope=()=>({constraints:[]}),label=()=> 'custom',view={scale:7},spatial={hitAnnotationElement(x,y,options){assert.deepEqual([x,y,options.activeOnly],[11,12,true]);return marker;}};
   const custom=q.create({...q.input,dimensionScope:scope,dimensionLabelForConstraint:label,viewport:view,annotationSpatial:spatial});
   q.capture(()=>custom.createQueries());assert.equal(q.ports.createDimensions.currentScope,scope);assert.equal(q.ports.createDimensions.dimensionLabelForConstraint,label);assert.equal(q.ports.createDimensions.viewportScale(),7);
   assert.equal(custom.hitAnnotationElement(11,12),marker);

@@ -14,7 +14,7 @@ function objectFixture({ sharedOwners = false, createObjects = ports => sandbox.
   const state = { canvasHover: {}, sidebarHover: null }, reads = [];
   const model = { sketches: [{ id: 'S1' }, { id: 'S2' }], points: [], lines: [], circles: [], arcs: [], splines: [], hatches: [], referenceImages: [], blockInstances: [], geometryInstances: [], constraints: [], annotations: [] };
   const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-  const ports = { currentScope: () => model, getLanguage: () => 'en', ensureAnalysis() {}, types: {},
+  const ports = { currentScope: () => model, activeSketchId: () => 'S1', getLanguage: () => 'en', ensureAnalysis() {}, types: {},
     isExplicitPoint: item => item.explicit, isPointUsedByLine: item => item.used, elementSketchId: item => item.sketchId,
     constraintSketchId: item => item.sketchId, constraintStatusOf: item => item.status,
     blockProjectionBundle: instance => instance.bundle, applicationText: (_ja, en) => en, escapeHtml: escape,
@@ -340,7 +340,8 @@ function controllerFixture() {
     currentScope: () => model, activeSketchId: () => active, setActiveSketch: id => { active=id; calls.push('activate'); },
     clearSelection: () => selection.clear(), canvasSelection: selection,
     selectionSketchId: () => Object.values(selection).filter(Array.isArray).flat()[0]?.sketchId,
-    guardSketchEdit: id => !model.sketches.find(s=>s.id===id)?.locked,
+    resolveSelectionEntry: data => Object.values(model).flat().find(item => item.id === data.id),
+    guardSketchEdit: id => id === active && !model.sketches.find(s=>s.id===id)?.locked,
     sidebarGeometryItem: (category,id) => model[category+'s'].find(item=>item.id===id),
     toggleBlockInstanceSelection: selection.toggleBlockInstanceSelection,
     targetFromConstraint: () => false,
@@ -352,15 +353,15 @@ function controllerFixture() {
   const event=id=>{const sketchRow={dataset:{id}}; return {target:{closest:selector=>selector==='.sketch-item'||selector==='.sketchActivateBtn'?sketchRow:null}};};
   return {calls,selection,controller,row,event,model,active:()=>active};
 }
-test('other sketch objects share editable selection without changing drawing destination', () => {
+test('other sketch objects use read-only inspection without changing the active sketch', () => {
  const f=controllerFixture();
  for(const [category,id,field] of [['point','P1','points'],['line','L1','lines'],['circle','C1','circles'],['arc','A1','arcs'],['spline','SP1','splines'],['hatch','H1','hatches'],['image','IMG1','referenceImages'],['block','B1','blockInstances'],['instance','I1','geometryInstances'],['annotation','AN1','annotations']]) {
    f.controller.activateObject(f.row('S2',category,id),false);
-   assert.equal(f.active(),'S1'); assert.equal(f.selection[field][0].id,id); assert.equal(f.selection.inspection,null);
+   assert.equal(f.active(),'S1'); assert.equal(f.selection[field].length,0); assert.equal(f.selection.inspection.targets[0].item.id,id);
  }
 });
 test('tree additive selection toggles within the owner and ignores another sketch', () => {
- const f=controllerFixture();
+ const f=controllerFixture(); f.controller.doubleClick(f.event('S2'));
  f.controller.activateObject(f.row('S2'),false);
  f.controller.activateObject(f.row('S2','line','L1'),true);
  assert.equal(f.selection.points.length+f.selection.lines.length,2);
@@ -390,13 +391,14 @@ test('locked object delete buttons are guarded even if a click is dispatched man
 test('block, hatch and instance delete buttons target only their row without switching drawing sketch', () => {
   for (const [category, id, field, buttonClass] of [['block', 'B1', 'blockInstances', 'removeBlockBtn'], ['hatch', 'H1', 'hatches', 'removeHatchBtn'], ['instance', 'I1', 'geometryInstances', 'removeInstanceBtn']]) {
     const f = controllerFixture(), row = f.row('S2', category, id);
+    f.controller.doubleClick(f.event('S2'));
     f.selection.append('points', f.model.points[0]);
     const action = { closest: () => row, classList: { contains: name => name === buttonClass } };
     f.controller.click({ target: { closest: selector => selector === 'button' ? action : null } });
     assert.equal(f.selection[field][0].id, id);
     assert.equal(f.selection.points.length, 0);
     assert.equal(f.calls.filter(call => call === 'delete-selection').length, 1);
-    assert.equal(f.active(), 'S1');
+    assert.equal(f.active(), 'S2');
   }
 });
 

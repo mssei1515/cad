@@ -127,13 +127,53 @@ test("keeps tangent contacts from creating a false split face", () => {
   assert.equal(engine.findFaceAtPoint(primitives, { x: 20, y: 0 }).code, "point-on-boundary");
 });
 
-test("rejects open and overlapping boundaries", () => {
+test("rejects open boundaries and merges duplicate straight boundary intervals", () => {
   const open = rectangle("L", 0, 0, 100, 100).slice(0, 3);
   assert.equal(engine.findFaceAtPoint(open, { x: 50, y: 50 }).ok, false);
   const overlap = [...rectangle("L", 0, 0, 100, 100), line("L5", 0, 0, 100, 0)];
   const result = engine.findFaceAtPoint(overlap, { x: 50, y: 50 });
-  assert.equal(result.ok, false);
-  assert.equal(result.code, "overlapping-boundary");
+  assert.equal(result.ok, true);
+  assert.equal(result.resolved.area, 10000);
+});
+
+test("detects the reported rectangles as two independent faces with a partial shared edge", () => {
+  const data = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/shared-edge-rectangles.jot2d'), 'utf8'));
+  const points = new Map(data.points.map(point => [point.id, point]));
+  const primitives = data.lines.map(item => ({ ...item, kind: 'line', p1: points.get(item.p1), p2: points.get(item.p2) }));
+  const upper = engine.findFaceAtPoint(primitives, { x: 150, y: 60 });
+  const lower = engine.findFaceAtPoint(primitives, { x: 150, y: 95 });
+  for (const face of [upper, lower]) {
+    assert.equal(face.ok, true);
+    assert.equal(face.boundaryLoops.length, 1);
+    const saved = JSON.parse(JSON.stringify(face.boundaryLoops));
+    assert.equal(engine.resolveBoundary(saved, primitives).ok, true);
+    const moved = primitives.map(item => ({ ...item,
+      p1: { x: item.p1.x * 2 + 10, y: item.p1.y * 2 - 5 },
+      p2: { x: item.p2.x * 2 + 10, y: item.p2.y * 2 - 5 } }));
+    const resolved = engine.resolveBoundary(saved, moved);
+    assert.equal(resolved.ok, true);
+    assert.ok(Math.abs(resolved.area - face.resolved.area * 4) < 1e-6);
+  }
+  assert.equal(engine.containsPoint(upper.resolved, { x: 150, y: 95 }), false);
+  assert.equal(engine.containsPoint(lower.resolved, { x: 150, y: 60 }), false);
+  assert.ok(Math.abs(upper.resolved.area - (points.get('P2').x - points.get('P1').x) * (points.get('P3').y - points.get('P2').y)) < 1e-6);
+  assert.ok(Math.abs(lower.resolved.area - (points.get('P6').x - points.get('P5').x) * (points.get('P7').y - points.get('P6').y)) < 1e-6);
+});
+
+test("shared straight intervals support reversed duplicates and preserve separate adjacent faces", () => {
+  const primitives = [...rectangle('A', 0, 0, 100, 60), ...rectangle('B', 20, 60, 80, 100),
+    line('duplicate', 80, 60, 20, 60)];
+  for (const items of [primitives, primitives.slice().reverse()]) {
+    for (const [seed, area] of [[{ x: 50, y: 30 }, 6000], [{ x: 50, y: 80 }, 2400]]) {
+      const face = engine.findFaceAtPoint(items, seed);
+      assert.equal(face.ok, true);
+      assert.equal(face.boundaryLoops.length, 1);
+      assert.equal(face.resolved.area, area);
+      assert.equal(engine.resolveBoundary(face.boundaryLoops, items).ok, true);
+    }
+    assert.equal(engine.findFaceAtPoint(items, { x: 50, y: 60 }).code, 'point-on-boundary');
+  }
+  assert.equal(engine.findFaceAtPoint([line('a', 0, 0, 100, 0), line('b', 20, 0, 80, 0)], { x: 50, y: 10 }).ok, false);
 });
 
 test("rebuilds a stored boundary after geometry movement and reports missing geometry", () => {

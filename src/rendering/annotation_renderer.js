@@ -22,7 +22,7 @@
       x: box.left + box.width * (resizeX + 1) / 2, y: box.top + box.height * (resizeY + 1) / 2, resizeX, resizeY,
     }))).filter(handle => Math.hypot(handle.x - anchorX, handle.y - anchorY) > 1e-8);
   }
-  function create({ ctx, viewport, withCanvasState, annotationDisplayColor, annotationLeaderAnchor, appearanceLineDash, formatValue, showLeaderEndHandle = () => false, showFrame = () => false, showResizeHandles = () => false, isResizeHandleHovered = () => false, resolvePlacement = (element, point) => point, effectiveAnnotationStyle = element => normalizeAnnotationStyle(element.style) }) {
+  function create({ ctx, sketchAlpha = () => 1, viewport, withCanvasState, annotationDisplayColor, annotationLeaderAnchor, appearanceLineDash, formatValue, showLeaderEndHandle = () => false, showFrame = () => false, showResizeHandles = () => false, isResizeHandleHovered = () => false, resolvePlacement = (element, point) => point, effectiveAnnotationStyle = element => normalizeAnnotationStyle(element.style) }) {
     const drawTerminator = window.TerminatorRenderer.create({ ctx, viewport }).draw;
     function annotationFontFamilyStack(fontFamily) {
       if (fontFamily === "serif") return 'Georgia, "Times New Roman", serif';
@@ -184,6 +184,7 @@
       const fontSize = annotationTextWorldHeight(style);
       const fontPrefix = `${style.italic ? "italic " : ""}${style.bold ? "700 " : ""}`;
       ctx.save();
+      ctx.globalAlpha = sketchAlpha(element);
       ctx.font = `${fontPrefix}${fontSize}px ${annotationFontFamilyStack(style.fontFamily)}`;
       ctx.fillStyle = colorOverride || annotationDisplayColor(element, style);
       ctx.textAlign = style.textAlign;
@@ -194,7 +195,7 @@
       lines.forEach((line, index) => ctx.fillText(line, 0, (index - (lines.length - 1) / 2) * fontSize * 1.2));
       ctx.restore();
       if ((style.frameVisible || showFrame(element)) && layout?.frame) {
-        ctx.save(); ctx.translate(layout.x, layout.y); ctx.rotate(layout.rotation);
+        ctx.save(); ctx.globalAlpha = sketchAlpha(element); ctx.translate(layout.x, layout.y); ctx.rotate(layout.rotation);
         const factor = window.Appearance.annotationDisplayFactor(style, viewport.scale);
         ctx.strokeStyle = showFrame(element) ? annotationDisplayColor(element, style) : style.frameColor || style.color;
         ctx.lineWidth = (Number(style.frameLineWidth) || 1) / viewport.scale * factor;
@@ -224,6 +225,7 @@
       if (!start) return;
       const { elbow, end } = annotationLeaderDisplayGeometry(element, start);
       withCanvasState(() => {
+        ctx.globalAlpha = sketchAlpha(element);
         const style = effectiveAnnotationStyle(element);
         const color = annotationDisplayColor(element, style);
         ctx.strokeStyle = color;

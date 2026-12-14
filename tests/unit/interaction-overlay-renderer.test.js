@@ -34,7 +34,7 @@ test('Sketch identity prefers hovered identity then arc endpoint then the last p
   f.calls.length=0;f.selection.arcEndpoint={arc:{id:'A1',sketchId:'child'},endpoint:'start'};f.draw();
   assert.equal(f.calls.find(c=>c[0]==='fillText')[1],'A1端点 / Sketch child');
   f.calls.length=0;f.draw({id:'B1',label:'Block',sketchId:'other'});
-  assert.equal(f.calls.find(c=>c[0]==='fillText')[1],'Block / Sketch other');
+  assert.equal(f.calls.find(c=>c[0]==='fillText')[1],'Block / Sketch other / Alt+click to inspect');
   assert.equal(f.selection.points.length,2);
 });
 test('missing pointer, hidden or active identity suppresses overlay including selection fallback',()=>{

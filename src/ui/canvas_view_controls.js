@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   function create({ document, window: browserWindow, setHint, draw }) {
-    const values = { constraintStatus: false, geometryIds: false, showHiddenElements: false };
+    const values = { constraintStatus: false, geometryIds: false, dimInactiveSketches: true, showHiddenElements: false };
     const constraintStatus = window.ConstraintStatusView.create({
       viewState: values, button: document.getElementById("constraintStatusViewBtn"),
       menuInput: document.getElementById("viewConstraintStatusInput"), setHint, draw,
@@ -10,6 +10,7 @@
     const state = Object.freeze({
       get constraintStatus() { return values.constraintStatus; },
       get geometryIds() { return values.geometryIds; },
+      get dimInactiveSketches() { return values.dimInactiveSketches; },
       get showHiddenElements() { return values.showHiddenElements; },
     });
     let windowBound = false, controlsBound = false;
@@ -30,6 +31,10 @@
       controlsBound = true;
       listen(document.getElementById("constraintStatusViewBtn"), "click", () => { constraintStatus.toggle(); });
       listen(document.getElementById("viewConstraintStatusInput"), "change", event => { constraintStatus.setLatched(event.target.checked); });
+      listen(document.getElementById("viewDimInactiveSketchesInput"), "change", event => {
+        values.dimInactiveSketches = event.target.checked;
+        draw();
+      });
       listen(document.getElementById("viewShowHiddenElementsInput"), "change", event => {
         values.showHiddenElements = event.target.checked;
         draw();

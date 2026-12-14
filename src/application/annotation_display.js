@@ -1,12 +1,12 @@
 /* Compose annotation rendering and interaction decorations without owning editing state. */
 (() => {
   "use strict";
-  function create({ ctx, viewport, surface, effectiveAnnotationStyle, canvasSelection, readHover, readExportFrame,
+  function create({ ctx, viewport, surface, effectiveAnnotationStyle, canvasSelection, readHover, readExportFrame, sketchAlpha,
     canvasThemeColor, annotationLeaderAnchor, resolveGeometryRef, isEditableSketchElement, resizeEnabled, activeSketchId,
     allAnnotations, isVisibleValue, isVisibleSketchId, readPreview }) {
     const color = window.AnnotationRenderer.createColor({ effectiveAnnotationStyle, readExportFrame, canvasSelection,
       readHoveredAnnotation: () => readHover().annotation, canvasThemeColor });
-    const renderer = window.AnnotationRenderer.create({ ctx, viewport, withCanvasState: surface.withCanvasState,
+    const renderer = window.AnnotationRenderer.create({ ctx, sketchAlpha, viewport, withCanvasState: surface.withCanvasState,
       annotationDisplayColor: color.annotationDisplayColor, annotationLeaderAnchor, appearanceLineDash: surface.appearanceLineDash,
       formatValue: window.NumberDisplay.formatDisplayNumber, effectiveAnnotationStyle,
       resolvePlacement: (element, base) => window.AnnotationAnchorConstraints.resolve(element, base, resolveGeometryRef),

@@ -6,6 +6,8 @@
 
 File menuの「Parameter…」からmodal windowを開く。Documentまたは各Block Definitionの名前空間を選択できる。Block Editor中は編集中Definitionだけを対象とし、他scopeは編集できない。
 
+選択した名前空間で非アクティブまたはロック中のSketchに所属する寸法・注記は閲覧専用とし、名前と式を直接変更できない。共通Parameterの値変更に伴う再計算は継続する。Parameter名を変更した場合、未ロックの非アクティブSketchにある参照式も新しい名前に追従する。
+
 画面は次の2区分を持つ。
 
 - Parameter: 名前、`値 / 数式`（英語`Value / Expression`）、評価値、追加、削除

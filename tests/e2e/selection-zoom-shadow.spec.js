@@ -33,7 +33,7 @@ for (const dpr of [1, 2]) test.describe(`selection glow at DPR ${dpr}`, () => {
     const before = await model();
     await page.evaluate(center => window.__jot2dTest.focusWorldForTest(center, 0.02), center);
     const p = await page.evaluate(center => window.__jot2dTest.worldClientPositionForTest(center), center);
-    await page.mouse.click(p.x, p.y);
+    await page.keyboard.down('Alt'); await page.mouse.click(p.x, p.y); await page.keyboard.up('Alt');
     await page.mouse.move(10, 10);
     await page.evaluate(() => {
       window.selectionShadowBlurs = [];
@@ -94,7 +94,7 @@ test('multiple retained hatch boundaries do not darken a selected line', async (
     expect(loaded.success, loaded.error).toBe(true);
     await page.evaluate(center => window.__jot2dTest.focusWorldForTest(center, 0.02), center);
     const p = await page.evaluate(center => window.__jot2dTest.worldClientPositionForTest(center), center);
-    await page.mouse.click(p.x, p.y);
+    await page.keyboard.down('Alt'); await page.mouse.click(p.x, p.y); await page.keyboard.up('Alt');
     await page.mouse.move(10, 10);
     await page.evaluate(center => window.__jot2dTest.focusWorldForTest(center, 0.02), center);
     const rendered = await page.evaluate(center => {

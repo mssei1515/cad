@@ -77,7 +77,8 @@
     function drawSketchIdentityLabel({ hoveredIdentity, selection, pointer }) {
       const identity = hoveredIdentity || selectedSketchIdentityElement(selection);
       if (!identity || !pointer || !isVisibleSketchId(identity.sketchId) || identity.sketchId === activeSketchId()) return;
-      const baseLabel = `${identity.label || identity.id} / ${sketchName(identity.sketchId)}`;
+      const inspectHint = hoveredIdentity ? applicationText(" / Alt＋クリックで閲覧", " / Alt+click to inspect") : "";
+      const baseLabel = `${identity.label || identity.id} / ${sketchName(identity.sketchId)}${inspectHint}`;
       const relationLabel = `${applicationText("別スケッチ", "Other sketch")} / ${sketchIdentityRelationLabel(identity.sketchId)}`;
       const separator = relationLabel ? " / " : "";
       ctx.save();

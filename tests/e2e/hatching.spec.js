@@ -5,6 +5,45 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => Boolean(window.__jot2dTest));
 });
 
+test('reported shared-edge rectangles remain two independently fillable regions through undo and reload', async ({ page }) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const data = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../fixtures/shared-edge-rectangles.jot2d'), 'utf8'));
+  await page.evaluate(data => {
+    window.__jot2dTest.loadModelForDerivedInstanceTest(data);
+    window.__jot2dTest.fitAllGeometryForTest();
+  }, data);
+  const clients = await page.evaluate(() => [{ x: 150, y: 60 }, { x: 150, y: 95 }]
+    .map(point => window.__jot2dTest.worldClientPositionForTest(point)));
+  await page.click('#toolHatch');
+  for (let index = 0; index < clients.length; index++) {
+    const client = clients[index];
+    await page.mouse.click(client.x, client.y);
+    await expect(page.locator('#commandPanel [data-action=finish]')).toBeEnabled();
+    await page.keyboard.press('Enter');
+    const state = await page.evaluate(() => window.__jot2dTest.hatchStateForTest());
+    expect(state.direct).toHaveLength(index + 1);
+    expect(state.direct.every(hatch => hatch.valid && hatch.boundaryLoops.length === 1)).toBe(true);
+    await page.mouse.move(clients[0].x - 150, clients[0].y - 100);
+    expect((await canvasInkAround(page, client, 1)).center[3]).toBeGreaterThan(0);
+    if (index === 0) expect((await canvasInkAround(page, clients[1], 1)).center[3]).toBe(0);
+  }
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).direct).toHaveLength(1);
+  await page.keyboard.press('Control+y');
+  const saved = await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized);
+  expect(saved.hatches).toHaveLength(2);
+  // Filling changes stacking order but must preserve all source geometry.
+  const geometry = lines => lines.map(({ drawingOrder, ...line }) => line);
+  expect(geometry(saved.lines)).toEqual(geometry(data.lines));
+  expect(saved.points).toEqual(data.points);
+  await page.evaluate(data => window.__jot2dTest.loadModelForDerivedInstanceTest(data), saved);
+  const restored = await page.evaluate(() => window.__jot2dTest.hatchStateForTest());
+  expect(restored.direct).toHaveLength(2);
+  expect(restored.direct.every(hatch => hatch.valid && hatch.boundaryLoops.length === 1)).toBe(true);
+});
+
 test('blank double click discards selected fill regions', async ({ page }) => {
   const f = await page.evaluate(() => window.__jot2dTest.resetForHatchTest({ constructionBoundary: true }));
   const before = await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized.hatches.length);

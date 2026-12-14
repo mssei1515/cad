@@ -71,7 +71,7 @@ test('Selection-owned clearing is shared by the foundation and identity input an
   assert.equal(s.targets.command,command);assert.equal(b.hover.current.referenceImage,null);assert.equal(b.hover.current.block,null);
   assert.equal(f.presentation.highlight.current,null);assert.equal(f.state.scope.points[0],f.point);assert.deepEqual(f.events,[]);
   b.selection.set('points',[f.point]);const next={...f.point,id:'P2',sketchId:'S2'};
-  b.identity.selectInactive({}, {kind:'point',item:next,sketchId:'S2'});assert.equal(b.selection.points[0],next);
+  b.identity.selectInactive({}, {kind:'point',item:next,sketchId:'S2'});assert.equal(b.selection.inspection.targets[0].item,next);
   observations.push(JSON.stringify({events:f.events,selected:b.selection.points.map(p=>p.id),hover:b.hover.current.referenceImage,operands:s.targets.operands}));
  }
  assert.equal(observations[1],observations[0]);
@@ -737,7 +737,7 @@ test('Canvas-owned real scene stays cold and shares live mode, pending, targets,
  const scene=s.createSceneWithAnnotations({documentWorkspace,viewport:{scale:1},dimensionScope:read,dimensions:{placement:{defaultDimensionForTarget:()=>({})},metrics:{dimensionTextDrawingMetrics:()=>({}),dimensionTextWidth:()=>0},layout:()=>null},
   dimensionLabelForConstraint:()=>'',annotationBounds:()=>null,annotationSpatial:spatial,operandValues:{makeConstraintOperand:()=>null,operandFromReferenceTarget:()=>null}});
  const q=scene.createQueries();assert.deepEqual(calls,[]);state.ready=true;
- assert.equal(scene.policy.ordinarySelectionMode(),true);assert.equal(q.geometry.hitPoint(0,0),f.point);assert.equal(scene.hitAnnotationElement(4,5),hit);assert.deepEqual(calls.at(-1),[4,5,false]);
+ assert.equal(scene.policy.ordinarySelectionMode(),true);assert.equal(q.geometry.hitPoint(0,0),f.point);assert.equal(scene.hitAnnotationElement(4,5),hit);assert.deepEqual(calls.at(-1),[4,5,true]);
  s.pending.replace({type:'distance-value'});assert.equal(scene.policy.ordinarySelectionMode(),false);scene.hitAnnotationElement(4,5);assert.equal(calls.at(-1)[2],true);s.pending.clear();
  s.targets.begin('coincident',[]);assert.equal(scene.policy.ordinarySelectionMode(),false);s.targets.reset();b.lifecycle.setMode('point');assert.equal(scene.policy.ordinarySelectionMode(),false);b.lifecycle.setMode('select');
  const next=Object.assign(new w.GeometrySolver.Point('P2',40,50),{sketchId:'S1'});state.scope={...state.scope,points:[next]};assert.equal(q.geometry.hitPoint(0,0),null);assert.equal(q.geometry.hitPoint(40,50),next);

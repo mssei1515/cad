@@ -10,7 +10,7 @@ Hatchのspacingは画面上の概算mmで保持し、`spacing × 96 / 25.4 / vie
 
 hover／選択では線色または塗り色を一時強調する。線patternと塗りつぶしは境界まで描画して視覚的な隙間を設けず、その直後にそのHatch自身が参照する境界Geometryだけを同じAppearanceで再描画する。
 
-したがって境界線はHatchより前に置かれていても見えるが、境界でない下位GeometryはHatchに隠れ得る。作図先以外でも表示中のHatchを選択でき、所属Sketchが未ロックなら外観変更・削除できる。hoverでは所属Sketch名を表示する。
+したがって境界線はHatchより前に置かれていても見えるが、境界でない下位GeometryはHatchに隠れ得る。非アクティブSketchのHatchは閲覧専用とする。hoverでは所属Sketch名を表示する。
 
 無効境界ではpatternも塗りも描画しない。
 
@@ -26,7 +26,7 @@ Block Instanceと派生Geometry InstanceはInstance全体を1つのObjectとし�
 
 補助Geometryは初期状態では境界候補に含めない。作成・境界再指定のコマンドパレットに「補助線を境界に含める」／`Include construction geometry as boundaries`を表示し、ONの場合は同じSketchの表示中の補助Line、Circle、Arc、Splineも候補に含める。コマンド開始時はOFFとし、切替時は選択済み領域のseedから候補を再計算する。同じ面に統合された領域は1件にまとめ、成立しない領域は仮選択から除く。確定後は保存した境界参照に補助Geometryがあっても境界を解決し、再開時のOFF設定で無効にしない。
 
-非アクティブSketchは境界候補に含めない。Block Definition内の塗りつぶしはBlock Editorで作成する。実際の隙間を自動補完せず、開放境界、境界上のclick、重複区間など面を一意に決められない場合は理由を表示して作成しない。
+非アクティブSketchは境界候補に含めない。Block Definition内の塗りつぶしはBlock Editorで作成する。同一直線上で重なるLineの区間は共有境界として扱い、接する2つの矩形もそれぞれ独立した閉領域として選択できる。共有境界を取り除いて内部を結合せず、元のGeometryも変更しない。実際の隙間を自動補完せず、開放境界、境界上のclick、重複する曲線区間など面を一意に決められない場合は理由を表示して作成しない。
 
 ToolbarまたはGeometry menuから塗りつぶしを開始し、閉領域内をclickすると領域を追加し、同じ領域の再clickで解除する。離れた領域、隣接する領域、穴の内側の別領域を同時に選べる。共有境界もGeometry参照として保持する。コマンドパレットは選択領域をリストで表示し、各領域の面積と合計面積を示す。行選択で対象を強調し、Delete／Backspaceで解除する。Enterまたは「完了」で選択した全領域を1つのObject・1つのUndo単位として確定する。領域が空の場合は確定できない。確定後も同じcommandを継続し、Escまたは「キャンセル」で未確定の選択だけを破棄して選択modeへ戻る。pointer移動中は候補面を、選択済み領域は継続してpreviewする。
 
@@ -42,7 +42,7 @@ ToolbarまたはGeometry menuから塗りつぶしを開始し、閉領域内を
 
 一方、境界でない下位GeometryはHatchに隠れ得る。選択またはhoverではハッチ線色または塗り色を強調する。
 
-通常clickは共通の重なり順で最前面のObjectを優先する。Hatch自身の境界Geometryを選択できるよう、境界線幅の半分に画面上1pxを加えた帯域はHatch領域のhit対象から除外する。この帯域はzoomに依存しない選択判定だけの余裕であり、描画には適用しない。作図先以外でも表示中のHatchを選択でき、未ロックなら外観を編集できる。境界再指定は所属Sketchを明示的に作図先にして行い、自動切替しない。
+通常clickは共通の重なり順で最前面のObjectを優先する。Hatch自身の境界Geometryを選択できるよう、境界線幅の半分に画面上1pxを加えた帯域はHatch領域のhit対象から除外する。この帯域はzoomに依存しない選択判定だけの余裕であり、描画には適用しない。外観変更・削除・境界再指定には所属Sketchの有効化とロック解除が必要。
 
 Propertiesは「基本情報」に種類、ID、所属Sketch、境界状態、穴を除いた全領域の合計面積（mm²、読取専用）を、`塗りつぶし外観`／`Fill Appearance`に編集可能な種類、色、表示を出す。平行線・クロスでは角度、間隔、線幅も表示し、塗りつぶしではそれらを非表示にして0～100%の不透明度を表示する。色は線patternの線色とsolidの塗り色を兼ね、共通Color Paletteを使用する。Sketch TreeではArcの後、Blockの前へ「塗りつぶし」分類を置き、空分類は表示せず初期状態を折り畳む。Object rowはToolbarと同じSVGを使う。
 

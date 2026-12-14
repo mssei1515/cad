@@ -39,7 +39,9 @@
     function inspectionContains(item) {
       return Boolean(item && state.inspection?.targets.some(target => target.item === item));
     }
-    function selectInspection(target, sketchId, additive = false) {
+    function selectInspection({ item, category, kind }, sketchId, additive = false) {
+      const target = { item, category, kind: kind || (["point", "line", "circle", "arc", "spline"].includes(category)
+        ? "geometry" : ({ image: "referenceImage", instance: "geometryInstance" }[category] || category)) };
       const previous = state.inspection;
       if (additive && ((previous && previous.sketchId !== sketchId) || selectedElementCount() > 0 || state.constraint)) return false;
       const targets = additive && previous?.sketchId === sketchId && target.category !== "constraint"
@@ -415,6 +417,7 @@
   }
   function createScopeQuery({ canvasSelection, selectedGeometryItems }) {
     function selectionItems() {
+      if (canvasSelection.inspection) return canvasSelection.inspection.targets.map(target => target.item);
       return [...selectedGeometryItems(), ...canvasSelection.blockInstances, ...canvasSelection.geometryInstances,
         ...canvasSelection.annotations, ...canvasSelection.hatches, ...canvasSelection.referenceImages,
         ...canvasSelection.dimensionConstraints, canvasSelection.constraint, canvasSelection.arcEndpoint?.arc].filter(Boolean);

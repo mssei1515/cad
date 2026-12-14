@@ -1,4 +1,4 @@
-const { test, expect, openTestDocument, revealToolbarTool } = require('./test-fixture');
+const { test, expect, openTestDocument } = require('./test-fixture');
 
 function fixture(active = 'S2', locked = false) {
   return { version: 11, documentName: 'Sketch permissions', activeSketchId: active,
@@ -21,7 +21,10 @@ async function setup(page, data) {
   expect(result.success).toBe(true);
   await page.evaluate(() => window.__jot2dTest.fitAllGeometryForTest());
 }
-const state = page => page.evaluate(() => window.__jot2dTest.serializedModelForTest());
+const state = page => page.evaluate(() => {
+  const { savedAt, ...model } = window.__jot2dTest.serializedModelForTest();
+  return model;
+});
 const position = (page, x, y) => page.evaluate(p => window.__jot2dTest.worldClientPositionForTest(p), { x, y });
 async function selectLine(page) { const p = await position(page, 0, 0); await page.mouse.click(p.x, p.y); return p; }
 async function group(page, category) {
@@ -37,48 +40,94 @@ for (const active of ['S1', 'S2']) for (const locked of [false, true]) {
     await setup(page, fixture(active, locked));
     const before = await state(page);
     const p = await selectLine(page);
+    if (active !== 'S1') {
+      expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual([]);
+      await page.keyboard.down('Alt'); await selectLine(page); await page.keyboard.up('Alt');
+      await expect(page.locator('#propertiesPanel .properties-read-only')).toBeVisible();
+      await page.keyboard.press('Delete');
+      expect(await state(page)).toEqual(before);
+    }
+    const editable = active === 'S1' && !locked;
     await group(page, 'line');
     await expect(page.locator('.sketch-object-row[data-id="L1"]')).toHaveClass(/selected/);
     const construction = page.locator('#propertiesPanel [data-property="construction"]');
-    if (locked) await expect(construction).toBeDisabled(); else await expect(construction).toBeEnabled();
+    if (!editable) await expect(construction).toBeDisabled(); else await expect(construction).toBeEnabled();
     await construction.evaluate(input => { input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); });
-    expect((await state(page)).lines.find(l => l.id === 'L1').construction).toBe(!locked);
+    expect((await state(page)).lines.find(l => l.id === 'L1').construction).toBe(editable);
     await page.mouse.move(p.x, p.y); await page.mouse.down();
     await page.mouse.move(p.x + 25, p.y - 20, { steps: 5 }); await page.mouse.up();
     const moved = await state(page);
     expect(moved.activeSketchId).toBe(active);
     expect(moved.points.filter(p => p.sketchId === 'S2')).toEqual(before.points.filter(p => p.sketchId === 'S2'));
-    if (locked) expect(moved.points).toEqual(before.points);
+    if (!editable) expect(moved.points).toEqual(before.points);
     else {
       expect(moved.points).not.toEqual(before.points);
       const [a,b] = moved.points.filter(p => p.sketchId === 'S1');
       expect(Math.hypot(a.x-b.x,a.y-b.y)).toBeCloseTo(120, 3);
     }
     await page.keyboard.press('Delete');
-    expect((await state(page)).lines.some(l => l.id === 'L1')).toBe(locked);
+    expect((await state(page)).lines.some(l => l.id === 'L1')).toBe(!editable);
     expect((await state(page)).activeSketchId).toBe(active);
   });
 }
 
-test('other sketch dimension value solves its owner; new constraints and trim require drawing destination', async ({ page }) => {
+test('inactive dimension is read only in tree and parameters until explicit activation', async ({ page }) => {
   await setup(page, fixture());
-  await group(page, 'dimension');
-  await page.locator('.sketch-object-row[data-sketch-id="S1"][data-object-kind="constraint"]').click();
-  const expression = page.locator('#propertiesPanel [data-property="constraint-expression"]');
-  await expect(expression).toBeEnabled();
   const before = await state(page);
+  await group(page, 'dimension');
+  const row = page.locator('.sketch-object-row[data-sketch-id="S1"][data-object-kind="constraint"]');
+  await row.click();
+  const expression = page.locator('#propertiesPanel [data-property="constraint-expression"]');
+  await expect(expression).toBeDisabled();
+  await page.locator('.app-menu > summary').first().click();
+  await page.locator('#parametersBtn').click();
+  await expect(page.locator('[data-dimension-field="name"]')).toBeDisabled();
+  await expect(page.locator('[data-dimension-field="expression"]')).toBeDisabled();
+  await page.locator('#parametersCloseBtn').click();
+  expect(await state(page)).toEqual(before);
+  await page.locator('.sketchActivateBtn[data-id="S1"]').dblclick();
+  await row.click();
+  await expect(expression).toBeEnabled();
   await expression.fill('150'); await expression.press('Tab');
   const after = await state(page);
   expect(after.constraints[0].target).toBeCloseTo(150, 3);
-  expect(after.constraints[0].sketchId).toBe('S1'); expect(after.activeSketchId).toBe('S2');
+  expect(after.activeSketchId).toBe('S1');
   expect(after.points.filter(p => p.sketchId === 'S2')).toEqual(before.points.filter(p => p.sketchId === 'S2'));
-  await group(page, 'line'); await page.locator('.sketch-object-row[data-id="L1"]').click();
-  await page.locator('[data-constraint="distance"]').click();
-  await expect(page.locator('#hint')).toContainText(/作図先|drawing sketch/);
-  await revealToolbarTool(page, '#toolTrim'); await page.locator('#toolTrim').click();
-  await expect(page.locator('#hint')).toContainText(/作図先|drawing sketch/);
-  expect((await state(page)).constraints).toEqual(after.constraints);
-  expect((await state(page)).lines).toEqual(after.lines);
+});
+
+test('shared parameter rename and value changes still propagate to inactive dimensions', async ({ page }) => {
+  const data = fixture();
+  data.parameters = [{ name: 'width', expression: '120' }];
+  data.constraints[0].expression = '"width"';
+  await setup(page, data);
+  await page.locator('.app-menu > summary').first().click();
+  await page.locator('#parametersBtn').click();
+  const name = page.locator('[data-parameter-field="name"]');
+  await name.fill('span'); await name.press('Tab');
+  const expression = page.locator('[data-parameter-field="expression"]');
+  await expression.fill('150'); await expression.press('Tab');
+  await expect(page.locator('[data-dimension-field="expression"]')).toBeDisabled();
+  await page.locator('#applyParametersBtn').click();
+  await expect(page.locator('#parameterDialogError')).toBeHidden();
+  const after = await state(page);
+  expect(after.activeSketchId).toBe('S2');
+  expect(after.constraints[0]).toMatchObject({ sketchId: 'S1', expression: '"span"', target: 150 });
+  const [a, b] = after.points.filter(point => point.sketchId === 'S1');
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(150, 3);
+});
+
+test('overlapping lines use active selection and Alt inspection independently', async ({ page }) => {
+  const data = fixture();
+  data.points.forEach(point => { point.y = 0; });
+  await setup(page, data);
+  const before = await state(page);
+  const p = await selectLine(page);
+  await expect(page.locator('#propertiesPanel')).toContainText('L2');
+  await page.keyboard.down('Alt'); await page.mouse.click(p.x, p.y); await page.keyboard.up('Alt');
+  await expect(page.locator('#propertiesPanel')).toContainText('L1');
+  await expect(page.locator('#propertiesPanel [data-property="construction"]')).toBeDisabled();
+  await page.keyboard.press('Delete');
+  expect(await state(page)).toEqual(before);
 });
 
 test('lock persists through reload and undo; locked destination rejects creation and paste', async ({ page }) => {
@@ -102,7 +151,7 @@ test('selection does not redirect paste or new drawing and additive selection st
   await setup(page, fixture()); await selectLine(page);
   const other = await position(page, 0,60);
   await page.keyboard.down('Control'); await page.mouse.click(other.x,other.y); await page.keyboard.up('Control');
-  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual(['L1']);
+  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual(['L2']);
   await page.keyboard.press('Control+c'); await page.keyboard.press('Control+v');
   let data=await state(page);
   expect(data.activeSketchId).toBe('S2'); expect(data.lines.filter(l=>l.sketchId==='S1')).toHaveLength(1);
@@ -152,7 +201,7 @@ test('sketch rename lives in the context menu and does not change drawing destin
   await setup(page, fixture());
   const row = page.locator('.sketch-item[data-id="S1"]');
   await row.locator('.sketchActivateBtn').click({ button: 'right' });
-  await expect(page.locator('#sketchContextMenu [data-context-action="sketch-edit"]')).toHaveText('作図先');
+  await expect(page.locator('#sketchContextMenu [data-context-action="sketch-edit"]')).toHaveText('有効化');
   page.once('dialog', dialog => dialog.accept('Renamed source'));
   await page.locator('#sketchContextMenu [data-context-action="sketch-rename"]').click();
   expect((await state(page)).activeSketchId).toBe('S2');

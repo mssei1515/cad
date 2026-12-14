@@ -87,12 +87,13 @@
       return pointInExpandedBox(localX, localY, textHitBox(window.AnnotationRenderer.displayText(element || {}, formatDisplayNumber), geometry?.x, geometry?.y, fontSize, style.textAlign), padding);
     }
 
-    function hitAnnotationElement(x, y, { activeOnly = true } = {}) {
+    function hitAnnotationElement(x, y, { activeOnly = true, excludeSketchId } = {}) {
       const threshold = 12 / viewportScale();
       const annotations = allAnnotations();
       for (let i = annotations.length - 1; i >= 0; i--) {
         const element = annotations[i];
         if (!element || !isVisibleValue(element.visible) || !isVisibleSketchId(element.sketchId)) continue;
+        if (excludeSketchId && element.sketchId === excludeSketchId) continue;
         if (activeOnly && element.sketchId !== activeSketchId()) continue;
         const layout = annotationTextLayout(element);
         if (layout && element.anchorPosition && !element.blockProjection && hypot2(x - layout.anchorX, y - layout.anchorY) <= 6 / viewportScale()) return { element, type: element.type, part: "anchor" };

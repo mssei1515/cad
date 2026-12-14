@@ -139,7 +139,8 @@ test('scene stages defer reads and keep current mode, scope, scale and source id
   const f = sceneFixture(), { state, queries, scene } = f;
   assert.ok(Object.isFrozen(scene)); assert.ok(Object.isFrozen(queries));
   const p = f.point('P', 8, 0, 'S2'); state.scope.points.push(p);
-  assert.equal(queries.geometry.hitPoint(0, 0), p);
+  assert.equal(queries.geometry.hitPoint(0, 0), null);
+  assert.equal(queries.geometry.hitSketchIdentityElement(0, 0, { allowInactiveGeometry: true }).item, p);
   state.scale = 2; assert.equal(queries.geometry.hitPoint(0, 0), null); state.scale = 1;
   for (const field of ['pending', 'command']) {
     state[field] = {}; assert.equal(scene.policy.ordinarySelectionMode(), false); assert.equal(queries.geometry.hitPoint(0, 0), null); state[field] = null;
@@ -156,7 +157,7 @@ test('scene dimension queries keep their separate live scope, receiver and expli
   const f = sceneFixture(), { state, queries } = f;
   const target = { layout: { text: { x: 0, y: 0 }, hitA: { x: -10, y: 0 }, hitB: { x: 10, y: 0 } } };
   const constraint = { id: 'D', sketchId: 'S2', target, dimension: {} }; state.dimensionScope.constraints.push(constraint);
-  assert.equal(queries.dimensions.hitDimension(0, 0).constraint, constraint);
+  assert.equal(queries.dimensions.hitDimension(0, 0), null);
   assert.equal(queries.geometry.hitSketchIdentityElement(0, 0).item, constraint);
   state.mode = 'line'; assert.equal(queries.dimensions.hitDimension(0, 0), null);
   assert.equal(queries.dimensions.hitDimension(0, 0, { activeOnly: false }).constraint, constraint);
@@ -171,7 +172,7 @@ test('scene regions and identity forward inactive options and annotation argumen
   const f = sceneFixture(), { state, queries } = f;
   const hatch = { id: 'H', sketchId: 'S2', x: 100 }, image = { id: 'I', sketchId: 'S2', x: 200, y: 0, pixelWidth: 10, pixelHeight: 10 };
   state.scope.hatches.push(hatch); state.scope.referenceImages.push(image);
-  assert.equal(queries.regions.hitHatchAt(100, 0), hatch); assert.equal(queries.regions.hitReferenceImageAt(200, 0), image);
+  assert.equal(queries.regions.hitHatchAt(100, 0), null); assert.equal(queries.regions.hitReferenceImageAt(200, 0), null);
   state.mode = 'line'; assert.equal(queries.regions.hitHatchAt(100, 0), null); assert.equal(queries.regions.hitReferenceImageAt(200, 0), null);
   assert.equal(queries.geometry.hitSketchIdentityElement(100, 0, { allowInactiveGeometry: true }).item, hatch);
   assert.deepEqual(state.annotationArgs.slice(0, 2), [100, 0]); assert.equal(state.annotationArgs[2].activeOnly, false);
@@ -290,14 +291,15 @@ test('context query shares live scope and visibility while preserving point and 
   const query = queries.createContextQuery({ editedFitPoints: () => state.edited, canvasContextAnnotationHit: () => null });
   assert.deepEqual(calls, []); assert.deepEqual(state.reads, []); state.ready = true;
   const explicit = f.point('explicit', 0, 0, 'S2'), endpoint = f.point('endpoint', 4, 0, 'S2');
-  state.scope.points.push(explicit, endpoint); state.mode = 'line'; state.pending = {}; state.locked = true;
+  state.scope.points.push(explicit, endpoint); state.locked = true;
+  assert.equal(query.candidatesAt({ x: 0, y: 0 }).length, 0); state.active = 'S2';
   assert.deepEqual(Array.from(query.candidatesAt({ x: 0, y: 0 }), target => target.item), [explicit, endpoint]);
   assert.deepEqual(calls, ['explicit','explicit','endpoint']);
   state.edited = [endpoint]; assert.equal(query.candidatesAt({ x: 0, y: 0 })[0].item, endpoint);
   assert.equal(query.candidatesAt({ x: 0, y: 0 }).length, 1);
   state.scale = 10; assert.deepEqual(Array.from(query.candidatesAt({ x: 0, y: 0 }), target => target.item), [explicit]);
   state.hidden = true; assert.equal(query.candidatesAt({ x: 0, y: 0 }).length, 0); state.hidden = false;
-  const next = f.point('next', 0, 0); state.scope = f.empty(); state.scope.points.push(next);
+  state.active = 'S1'; const next = f.point('next', 0, 0); state.scope = f.empty(); state.scope.points.push(next);
   assert.equal(query.candidatesAt({ x: 0, y: 0 })[0].item, next);
   const error = new Error('scope failed'); state.error = error;
   assert.throws(() => query.candidatesAt({ x: 0, y: 0 }), actual => actual === error);
@@ -320,6 +322,7 @@ test('context query keeps Document scope and shares dimension layout, projection
   const pointer = { x: 0, y: 0 }, hit = { distance: 0 }, error = new Error('annotation failed');
   const query = queries.createContextQuery({ editedFitPoints: () => null,
     canvasContextAnnotationHit(item, point) { assert.equal(item, annotation); assert.equal(point, pointer); if (state.failAnnotation) throw error; return hit; } });
+  assert.equal(query.candidatesAt(pointer).length, 0); state.active = 'S2';
   const candidates = query.candidatesAt(pointer);
   assert.deepEqual(Array.from(candidates, candidate => candidate.item), [constraint, annotation, block, instance, image]);
   assert.equal(candidates[1].hit, hit); assert.deepEqual(calls, [instance]);
@@ -451,7 +454,7 @@ test("Workspace hit scene propagates constructor, scope and notification errors 
 
 
 function annotationPolicyFixture(composed, { real = false, failAt = null, probe = {} } = {}) {
- const w=sandbox.window,original=w.GeometryHitQuery;let owners,spatial,ordinarySelectionMode,captured;
+ const w=sandbox.window,original=w.GeometryHitQuery;let owners,spatial,captured;
  probe.rawCalls=[];probe.error=new Error(failAt||'annotation hit');
  w.GeometryHitQuery={...original,createScopePolicy(input){if(failAt==='policy')throw probe.error;return original.createScopePolicy(input);},
   create(input){captured=input;if(failAt==='geometry')throw probe.error;return original.create(input);}};
@@ -478,28 +481,28 @@ function annotationPolicyFixture(composed, { real = false, failAt = null, probe 
   }
   if(composed)return w.CanvasHitInteraction.createSceneWithAnnotationsForWorkspace({...owners,annotationSpatial:spatial});
   const {hitAnnotationElement:queryAnnotationElement}=spatial;
-  function hitAnnotationElement(x,y,options={}){return queryAnnotationElement(x,y,{activeOnly:!ordinarySelectionMode(),...options});}
-  const scene=w.CanvasHitInteraction.createSceneForWorkspace({...owners,hitAnnotationElement});ordinarySelectionMode=scene.policy.ordinarySelectionMode;
+  function hitAnnotationElement(x,y,options={}){return queryAnnotationElement(x,y,{activeOnly:true,...options});}
+  const scene=w.CanvasHitInteraction.createSceneForWorkspace({...owners,hitAnnotationElement});
   return Object.freeze({...scene,hitAnnotationElement});
  });}finally{w.GeometryHitQuery=original;}
  return {...f,probe,spatial,captured};
 }
 
-test('annotation scene policy preserves bare query, argument narrowing, live policy order and caller option overrides',()=>{
+test('annotation scene policy preserves bare query, argument narrowing, active-only defaults and caller option overrides',()=>{
  const traces=[];
  for(const composed of [false,true,'prepared','authoring']){
   const f=annotationPolicyFixture(composed),hit=f.scene.hitAnnotationElement,marker={},symbol=Symbol('option');f.state.hitResult=marker;
-  assert.equal(Object.isFrozen(f.scene),true);assert.equal(hit(1,2,undefined,'ignored'),marker);assert.equal(f.probe.rawCalls.at(-1).length,3);assert.equal(f.probe.rawCalls.at(-1)[2].activeOnly,false);
-  assert.deepEqual(f.state.reads,['mode','pending','command','raw']);
-  f.state.mode='line';f.state.reads=[];hit(1,2);assert.equal(f.probe.rawCalls.at(-1)[2].activeOnly,true);assert.deepEqual(f.state.reads,['mode','raw']);
-  f.state.mode='select';f.state.pending={};f.state.reads=[];hit(1,2);assert.deepEqual(f.state.reads,['mode','pending','raw']);
+  assert.equal(Object.isFrozen(f.scene),true);assert.equal(hit(1,2,undefined,'ignored'),marker);assert.equal(f.probe.rawCalls.at(-1).length,3);assert.equal(f.probe.rawCalls.at(-1)[2].activeOnly,true);
+  assert.deepEqual(f.state.reads,['raw']);
+  f.state.mode='line';f.state.reads=[];hit(1,2);assert.equal(f.probe.rawCalls.at(-1)[2].activeOnly,true);assert.deepEqual(f.state.reads,['raw']);
+  f.state.mode='select';f.state.pending={};f.state.reads=[];hit(1,2);assert.deepEqual(f.state.reads,['raw']);
   f.state.pending=null;f.state.command={};hit(1,2);assert.equal(f.probe.rawCalls.at(-1)[2].activeOnly,true);f.state.command=null;
   const options={get activeOnly(){f.state.reads.push('option');return true;},[symbol]:marker};f.state.reads=[];hit(3,4,options);
-  assert.deepEqual(f.state.reads,['mode','pending','command','option','raw']);assert.equal(f.probe.rawCalls.at(-1)[2][symbol],marker);assert.equal(f.probe.rawCalls.at(-1)[2].activeOnly,true);
-  f.state.reads=[];assert.equal(f.captured.hitAnnotationElement(3,4,{activeOnly:false}),marker);assert.deepEqual(f.state.reads,['mode','pending','command','raw']);
+  assert.deepEqual(f.state.reads,['option','raw']);assert.equal(f.probe.rawCalls.at(-1)[2][symbol],marker);assert.equal(f.probe.rawCalls.at(-1)[2].activeOnly,true);
+  f.state.reads=[];assert.equal(f.captured.hitAnnotationElement(3,4,{activeOnly:false}),marker);assert.deepEqual(f.state.reads,['raw']);
   f.spatial.hitAnnotationElement=()=>assert.fail('raw query reference is captured once');assert.equal(hit(1,2,null),marker);
-  f.state.reads=[];f.state.error=f.probe.error;assert.throws(()=>hit(1,2,options),error=>error===f.probe.error);assert.deepEqual(f.state.reads,['mode']);f.state.error=null;
-  f.state.reads=[];assert.throws(()=>hit(1,2,{get activeOnly(){throw f.probe.error;}}),error=>error===f.probe.error);assert.deepEqual(f.state.reads,['mode','pending','command']);
+  f.state.reads=[];f.state.error=f.probe.error;assert.equal(hit(1,2,options),marker);assert.deepEqual(f.state.reads,['option','raw']);f.state.error=null;
+  f.state.reads=[];assert.throws(()=>hit(1,2,{get activeOnly(){throw f.probe.error;}}),error=>error===f.probe.error);assert.deepEqual(f.state.reads,[]);
   f.state.rawFailure=true;assert.throws(()=>hit(1,2),error=>error===f.probe.error);
   traces.push(JSON.stringify(f.probe.rawCalls.map(args=>[args[0],args[1],args[2].activeOnly])));
  }
@@ -512,10 +515,10 @@ test('annotation scene policy retains actual annotation identities and scope acr
   const f=annotationPolicyFixture(composed,{real:true}),active={id:'A1',type:'text',text:'active',sketchId:'S1'},inactive={id:'A2',type:'text',text:'inactive',sketchId:'S2'};
   f.state.scope.annotations.push(active,inactive);const picks=[];
   const pick=(options,expected)=>{const hit=f.scene.hitAnnotationElement(0,0,options);assert.equal(hit?.element,expected);if(hit)assert.equal(hit.part,'label');picks.push(hit?.element.id||null);};
-  pick(undefined,inactive);pick({activeOnly:true},active);pick({activeOnly:undefined},active);
+  pick(undefined,active);pick({activeOnly:true},active);pick({activeOnly:undefined},active);
   for(const field of ['pending','command']){f.state[field]={};pick(undefined,active);pick({activeOnly:false},inactive);f.state[field]=null;}
   f.state.mode='line';pick(undefined,active);f.state.active='S2';pick(undefined,inactive);f.state.mode='select';f.state.locked=true;pick(undefined,inactive);
-  inactive.visible=false;pick(undefined,active);inactive.visible=true;f.state.hiddenIds=['S2'];pick(undefined,active);f.state.hiddenIds=[];
+  inactive.visible=false;pick(undefined,undefined);inactive.visible=true;f.state.hiddenIds=['S2'];pick(undefined,undefined);f.state.hiddenIds=[];
   f.state.scope=f.empty();pick(undefined,undefined);f.state.scope.annotations.push(inactive);pick(undefined,inactive);
   traces.push(JSON.stringify(picks));
  }
@@ -531,11 +534,11 @@ test('prepared image hit uses the same live regions, order, bounds and scope pol
  const first={id:'I1',sketchId:'S1',x:0,y:0,rotation:Math.PI/2,scale:2,pixelWidth:20,pixelHeight:10};
  const last={...first,id:'I2',sketchId:'S2',locked:true};f.state.scope.referenceImages=[first,last];
  function pick(x,y,options,expected){assert.equal(hit(x,y,options),expected);assert.equal(f.queries.regions.hitReferenceImageAt(x,y,options),expected);}
- pick(0,20,undefined,last);pick(0,20.1,undefined,null);f.state.mode='line';pick(0,0,undefined,first);
+ pick(0,20,undefined,first);pick(0,20.1,undefined,null);f.state.mode='line';pick(0,0,undefined,first);
  pick(0,0,{activeOnly:false},last);f.state.mode='select';f.state.pending={};pick(0,0,undefined,first);
  f.state.pending=null;f.state.command={};pick(0,0,undefined,first);f.state.command=null;
  last.visible=false;pick(0,0,undefined,first);last.visible=true;f.state.hidden=true;pick(0,0,undefined,null);f.state.hidden=false;
- f.state.scope=f.empty();pick(0,0,undefined,null);f.state.scope.referenceImages.push(last);pick(0,0,undefined,last);
+ f.state.scope=f.empty();pick(0,0,undefined,null);f.state.scope.referenceImages.push(last);pick(0,0,undefined,null);pick(0,0,{activeOnly:false},last);
  assert.throws(()=>hit(0,0,null),error=>error.name==='TypeError');
  const failure=new Error('live query');f.state.error=failure;assert.throws(()=>hit(0,0),error=>error===failure);
  assert.equal(f.state.scope.referenceImages[0],last);
