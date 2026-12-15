@@ -21,13 +21,13 @@
       if (target.owningSketchLabel) {
         const ownership = document.createElement("p");
         ownership.className = "properties-sketch-ownership";
-        ownership.textContent = `${applicationText("所属スケッチ", "Owning sketch")}: ${target.owningSketchLabel} / ${applicationText("アクティブスケッチ", "Active sketch")}: ${target.drawingSketchLabel}`;
+        ownership.textContent = `${applicationText("所属スケッチ", "Owning sketch")}: ${target.owningSketchLabel} / ${target.drawingSketchLabel ? `${applicationText("アクティブスケッチ", "Active sketch")}: ${target.drawingSketchLabel}` : applicationText("全体表示", "Overview")}`;
         panel.prepend(ownership);
       }
       prepareAffixInputs(panel);
       localizeApplicationUI(panel);
       if (target.readOnly) {
-        panel.insertAdjacentHTML("afterbegin", `<p class="properties-read-only">${target.locked ? applicationText("ロック中：編集するには所属スケッチのロックを解除してください", "Locked: unlock the owning sketch to edit") : applicationText("閲覧専用：編集するには所属スケッチを有効化してください", "Read only: activate the owning sketch to edit")}</p>`);
+        panel.insertAdjacentHTML("afterbegin", `<p class="properties-read-only">${target.locked ? applicationText("ロック中：編集するには所属スケッチのロックを解除してください", "Locked: unlock the owning sketch to edit") : applicationText("閲覧専用：スケッチツリーで所属スケッチの「編集」を選んでください", "Read only: choose Edit for the owning sketch")}</p>`);
         for (const control of panel.querySelectorAll("input, select, textarea, button")) control.disabled = true;
       }
       if (target.kind === "sketch" && target.active) {

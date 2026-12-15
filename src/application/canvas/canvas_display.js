@@ -115,7 +115,7 @@
           elementSketchId: sketches.elementSketchId, readPending: () => pending.current,
         });
         const sketchStyle = window.GeometryPresentation.createSketchStyle({
-          dimInactive: () => viewState.dimInactiveSketches && !exportRenderer.frame,
+          dimInactive: () => viewState.dimInactiveSketches && !exportRenderer.frame && !sketches.isOverview(),
           sketchHasSolveError: solveState.hasError, elementSketchId: sketches.elementSketchId, sketchRelationOfElement: sketches.sketchRelationOfElement,
           constraintStatusOf: analysis.statusOf, isVisibleSketchElement: readServices.geometryAppearance.isVisibleSketchElement, isActiveSketchElement: sketches.isActiveSketchElement,
         });

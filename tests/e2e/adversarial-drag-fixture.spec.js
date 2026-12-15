@@ -1,4 +1,4 @@
-const { test, expect, openTestDocument } = require("./test-fixture");
+const { test, expect, importForEditing, openTestDocument } = require("./test-fixture");
 const fs = require("fs");
 const path = require("path");
 
@@ -101,7 +101,7 @@ test("adversarial mixed-scale fixture is completely constrained", async ({ page 
   });
 
   await openTestDocument(page);
-  const imported = await page.evaluate((data) => window.__jot2dTest.importDocumentNameFixture(data, "意地悪ドラッグ完全拘束.json"), fixture);
+  const imported = await importForEditing(page, fixture, "意地悪ドラッグ完全拘束.json");
   const analysis = await page.evaluate(() => window.__jot2dTest.constraintAnalysisForTest());
   const duplicateLabels = await page.locator(".constraint-item.duplicate").allTextContents();
 

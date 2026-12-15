@@ -27,7 +27,7 @@
           parentDefinitionId: null,
           origin: { x: Number(rawDefinition.origin?.x) || 0, y: Number(rawDefinition.origin?.y) || 0 },
           sketches: definitionSketches,
-          activeSketchId: normalizeDefinitionSketchId(rawDefinition.activeSketchId),
+          activeSketchId: rawDefinition.activeSketchId === ROOT_SKETCH_ID ? ROOT_SKETCH_ID : normalizeDefinitionSketchId(rawDefinition.activeSketchId),
           parameters: Array.isArray(rawDefinition.parameters) ? rawDefinition.parameters.map((parameter) => ({ name: String(parameter?.name || ""), expression: normalizeLoadedExpression(parameter?.expression) })) : [],
           nextDimensionParameterIndex: Number(rawDefinition.nextDimensionParameterIndex) || 1,
           points,

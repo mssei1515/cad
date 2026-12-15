@@ -19,6 +19,25 @@ function fixture() {
   return { query, model: () => model, scope: value => { model = value; }, zoom: value => { scale = value; } };
 }
 
+test('overview follows visible coincident joint sources without targeting unrelated or projected points', () => {
+  const a = point('A', 5, 4), b = Object.assign(point('B', 5, 4), { sketchId: 'S2' });
+  const c = Object.assign(point('C', 5, 4), { sketchId: 'S3' });
+  const link = (p1, p2, sketchId, referenceSketchId) => Object.assign(new sandbox.window.GeometrySolver.CoincidentConstraint(p1, p2),
+    { sketchId, referenceSketchId, reference: true });
+  const model = { ...empty(), points: [a, b, c], constraints: [link(a, b, 'S2', 'S1'), link(c, b, 'S3', 'S2')] };
+  const query = sandbox.window.GeometryHitQuery.create({ currentScope: () => model, viewportScale: () => 4,
+    isVisibleSketchElement: item => item.visible !== false });
+  const target = () => query.overviewDragTarget(c, { kind: 'point', item: c }).item;
+  assert.equal(target(), a);
+  a.visible = false; assert.equal(target(), b);
+  a.visible = true; a.x = 20; assert.equal(target(), b);
+  a.x = 5; model.points.shift(); assert.equal(target(), b);
+  model.constraints[1].enabled = false; assert.equal(target(), c);
+  for (const kind of ['dimension', 'annotation', 'image', 'hatch', 'instance']) {
+    assert.equal(query.overviewDragTarget(c, { kind, item: c }), null);
+  }
+});
+
 test('disabled Block rotation handles never inspect scope or coordinates', () => {
   const fail = () => { throw new Error('unexpected scene read'); };
   const query = sandbox.window.GeometryHitQuery.createInstances({ currentScope: fail, viewportScale: fail,

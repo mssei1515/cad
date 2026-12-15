@@ -14,7 +14,7 @@ function fixture({ root = false, selected = false, creationLookup } = {}) {
   const handle = { addEventListener: (name, callback) => { handlers[name] = callback; },
     setAttribute: (name, value) => { attrs[name] = value; }, setPointerCapture: () => {} };
   const view = sandbox.window.SketchTreeView.create({
-    document: { getElementById: id => creationLookup && ['addSketchBtn','addChildSketchBtn'].includes(id) ? creationLookup(id) : id === 'sketchList' ? list : label }, sketchOverlay: overlay, sketchOverlayResizeHandle: handle,
+    document: { getElementById: id => creationLookup && ['finishSketchBtn','addSketchBtn','addChildSketchBtn'].includes(id) ? creationLookup(id) : id === 'sketchList' ? list : label }, sketchOverlay: overlay, sketchOverlayResizeHandle: handle,
     getScopeKey: () => scope, currentScope: () => ({ sketches: [sketch] }), ensureSketchState() {}, isRootSketch: () => root, selectedSketchId: () => selected ? "S1" : null,
     activeSketchId: () => 'S1', applicationText: (_ja, en) => en, escapeHtml: String,
     objects: { index: () => new Map([['S1', { point: [{ id: 'P1' }], line: [], circle: [], arc: [], spline: [], hatch: [], image: [], block: [], instance: [], constraint: [], annotation: [] }]]), row: () => '<point-row>', selected: () => false, hovered: () => false, summary: () => '' },
@@ -55,7 +55,7 @@ test('active markers do not imply selection and click routes include explicit ac
   assert.ok(f.list.innerHTML.includes('sketch-active-label'));
   assert.ok(f.list.innerHTML.includes('Active</span>'));
   assert.ok(f.list.innerHTML.includes('sketchEditBtn'));
-  assert.ok(f.list.innerHTML.includes('Activate'));
+  assert.ok(f.list.innerHTML.includes('title="Edit"'));
   assert.ok(f.list.innerHTML.includes('aria-current="true" aria-pressed="false"'));
   assert.ok(f.list.innerHTML.includes('double-click or Alt+Enter'));
 });
@@ -73,10 +73,10 @@ test('selected active Sketch keeps its editing marker but hides Edit; Root never
 
 test('Sketch creation binding preserves lookup/registration order, relation, return values, exceptions and absent buttons',()=>{
   const trace=[],handlers={},result={},state={failure:null};
-  const buttons=Object.fromEntries(['addSketchBtn','addChildSketchBtn'].map(id=>[id,{addEventListener(type,handler){assert.equal(type,'click');trace.push(['bind',id]);handlers[id]=handler;}}]));
+  const buttons=Object.fromEntries(['finishSketchBtn','addSketchBtn','addChildSketchBtn'].map(id=>[id,{addEventListener(type,handler){assert.equal(type,'click');trace.push(['bind',id]);handlers[id]=handler;}}]));
   const f=fixture({creationLookup:id=>{trace.push(['lookup',id]);return buttons[id];}});assert.deepEqual(trace,[]);
   function createSketch(relation){'use strict';assert.equal(this,undefined);trace.push(['create',relation]);if(state.failure)throw state.failure;return result;}
-  f.view.bindCreation(createSketch);assert.deepEqual(trace,[['lookup','addSketchBtn'],['bind','addSketchBtn'],['lookup','addChildSketchBtn'],['bind','addChildSketchBtn']]);
+  f.view.bindCreation(createSketch);assert.deepEqual(trace,[['lookup','finishSketchBtn'],['bind','finishSketchBtn'],['lookup','addSketchBtn'],['bind','addSketchBtn'],['lookup','addChildSketchBtn'],['bind','addChildSketchBtn']]);
   trace.length=0;assert.equal(handlers.addSketchBtn({}),result);assert.equal(handlers.addChildSketchBtn({}),result);assert.deepEqual(trace,[['create','sibling'],['create','child']]);
   const marker=new Error('create');state.failure=marker;assert.throws(()=>handlers.addChildSketchBtn({}),error=>error===marker);
   const missing=fixture({creationLookup:()=>null});assert.doesNotThrow(()=>missing.view.bindCreation(createSketch));

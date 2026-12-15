@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   function create({ currentScope, sketches, ids, selection, geometryReads, projections, constraintReferences,
-    clearInteractionForSketchChange, clearSelection, applicationText, setHint, updateUI, draw, recordHistory,
+    clearInteractionForSketchChange, clearSelection, applicationText, setHint, updateUI, draw, recordHistory, rememberSketchMode,
     promptName, effectiveAppearanceForElement, clearTreeHover, clearSnap, guardEdit, prepareLockToggle, prepareMove, readEditingScope: defaultReadEditingScope }) {
     const { ensureSketchState, activeSketch, activeSketchId, sketchById, childSketchesOf, sketchName,
       descendantSketchIds, constraintSketchId, elementSketchId, isReferenceSourceSketchId } = sketches;
@@ -10,7 +10,7 @@
     const { constraintGraphNodes, geometryInstanceDependencyRefs } = constraintReferences;
     const command = window.SketchCommand.create({
       currentScope, ensureSketchState, activeSketch, activeSketchId, sketchById, childSketchesOf, sketchName,
-      nextSketchId: () => ids.allocate("sketch"), clearInteractionForSketchChange, setHint, updateUI, draw, recordHistory,
+      nextSketchId: () => ids.allocate("sketch"), clearInteractionForSketchChange, setHint, updateUI, draw, recordHistory, rememberSketchMode,
       promptName, effectiveAppearanceForElement, clearTreeHover, clearSnap, guardEdit, applicationText, prepareLockToggle,
     });
     function createMove(options) {
@@ -68,7 +68,7 @@
     }
     return Object.freeze({ command, createMove, createMoveWithInput, createDeletion, createTree });
   }
-  function createForInteraction({ documentWorkspace, readServices, interaction, sessions, constraintTargets, valueInput, presentation, constraintReferences, recordHistory,
+  function createForInteraction({ documentWorkspace, readServices, interaction, sessions, constraintTargets, valueInput, presentation, constraintReferences, recordHistory, rememberSketchMode,
     clearSelection, clearSnap, updateToolbar, resetSketchMove, resetGeometryDrag, resetDimensionDrag, referenceImage, selectionRectangle,
     projection, instances, instanceSources, clearInteractionForSketchChange, promptName, clearTreeHover }) {
     const { workspace, sketches, documentIds: ids } = documentWorkspace;
@@ -79,7 +79,7 @@
       referenceImage, selectionRectangle, drawing, pending: sessions.pending, constraint: sessions.targets, projection, instances, instanceSources, hover,
       clearPointer: sessions.pointer.clearLastPointer, hideValueInput: valueInput.hide, clearSnap, selectMode, updateToolbar });
     const editing = create({ currentScope: workspace.current, sketches, ids, selection, geometryReads: readServices.reads, projections: readServices.projections, constraintReferences,
-      clearInteractionForSketchChange, clearSelection, applicationText, setHint, updateUI, draw, recordHistory, promptName,
+      clearInteractionForSketchChange, clearSelection, applicationText, setHint, updateUI, draw, recordHistory, rememberSketchMode, promptName,
       effectiveAppearanceForElement: readServices.geometryAppearance.effectiveAppearanceForElement, clearTreeHover, clearSnap, guardEdit,
       prepareLockToggle: () => { sessions.pending.cancel(""); constraintTargets.cancel(""); exitDrawMode(); },
       prepareMove: () => { constraintTargets.cancel(""); sessions.pending.cancel(""); exitDrawMode(); hover.clear(); },

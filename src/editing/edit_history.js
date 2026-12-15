@@ -37,6 +37,10 @@
       undoSnapshots = [capture()];
       redoSnapshots = [];
     }
+    // Navigation can change the current snapshot without creating an edit or clearing Redo.
+    function updateCurrent(transform) {
+      if (undoSnapshots.length) undoSnapshots[undoSnapshots.length - 1] = transform(undoSnapshots.at(-1));
+    }
     // A canceled transient operation may remove only its own committed snapshot.
     function discardLatest(expectedSnapshot) {
       if (undoSnapshots.length <= 1 || undoSnapshots.at(-1) !== expectedSnapshot) return false;
@@ -48,7 +52,7 @@
       record: () => record(protocol(), limit),
       undo: () => undo(protocol()),
       redo: () => redo(protocol()),
-      reset, discardLatest, recordLabel,
+      reset, discardLatest, updateCurrent, recordLabel,
       get currentSnapshot() { return undoSnapshots.at(-1); },
       get undoCount() { return undoSnapshots.length; },
       get redoCount() { return redoSnapshots.length; },

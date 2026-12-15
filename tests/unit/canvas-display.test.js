@@ -486,7 +486,7 @@ function sceneFixture(fromEditing = false, configure = null) {
   let scene, editing;
   if (fromEditing) {
     Object.assign(state, { mode:'select', operands:[], command:null, pending:null, panel:null, status:'under', sourceRefs:[], projected:[], reference:null });
-    Object.assign(sketches, { isActiveSketchElement:active, isReferenceSourceSketchId:id=>id==='S0', sketchRelationOfElement:item=>active(item)?'active':'inactive' });
+    Object.assign(sketches, { isOverview:()=>state.active==='ROOT', isActiveSketchElement:active, isReferenceSourceSketchId:id=>id==='S0', sketchRelationOfElement:item=>active(item)?'active':'inactive' });
     const { Point, commandTargets, sketchStyle, canvasSelection, canvasHover, pointUsage, resolvedLoopBounds, hatchAppearanceForDisplay, ...common } = sceneOptions;
     const solveState=sceneWindow.SketchSolving.createState();
     const interaction={selection:canvasSelection,hover:canvasHover,pointUsage,lifecycle:{readMode:()=>{read('mode');return state.mode;}}};

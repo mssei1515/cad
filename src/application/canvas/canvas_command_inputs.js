@@ -61,6 +61,21 @@
       capturePointer, setHint, applicationText, updateGeometrySelectionUI, draw,
     });
 
+    function beginOverviewDrag(event, pointer, hit) {
+      if (!sceneQueries?.isOverview?.()) return false;
+      const target = sceneQueries.geometry.overviewDragTarget(pointer, hit);
+      if (!target && !hit) return false;
+      clearSelection();
+      if (target) {
+        const plan = buildDragSession(target.kind, target.item, pointer);
+        if (plan) geometryDrag.begin(event, plan);
+        else setHint(applicationText("固定またはロックされた図形は動かせません", "Fixed or locked geometry cannot be moved"));
+      }
+      updateGeometrySelectionUI();
+      draw();
+      return true;
+    }
+
     const inputs = Object.freeze({ instance: instanceCommandInput, annotation: annotationCommandInput, constraint: constraintCommandInput, drawing: drawingCommandInput, selection: canvasSelectionInteraction });
     function bindPointer(pointer, { canvasNavigation, drawingPreview, recordHistory, referenceImageInteraction,
       dimensionDrag = dimensionDragging?.command, pointerHover, updateHatchPreview, updateFilletRadiusPlacement, updatePendingDistanceRetargetHover,
@@ -69,7 +84,7 @@
         selectionRectangle, annotationDrag, referenceImageInteraction, dimensionDrag, geometryDrag, pointerHover,
         getMode: readMode, getPendingCommand: readPending, getPendingConstraintCommand: readPendingConstraint,
         updateHatchPreview, updateFilletRadiusPlacement, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
-        press: { ...press, activation: { ...press.activation, selection: canvasSelection },
+        press: { ...press, beginOverviewDrag, activation: { ...press.activation, selection: canvasSelection },
           worldPoint: viewport.canvasPoint, screenPoint: viewport.canvasScreenPoint, inputs } });
     }
     function bindPointerForEditing(pointer, { canvasNavigation, drawingPreview, recordHistory, referenceImageInteraction, pointerHover,

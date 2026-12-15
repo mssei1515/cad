@@ -1,4 +1,4 @@
-const { test, expect, openTestDocument, completeBlockEdit, revealToolbarTool } = require("./test-fixture");
+const { test, expect, importForEditing, openTestDocument, completeBlockEdit, revealToolbarTool } = require("./test-fixture");
 const { execFileSync } = require("child_process");
 const path = require("path");
 const { pathToFileURL } = require("url");
@@ -2149,7 +2149,7 @@ test("application language defaults to Japanese and persists the full UI selecti
   await openTestDocument(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(page.locator(".app-menu > summary").first()).toHaveText("ファイル");
-  await expect(page.locator("#activeSketchLabel")).toHaveText("アクティブスケッチ: Sketch-1");
+  await expect(page.locator("#activeSketchLabel")).toHaveText("編集中: Sketch-1");
   await expect(page.locator(".properties .panel-title-label")).toHaveText("プロパティ");
   await expect(page.locator("#propertiesPanel .property-heading")).toHaveText("スケッチ");
   await expect(page.locator("#propertiesPanel .property-section h3").first()).toHaveText("基本情報");
@@ -2165,7 +2165,7 @@ test("application language defaults to Japanese and persists the full UI selecti
   await expect(page.locator('[data-menu-tool="exportBtn"]')).toContainText("Overwrite Save");
   await expect(page.locator("#exportBtn")).toHaveAttribute("title", "Overwrite Save");
   await expect(page.locator("#exportBtn")).toHaveAttribute("aria-label", "Overwrite Save");
-  await expect(page.locator("#activeSketchLabel")).toHaveText("Active sketch: Sketch-1");
+  await expect(page.locator("#activeSketchLabel")).toHaveText("Editing: Sketch-1");
   await expect(page.locator(".properties .panel-title-label")).toHaveText("Properties");
   await expect(page.locator("#hint")).toContainText("Select or create geometry");
   await page.locator("#applicationSettingsDialog button[value=cancel]").first().click();
@@ -2505,7 +2505,7 @@ test("Appearance cascades, used file colors are selectable, and constraint statu
     circles: [], arcs: [], constraints: [], blockDefinitions: [], blockInstances: [],
     annotations: [{ id: "AN1", type: "text", visible: true, text: "note", x: 0, y: 30, style: { color: "#0ea5e9" } }],
   };
-  await page.evaluate((data) => window.__jot2dTest.importDocumentNameFixture(data, "appearance-cascade.json"), fixture);
+  await importForEditing(page, fixture, "appearance-cascade.json");
   expect(await page.evaluate(() => window.__jot2dTest.appearanceStateForTest("line", "L1"))).toEqual({
     direct: { lineWidth: 4 },
     effective: { visible: true, color: "#16a34a", lineType: "solid", lineWidth: 4 },
@@ -3553,7 +3553,7 @@ test("construction line endpoint appearance inherits Document defaults and suppo
     lines: [{ id: "L1", p1: "P1", p2: "P2", construction: true, sketchId: "S1", appearance: {} }],
     circles: [], arcs: [], constraints: [], blockDefinitions: [], blockInstances: [], annotations: [],
   };
-  await page.evaluate((data) => window.__jot2dTest.importDocumentNameFixture(data, "construction-appearance.json"), fixture);
+  await importForEditing(page, fixture, "construction-appearance.json");
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ lines: ["L1"] }));
   await expect(page.locator("#propertyEndpointOverhang")).toHaveValue("");
   await expect(page.locator("#propertyEndpointMarkers")).toHaveValue("");

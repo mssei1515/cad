@@ -42,9 +42,10 @@
           }
         }
         if (sourceVersion < 11) {
+          const fallbackSketchId = meta.normalizeDefinitionSketchId(definition.activeSketchId);
           for (const annotation of definition.annotations) {
             if (annotation.type !== "leader") {
-              annotation.sketchId = definition.activeSketchId;
+              annotation.sketchId = fallbackSketchId;
               continue;
             }
             const referenced = resolveGeometryRefValue(annotation.geometryRef, (kind, canonicalId) => {
@@ -53,7 +54,7 @@
               if (kind === "circle" || kind === "arc" || kind === "spline") return primitiveById.get(canonicalId) || null;
               return null;
             });
-            annotation.sketchId = referenced?.sketchId || definition.activeSketchId;
+            annotation.sketchId = referenced?.sketchId || fallbackSketchId;
           }
         }
         definition.constraints = (meta.rawDefinition.constraints || [])

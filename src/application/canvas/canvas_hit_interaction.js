@@ -82,7 +82,8 @@
           annotations: { canvasContextAnnotationHit }, hatches: { resolvedHatchBoundary, hatchAppearanceForDisplay, hatchContainsSelectablePoint },
         });
       }
-      return Object.freeze({ regions, dimensions: dimensionQueries, instances, geometry, operands, createInteraction, createContextQuery });
+      return Object.freeze({ regions, dimensions: dimensionQueries, instances, geometry, operands, createInteraction, createContextQuery,
+        isOverview: sketchContext.isOverview });
     }
     return Object.freeze({ policy, createQueries });
   }

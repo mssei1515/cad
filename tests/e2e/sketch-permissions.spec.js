@@ -201,7 +201,7 @@ test('sketch rename lives in the context menu and does not change drawing destin
   await setup(page, fixture());
   const row = page.locator('.sketch-item[data-id="S1"]');
   await row.locator('.sketchActivateBtn').click({ button: 'right' });
-  await expect(page.locator('#sketchContextMenu [data-context-action="sketch-edit"]')).toHaveText('有効化');
+  await expect(page.locator('#sketchContextMenu [data-context-action="sketch-edit"]')).toHaveText('編集');
   page.once('dialog', dialog => dialog.accept('Renamed source'));
   await page.locator('#sketchContextMenu [data-context-action="sketch-rename"]').click();
   expect((await state(page)).activeSketchId).toBe('S2');
@@ -227,4 +227,150 @@ test('locked projected sketch follows source dimension changes and remains locke
   expect(saved.sketches.find(s=>s.id==='S2').locked).toBe(true);
   expect(saved.activeSketchId).toBe('S1');
   await setup(page, saved); expect((await projected()).lines).toEqual(after.lines);
+});
+
+async function dragWorld(page, x, y, dx, dy) {
+  const start = await position(page, x, y), end = await position(page, x + dx, y + dy);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('finish sketch restores full opacity without changing the dim preference or granting edit access', async ({ page }) => {
+  const data = fixture();
+  data.lines[0].appearance = { color: '#ff0000', lineWidth: 4 };
+  await setup(page, data);
+  const alpha = () => page.evaluate(() => {
+    const canvas = document.querySelector('#canvas');
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let max = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 245 && pixels[i + 1] < 10 && pixels[i + 2] < 10) max = Math.max(max, pixels[i + 3]);
+    }
+    return max;
+  });
+  await expect.poll(alpha).toBe(64);
+  await page.click('#finishSketchBtn');
+  await expect(page.locator('#activeSketchLabel')).toHaveText('全体表示');
+  await expect(page.locator('.sketch-item.active')).toHaveCount(0);
+  await expect(page.locator('#propertiesPanel .property-row').filter({ hasText: 'アクティブ' })).toContainText('いいえ');
+  await expect(page.locator('#viewDimInactiveSketchesInput')).toBeChecked();
+  await expect.poll(alpha).toBe(255);
+  const before = await state(page);
+  const p = await selectLine(page);
+  await page.keyboard.press('Delete');
+  await page.keyboard.down('Alt'); await page.mouse.click(p.x, p.y); await page.keyboard.up('Alt');
+  await expect(page.locator('#propertiesPanel [data-property="construction"]')).toBeDisabled();
+  await expect(page.locator('#propertiesPanel')).toContainText('全体表示');
+  await page.keyboard.press('Delete');
+  await page.click('#toolPoint');
+  const free = await position(page, 0, 35);
+  await page.mouse.click(free.x, free.y);
+  await page.keyboard.press('Escape');
+  expect(await state(page)).toEqual(before);
+  const row = page.locator('.sketch-item[data-id="S2"]');
+  await row.locator('.sketchActivateBtn').click();
+  await expect(row.locator('.sketchEditBtn')).toHaveText('編集');
+  await row.locator('.sketchEditBtn').click();
+  await page.mouse.move(1000, 600);
+  await expect(row).toHaveClass(/active/);
+  await expect.poll(alpha).toBe(64);
+});
+
+test('overview drags a shared crank joint from its source and persists the solved position with one undo', async ({ page }) => {
+  const data = fixture('S1');
+  data.sketches[2].parentSketchId = 'S1';
+  data.points = [[-30, 0, true], [0, 40], [0, 40], [75, 0], [15, 0, true], [125, 0, true]]
+    .map(([x, y, fixed = false], i) => ({ id: 'P' + (i + 1), x, y, fixed, kind: 'endpoint', sketchId: i < 2 ? 'S1' : 'S2' }));
+  data.lines.push({ id: 'L3', p1: 'P5', p2: 'P6', sketchId: 'S2', construction: true });
+  data.constraints = [
+    { type: 'coincident', p1: 'P3', p2: 'P2', sketchId: 'S2', enabled: true, reference: true, referenceSketchId: 'S1' },
+    { type: 'distance', p1: 'P1', p2: 'P2', target: 50, expression: '50', sketchId: 'S1', enabled: true, parameterName: 'd1' },
+    { type: 'distance', p1: 'P3', p2: 'P4', target: 85, expression: '85', sketchId: 'S2', enabled: true, parameterName: 'd2' },
+    { type: 'pointOnLine', point: 'P4', line: 'L3', sketchId: 'S2', enabled: true },
+  ];
+  data.nextDimensionParameterIndex = 3;
+  await openTestDocument(page);
+  await expect(page.locator('.sketch-item.active')).toHaveAttribute('data-id', 'S1');
+  await page.evaluate(data => {
+    window.savedDrawing = JSON.stringify(data);
+    const handle = {
+      name: 'crank.jot2d',
+      getFile: async () => new File([window.savedDrawing], 'crank.jot2d', { type: 'application/json' }),
+      createWritable: async () => ({ write: async text => { window.savedDrawing = text; }, close: async () => {} }),
+    };
+    window.showOpenFilePicker = async () => [handle];
+  }, data);
+  await page.click('#importBtn');
+  await expect(page.locator('#activeSketchLabel')).toHaveText('全体表示');
+  await page.evaluate(() => window.__jot2dTest.focusWorldForTest({ x: 35, y: 20 }, 4));
+  const before = await state(page);
+  await dragWorld(page, 0, 40, 10, -10);
+  const moved = await state(page);
+  expect(moved.activeSketchId).toBe('ROOT');
+  const [pivot, source, joint, slider] = moved.points;
+  expect(pivot).toEqual(before.points[0]);
+  expect(source.x).toBeCloseTo(10, 0);
+  expect(joint.x).toBeCloseTo(source.x, 3); expect(joint.y).toBeCloseTo(source.y, 3);
+  expect(Math.hypot(joint.x - slider.x, joint.y - slider.y)).toBeCloseTo(85, 3);
+  expect(slider.x).toBeGreaterThan(88); expect(slider.y).toBeCloseTo(0, 3);
+  await page.click('#undoBtn');
+  expect((await state(page)).points).toEqual(before.points);
+  await expect(page.locator('#undoBtn')).toBeDisabled();
+  await expect(page.locator('#activeSketchLabel')).toHaveText('全体表示');
+  await page.click('#redoBtn');
+  expect((await state(page)).points).toEqual(moved.points);
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => page.evaluate(() => JSON.parse(window.savedDrawing).points)).toEqual(moved.points);
+  await page.click('#importBtn');
+  await expect(page.locator('#undoBtn')).toBeDisabled();
+  expect((await state(page)).points).toEqual(moved.points);
+  await expect(page.locator('.sketch-item.active')).toHaveCount(0);
+});
+
+test('overview protects dimensions, text, images and hidden geometry from dragging', async ({ page }) => {
+  const data = fixture('S1');
+  data.sketches[2].appearance = { visible: false };
+  data.annotations = [{ id: 'AN1', type: 'text', text: 'Note', x: 0, y: 40, sketchId: 'S1', visible: true, style: {} }];
+  await openTestDocument(page);
+  await page.evaluate(data => {
+    const api = window.__jot2dTest;
+    const image = document.createElement('canvas');
+    image.width = image.height = 20;
+    data.referenceImages = [{ id: 'IMG1', name: 'Image', sketchId: 'S1', mimeType: 'image/png', dataUrl: image.toDataURL(),
+      pixelWidth: 20, pixelHeight: 20, scale: 1, x: 40, y: 40, rotation: 0, opacity: 1, visible: true, locked: false }];
+    const result = api.loadDocumentFixtureForDragTest(data, 'view.jot2d', { resetLoadedHistory: true });
+    if (!result.success) throw new Error(result.error);
+    api.focusWorldForTest({ x: 0, y: 20 }, 4);
+  }, data);
+  await page.click('#finishSketchBtn');
+  const before = await state(page);
+  for (const [x, y] of [[0, 25], [5, 40], [40, 40], [0, 60]]) await dragWorld(page, x, y, 5, 8);
+  expect(await state(page)).toEqual(before);
+  await expect(page.locator('#undoBtn')).toBeDisabled();
+  await expect(page.locator('.sketchVisibilityBtn[data-id="S2"]')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('overview respects locks and fixed points, and keeps undo in overview after leaving a sketch', async ({ page }) => {
+  const data = fixture('S1', true);
+  data.points[2].fixed = true;
+  await openTestDocument(page);
+  await page.evaluate(data => {
+    const api = window.__jot2dTest;
+    api.loadDocumentFixtureForDragTest(data, 'overview.jot2d', { resetLoadedHistory: true });
+    api.focusWorldForTest({ x: 0, y: 30 }, 3);
+  }, data);
+  await page.click('#finishSketchBtn');
+  const before = await state(page);
+  await dragWorld(page, 0, 0, 0, 12);
+  await dragWorld(page, -40, 60, 10, -10);
+  expect(await state(page)).toEqual(before);
+  await dragWorld(page, 0, 60, 4, 12);
+  const moved = await state(page);
+  expect(moved.points[2]).toEqual(before.points[2]);
+  expect(moved.points[3]).not.toEqual(before.points[3]);
+  await page.click('#undoBtn');
+  expect((await state(page)).activeSketchId).toBe('ROOT');
+  expect((await state(page)).points).toEqual(before.points);
 });

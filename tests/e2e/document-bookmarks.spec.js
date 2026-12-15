@@ -44,6 +44,8 @@ test('registered links reuse IDs, open latest disk content after navigation and 
   await page.goto(`${link}&test=1`);
   await expect(page).toHaveTitle('bookmarked - Jot2D');
   expect(await page.evaluate(() => window.__jot2dTest.serializedModelForTest().points)).toEqual(expect.arrayContaining([expect.objectContaining({ x: 12, y: 34 })]));
+  await expect(page.locator('#activeSketchLabel')).toHaveText('全体表示');
+  await page.locator('.sketchActivateBtn[data-id="S1"]').dblclick();
   await page.click('#toolPoint');
   await page.locator('#canvas').click({ position: { x: 500, y: 300 } });
   await page.keyboard.press('Escape');
@@ -146,6 +148,8 @@ test('registration storage errors leave loaded drawings usable and remove stale 
   await page.click('#importBtn');
   await expect(page).toHaveTitle('usable - Jot2D');
   await expect.poll(() => new URL(page.url()).searchParams.has('document')).toBe(false);
+  await expect(page.locator('#activeSketchLabel')).toHaveText('全体表示');
+  await page.locator('.sketchActivateBtn[data-id="S1"]').dblclick();
   await page.click('#toolPoint');
   await page.locator('#canvas').click({ position: { x: 500, y: 300 } });
   await page.keyboard.press('Escape');

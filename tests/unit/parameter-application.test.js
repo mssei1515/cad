@@ -58,7 +58,7 @@ test('parameter dialog rejects direct edits to an inactive unlocked sketch befor
   const before = { ...f.driving };
   const outcome = f.apply();
   assert.equal(outcome.success, false);
-  assert.match(outcome.error.message, /Activate/);
+  assert.match(outcome.error.message, /Choose Edit/);
   assert.deepEqual(f.driving, before);
   assert.deepEqual(f.calls, ['capture', 'restore']);
 });

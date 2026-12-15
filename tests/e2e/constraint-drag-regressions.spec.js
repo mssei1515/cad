@@ -1,4 +1,4 @@
-const { test, expect, openTestDocument } = require('./test-fixture');
+const { test, expect, importForEditing, openTestDocument } = require('./test-fixture');
 const fillets = require('../fixtures/collapsed-fillets.json');
 const offsets = require('../fixtures/tangent-offset-chain.json');
 const aircraft = require('../fixtures/aircraft-tangent-arcs.json');
@@ -210,9 +210,9 @@ for (const scenario of [
   test.setTimeout(120000);
   await openTestDocument(page);
   const data = require('../fixtures/' + scenario.file + '.json');
-  const start = await page.evaluate(async ({data, s}) => {
+  await importForEditing(page, data, 'native-drag.jot2d');
+  const start = await page.evaluate(s => {
     const api = window.__jot2dTest;
-    await api.importDocumentNameFixture(data, 'native-drag.jot2d');
     const model = api.serializedModelForTest();
     const points = new Map(model.points.map(p => [p.id, p]));
     const geometry = model[s.kind === 'line' ? 'lines' : 'arcs'].find(g => g.id === s.id);
@@ -226,7 +226,7 @@ for (const scenario of [
     }
     api.focusWorldForTest(pick, s.scale);
     return {client: api.worldClientPositionForTest(pick), model, status: api.constraintStatusesForTest()};
-  }, {data, s: scenario});
+  }, scenario);
   if (!await page.evaluate(() => window.__jot2dTest.viewStateForTest().constraintStatus)) await page.click('#constraintStatusViewBtn');
   await page.mouse.move(start.client.x, start.client.y);
   await page.mouse.down();
