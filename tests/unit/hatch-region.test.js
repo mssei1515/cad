@@ -116,6 +116,51 @@ test("supports a closed cubic spline as an associative hatch boundary", () => {
   assert.equal(engine.containsPoint(rebuilt, { x: 50, y: 40 }), true);
 });
 
+test("partitions a square at crosses, T junctions and partially split dividers", () => {
+  const box = rectangle("L", -50, -50, 50, 50);
+  const horizontal = line("H", -50, 0, 50, 0);
+  const vertical = line("V", 0, -50, 0, 50);
+  const diagonals = [line("A", -50, -50, 50, 50), line("B", -50, 50, 50, -50)];
+  const quadrants = [[30, 15], [-15, 30], [-30, -15], [15, -30]];
+  for (const [dividers, seeds, area] of [
+    [[horizontal, vertical], quadrants, 2500],
+    [[line("H", -60, 0, 60, 0), line("V", 0, 60, 0, -60)], quadrants, 2500],
+    [[horizontal, line("U", 0, 0, 0, 50), line("D", 0, 0, 0, -50)], quadrants, 2500],
+    [diagonals, quadrants, 2500],
+    [[horizontal, vertical, ...diagonals], [...quadrants, ...quadrants.map(([x, y]) => [y, x])], 1250],
+    [[horizontal, line("U", 0, 0, 0, 50)], [[30, 15], [-30, 15]], 2500],
+    [[horizontal, line("U", 0, 0, 0, 50)], [[0, -15]], 5000],
+    [[line("U", 0, 0, 0, 50)], [[30, 15]], 10000],
+  ]) {
+    const index = engine.createRegionIndex([...box, ...dividers]);
+    const faces = seeds.map(([x, y]) => engine.findFaceInIndex(index, { x, y }));
+    assert.equal(new Set(faces.map(face => face.boundaryLoops)).size, seeds.length);
+    for (const face of faces) assert.equal(face.resolved?.area, area);
+  }
+});
+
+test("an inscribed circle leaves four distinct corners regardless of drawing order and solver roundoff", () => {
+  for (const radius of [50, 49.99999998125609, 50.00000001874391]) {
+    const primitives = [...rectangle("L", -50, -50, 50, 50), circle("C", 0, 0, radius)];
+    for (const geometry of [primitives, [...primitives].reverse()]) {
+      const index = engine.createRegionIndex(geometry);
+      const center = engine.findFaceInIndex(index, { x: 0, y: 0 });
+      assert.equal(center.ok, true);
+      assert.ok(Math.abs(center.resolved.area - Math.PI * radius ** 2) < 1e-6);
+      const corners = new Set();
+      for (const x of [-45, 45]) for (const y of [-45, 45]) {
+        const face = engine.findFaceInIndex(index, { x, y });
+        assert.equal(face.ok, true);
+        corners.add(face.boundaryLoops);
+        const restored = engine.resolveBoundary(face.boundaryLoops, geometry);
+        assert.ok(Math.abs(restored.area - (10000 - center.resolved.area) / 4) < 1e-5);
+      }
+      assert.equal(corners.size, 4);
+      assert.equal(engine.findFaceInIndex(index, { x: 50, y: 0 }).code, "point-on-boundary");
+    }
+  }
+});
+
 test("keeps tangent contacts from creating a false split face", () => {
   const primitives = [circle("C1", 0, 0, 20), circle("C2", 40, 0, 20)];
   const left = engine.findFaceAtPoint(primitives, { x: 0, y: 0 });

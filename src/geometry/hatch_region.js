@@ -196,12 +196,14 @@
     const fy = line.p1.y - circular.center.y;
     const qa = dx * dx + dy * dy;
     if (qa <= epsilon * epsilon) return [];
-    const qb = 2 * (fx * dx + fy * dy);
-    const qc = fx * fx + fy * fy - circular.radius * circular.radius;
-    const discriminant = qb * qb - 4 * qa * qc;
-    if (discriminant < -epsilon) return [];
-    const root = Math.sqrt(Math.max(0, discriminant));
-    const roots = root <= epsilon ? [-qb / (2 * qa)] : [(-qb - root) / (2 * qa), (-qb + root) / (2 * qa)];
+    // Compare model distances so that solver roundoff at a tangent does not
+    // become zero or two crossings depending on the length of the line.
+    const foot = -(fx * dx + fy * dy) / qa;
+    const distance = Math.abs(fx * dy - fy * dx) / Math.sqrt(qa);
+    const gap = distance - circular.radius;
+    if (gap > DEFAULT_EPSILON) return [];
+    const offset = Math.sqrt(Math.max(0, -gap * (distance + circular.radius) / qa));
+    const roots = Math.abs(gap) <= DEFAULT_EPSILON ? [foot] : [foot - offset, foot + offset];
     return roots.map((t) => ({ x: line.p1.x + dx * t, y: line.p1.y + dy * t }))
       .filter((point) => primitiveParam(line, point, epsilon) != null && primitiveParam(circular, point, epsilon) != null);
   }
@@ -510,15 +512,33 @@
       edge.start.outgoing.push(forward);
       edge.end.outgoing.push(reverse);
     }
-    const outgoingAngle = (halfEdge) => {
+    const outgoingDirection = (halfEdge) => {
       const t = halfEdge.reversed ? halfEdge.edge.endT : halfEdge.edge.startT;
       const closedPrimitive = halfEdge.edge.primitive.kind === "circle" || (halfEdge.edge.primitive.kind === "spline" && halfEdge.edge.primitive.closed);
       const tangent = tangentAt(halfEdge.edge.primitive, closedPrimitive ? ((t % 1) + 1) % 1 : t);
       const x = halfEdge.reversed ? -tangent.x : tangent.x;
       const y = halfEdge.reversed ? -tangent.y : tangent.y;
-      return Math.atan2(y, x);
+      const angle = Math.atan2(y, x);
+      const primitive = halfEdge.edge.primitive;
+      let curvature = 0;
+      if (primitive.kind === "circle" || primitive.kind === "arc") {
+        const direction = primitive.kind === "circle" || primitive.endAngle > primitive.startAngle ? 1 : -1;
+        curvature = (halfEdge.reversed ? -direction : direction) / primitive.radius;
+      }
+      // Keep both sides of the atan2 branch cut together for horizontal tangents.
+      return { angle: Math.abs(Math.abs(angle) - Math.PI) < 1e-12 ? Math.PI : angle, curvature };
     };
-    for (const vertex of vertices) vertex.outgoing.sort((a, b) => outgoingAngle(a) - outgoingAngle(b));
+    for (const vertex of vertices) {
+      if (vertex.outgoing.length <= 2) continue;
+      // At a tangency the signed curvature orders the branches just beyond the vertex.
+      const directions = new Map(vertex.outgoing.map(edge => [edge, outgoingDirection(edge)]));
+      vertex.outgoing.sort((a, b) => {
+        const left = directions.get(a);
+        const right = directions.get(b);
+        const delta = left.angle - right.angle;
+        return Math.abs(delta) < 1e-12 ? left.curvature - right.curvature : delta;
+      });
+    }
     for (const halfEdge of halfEdges) {
       const outgoing = halfEdge.to.outgoing;
       const twinIndex = outgoing.indexOf(halfEdge.twin);

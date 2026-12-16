@@ -5,6 +5,42 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => Boolean(window.__jot2dTest));
 });
 
+test('a cross and an inscribed circle allow all eight regions to be filled and restored', async ({ page }) => {
+  // Leave room for the growing region palette beside the drawing.
+  await page.setViewportSize({ width: 1800, height: 900 });
+  const clients = await page.evaluate(() => {
+    const driver = window.__jot2dTest;
+    driver.resetForSolidHatchHoleTest();
+    const data = driver.hatchStateForTest().serialized;
+    data.hatches = [];
+    for (const point of data.points) point.x *= 2 / 3;
+    data.circles[0].radius = 40;
+    for (const [x, y] of [[0, 40], [80, 40], [40, 0], [40, 80]]) {
+      data.points.push({ ...data.points[0], id: 'P' + (data.points.length + 1), x, y });
+    }
+    data.lines.push({ ...data.lines[0], id: 'L5', p1: 'P6', p2: 'P7', drawingOrder: 5 },
+      { ...data.lines[0], id: 'L6', p1: 'P8', p2: 'P9', drawingOrder: 6 });
+    driver.loadModelForDerivedInstanceTest(data);
+    driver.fitAllGeometryForTest();
+    return [16, 34].flatMap(d => [-d, d].flatMap(x => [-d, d].map(y =>
+      driver.worldClientPositionForTest({ x: 40 + x, y: 40 + y }))));
+  });
+  await page.click('#toolHatch');
+  for (const [index, client] of clients.entries()) {
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, client)).toBe('CANVAS');
+    await page.mouse.click(client.x, client.y);
+    await expect(page.locator('#commandPanel [role="option"]')).toHaveCount(index + 1);
+  }
+  await page.keyboard.press('Enter');
+  const saved = await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized);
+  expect(saved.hatches).toHaveLength(1);
+  expect(saved.hatches[0].boundaryLoops).toHaveLength(8);
+  await page.evaluate(data => window.__jot2dTest.loadModelForDerivedInstanceTest(data), saved);
+  const restored = await page.evaluate(() => window.__jot2dTest.hatchStateForTest());
+  expect(restored.direct[0].valid).toBe(true);
+  expect(restored.direct[0].boundaryLoops).toHaveLength(8);
+});
+
 test('reported shared-edge rectangles remain two independently fillable regions through undo and reload', async ({ page }) => {
   const fs = require('node:fs');
   const path = require('node:path');
