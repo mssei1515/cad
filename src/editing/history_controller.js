@@ -71,12 +71,22 @@
         limit, recordLabel: "ブロック編集履歴に追加しました", undoLabel: "ブロック編集を戻す", redoLabel: "ブロック編集を進む",
       });
     }
+    function rememberSketchMode(id) {
+      const history = controller.active();
+      history.updateCurrent(snapshot => {
+        const isDocument = history === documentHistory;
+        const data = isDocument ? JSON.parse(snapshot) : snapshot.definition;
+        if (data.activeSketchId === id || !data.sketches.some(sketch => sketch.id === id && sketch.appearance?.visible !== false)) return snapshot;
+        const next = { ...data, activeSketchId: id };
+        return isDocument ? JSON.stringify(next) : blockSnapshot.capture(next);
+      });
+    }
     const profileWork = interactionProfiler.work;
     function record(label = "変更") {
       if (!interactionProfiler.active) return controller.record(label);
       return profileWork("history", () => controller.record(label));
     }
-    return Object.freeze({ documentHistory, controller, restoration, captureDocument, createBlockHistory, record });
+    return Object.freeze({ documentHistory, controller, restoration, captureDocument, createBlockHistory, rememberSketchMode, record });
   }
   function createForWorkspace({ documentWorkspace, blocks, readServices, presentation, serializeDocument, loadDocument,
     serializeConstraint, decorateSerializedConstraint, constructionCommand, clearInteractionForSketchChange,

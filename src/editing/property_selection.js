@@ -49,7 +49,10 @@
         return targets.length === 1 ? { ...targets[0], readOnly: true }
           : { kind: "multiple", count: targets.length, items: targets, readOnly: true };
       }
-      if (canvasSelection.sketchId) return { kind: "sketch", item: sketchById(canvasSelection.sketchId), active: canvasSelection.sketchId === activeSketchId() };
+      if (canvasSelection.sketchId) {
+        const item = sketchById(canvasSelection.sketchId);
+        return { kind: "sketch", item, active: !isRootSketch(item) && canvasSelection.sketchId === activeSketchId() };
+      }
       const dimensions = canvasSelection.dimensionConstraints || (canvasSelection.dimensionConstraint ? [canvasSelection.dimensionConstraint] : []);
       const dimensionItems = [
         ...dimensions.map(item => ({ kind: "constraint", item })),
@@ -78,7 +81,8 @@
         ...canvasSelection.hatches.map((item) => ({ kind: "hatch", item })),
       ];
       if (multipleItems.length > 1) return { kind: "multiple", count: multipleItems.length, items: multipleItems };
-      return { kind: "sketch", item: sketchById(activeSketchId()), active: true };
+      const sketch = sketchById(activeSketchId());
+      return { kind: "sketch", item: sketch, active: !isRootSketch(sketch) };
     }
 
     function selectedDisplayTarget() {
@@ -88,7 +92,7 @@
       const ownerId = target.kind === "sketch" ? target.item?.id : items[0]?.sketchId;
       return { ...target, readOnly: target.readOnly || locked || Boolean(ownerId && ownerId !== activeSketchId()), locked,
         owningSketchLabel: ownerId ? `${sketchName(ownerId)} (${ownerId})` : null,
-        drawingSketchLabel: `${sketchName(activeSketchId())} (${activeSketchId()})` };
+        drawingSketchLabel: isRootSketch(sketchById(activeSketchId())) ? null : `${sketchName(activeSketchId())} (${activeSketchId()})` };
     }
 
     function multiplePropertyTypeKey(target) {

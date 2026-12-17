@@ -185,7 +185,19 @@
     }
     const t = (qx * by - qy * bx) / determinant;
     const u = (qx * ay - qy * ax) / determinant;
-    if (t < -epsilon || t > 1 + epsilon || u < -epsilon || u > 1 + epsilon) return { points: [], overlap: false };
+    if (t < 0 || t > 1 || u < 0 || u > 1) {
+      // At a shallow T junction a tiny normal residual can put the infinite
+      // intersection far beyond the endpoint. Test the finite segments in
+      // model units and let primitiveParam project onto the receiving line.
+      const outsideA = t < 0 || t > 1;
+      const endpoint = outsideA ? (t < 0 ? a.p1 : a.p2) : (u < 0 ? b.p1 : b.p2);
+      const segment = outsideA ? b : a;
+      const projected = primitiveParam(segment, endpoint, epsilon);
+      if (projected == null) return { points: [], overlap: false };
+      const foot = pointAt(segment, projected);
+      const touches = Math.hypot(endpoint.x - foot.x, endpoint.y - foot.y) <= epsilon;
+      return { points: touches ? [endpoint] : [], overlap: false };
+    }
     return { points: [{ x: a.p1.x + ax * t, y: a.p1.y + ay * t }], overlap: false };
   }
 
@@ -196,12 +208,14 @@
     const fy = line.p1.y - circular.center.y;
     const qa = dx * dx + dy * dy;
     if (qa <= epsilon * epsilon) return [];
-    const qb = 2 * (fx * dx + fy * dy);
-    const qc = fx * fx + fy * fy - circular.radius * circular.radius;
-    const discriminant = qb * qb - 4 * qa * qc;
-    if (discriminant < -epsilon) return [];
-    const root = Math.sqrt(Math.max(0, discriminant));
-    const roots = root <= epsilon ? [-qb / (2 * qa)] : [(-qb - root) / (2 * qa), (-qb + root) / (2 * qa)];
+    // Compare model distances so that solver roundoff at a tangent does not
+    // become zero or two crossings depending on the length of the line.
+    const foot = -(fx * dx + fy * dy) / qa;
+    const distance = Math.abs(fx * dy - fy * dx) / Math.sqrt(qa);
+    const gap = distance - circular.radius;
+    if (gap > DEFAULT_EPSILON) return [];
+    const offset = Math.sqrt(Math.max(0, -gap * (distance + circular.radius) / qa));
+    const roots = Math.abs(gap) <= DEFAULT_EPSILON ? [foot] : [foot - offset, foot + offset];
     return roots.map((t) => ({ x: line.p1.x + dx * t, y: line.p1.y + dy * t }))
       .filter((point) => primitiveParam(line, point, epsilon) != null && primitiveParam(circular, point, epsilon) != null);
   }
@@ -493,6 +507,9 @@
           endAnchor: markerAnchor(primitive, closedPrimitive ? interval.end.t % 1 : interval.end.t, intersectionRecords, parameterEpsilon),
         };
         if (primitive.kind === "line") {
+          // Multiple crossings at a solved junction can merge into one vertex.
+          // A collapsed straight interval must not participate in face traversal.
+          if (edge.start === edge.end) continue;
           const key = `${Math.min(edge.start.id, edge.end.id)}:${Math.max(edge.start.id, edge.end.id)}`;
           if (straightEdges.has(key)) continue;
           straightEdges.add(key);
@@ -510,15 +527,33 @@
       edge.start.outgoing.push(forward);
       edge.end.outgoing.push(reverse);
     }
-    const outgoingAngle = (halfEdge) => {
+    const outgoingDirection = (halfEdge) => {
       const t = halfEdge.reversed ? halfEdge.edge.endT : halfEdge.edge.startT;
       const closedPrimitive = halfEdge.edge.primitive.kind === "circle" || (halfEdge.edge.primitive.kind === "spline" && halfEdge.edge.primitive.closed);
       const tangent = tangentAt(halfEdge.edge.primitive, closedPrimitive ? ((t % 1) + 1) % 1 : t);
       const x = halfEdge.reversed ? -tangent.x : tangent.x;
       const y = halfEdge.reversed ? -tangent.y : tangent.y;
-      return Math.atan2(y, x);
+      const angle = Math.atan2(y, x);
+      const primitive = halfEdge.edge.primitive;
+      let curvature = 0;
+      if (primitive.kind === "circle" || primitive.kind === "arc") {
+        const direction = primitive.kind === "circle" || primitive.endAngle > primitive.startAngle ? 1 : -1;
+        curvature = (halfEdge.reversed ? -direction : direction) / primitive.radius;
+      }
+      // Keep both sides of the atan2 branch cut together for horizontal tangents.
+      return { angle: Math.abs(Math.abs(angle) - Math.PI) < 1e-12 ? Math.PI : angle, curvature };
     };
-    for (const vertex of vertices) vertex.outgoing.sort((a, b) => outgoingAngle(a) - outgoingAngle(b));
+    for (const vertex of vertices) {
+      if (vertex.outgoing.length <= 2) continue;
+      // At a tangency the signed curvature orders the branches just beyond the vertex.
+      const directions = new Map(vertex.outgoing.map(edge => [edge, outgoingDirection(edge)]));
+      vertex.outgoing.sort((a, b) => {
+        const left = directions.get(a);
+        const right = directions.get(b);
+        const delta = left.angle - right.angle;
+        return Math.abs(delta) < 1e-12 ? left.curvature - right.curvature : delta;
+      });
+    }
     for (const halfEdge of halfEdges) {
       const outgoing = halfEdge.to.outgoing;
       const twinIndex = outgoing.indexOf(halfEdge.twin);

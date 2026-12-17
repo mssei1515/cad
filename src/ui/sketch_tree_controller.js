@@ -30,7 +30,8 @@
       currentScope: viewScope, ensureSketchState, isRootSketch, activeSketchId, applicationText, escapeHtml,
       objects, selectedSketchId: () => canvasSelection.sketchId, moveState: () => moveCommand.state(),
       sketchHasSolveError, referenceConstraintErrorCountForSketch, constraintDuplicateCountForSketch,
-      actions: { click: event => controller.click(event), doubleClick: event => controller.doubleClick(event),
+      actions: { finish: () => { if (!moveCommand.active) controllerOptions.setActiveSketch(window.SketchHierarchy.ROOT_SKETCH_ID); },
+        click: event => controller.click(event), doubleClick: event => controller.doubleClick(event),
         keyDown: event => controller.keyDown(event), pointerOver: event => controller.pointerOver(event), pointerOut: event => controller.pointerOut(event),
         leave: () => controller.leave() },
     });
@@ -50,7 +51,7 @@
     const controller = create({ ...controllerOptions, openContextMenu: (event, id) => {
       closeCanvasContextMenu();
       if (isRootSketch(sketchById(id))) { menu.close(); return; }
-      menu.open({ event, target: { id }, items: [{ action: "sketch-edit", label: applicationText("有効化", "Activate"), disabled: id === activeSketchId() },
+      menu.open({ event, target: { id }, items: [{ action: "sketch-edit", label: applicationText("編集", "Edit"), disabled: id === activeSketchId() },
         { action: "sketch-rename", label: applicationText("名前変更", "Rename"), disabled: Boolean(sketchById(id)?.locked) }] });
     } });
     menu = window.CanvasContextMenu.create({ document, window: windowTarget,

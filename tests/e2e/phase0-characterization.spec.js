@@ -1,4 +1,4 @@
-const { test, expect, openTestDocument, completeBlockEdit } = require("./test-fixture");
+const { test, expect, importForEditing, openTestDocument, completeBlockEdit } = require("./test-fixture");
 const fs = require("fs");
 const path = require("path");
 const { phase0DocumentFixture } = require("../fixtures/phase0-document");
@@ -84,11 +84,7 @@ async function openBlocksExplorer(page) {
 }
 
 async function importFixture(page, fixture = phase0DocumentFixture(), name = "phase0-golden.json") {
-  const result = await page.evaluate(
-    ({ data, fileName }) => window.__jot2dTest.importDocumentNameFixture(data, fileName),
-    { data: fixture, fileName: name },
-  );
-  expect(result.success).toBe(true);
+  await importForEditing(page, fixture, name);
   return page.evaluate(() => window.__jot2dTest.serializedModelForTest());
 }
 

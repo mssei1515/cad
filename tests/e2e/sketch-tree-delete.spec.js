@@ -66,7 +66,7 @@ test('Tree point unfix outside the drawing sketch preserves model and history an
   expect(await state(page)).toEqual(before);
   expect(await page.evaluate(() => window.__jot2dTest.historyState())).toEqual(history);
   await expect(button).toBeVisible();
-  await expect(page.locator('#hint')).toContainText('所属スケッチを有効化してください');
+  await expect(page.locator('#hint')).toContainText('スケッチツリーの「編集」');
 });
 
 test('Tree point unfix is disabled and rejects manually dispatched clicks for a locked owner', async ({ page }) => {

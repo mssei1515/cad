@@ -10,7 +10,7 @@
     applicationText, setHint, updateUI, updateGeometrySelectionUI, draw, recordHistory }) {
     let session = null;
     function begin(event, plan) {
-      if (plan && !canEdit(plan.sketchId || activeSketchId())) return false;
+      if (plan && !canEdit(plan.sketchId || activeSketchId(), "drag")) return false;
       session = plan ? { ...plan } : null;
       if (!session) return false;
       prepareSession(session);

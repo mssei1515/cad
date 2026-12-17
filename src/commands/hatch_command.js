@@ -46,7 +46,7 @@
     function startHatchBoundaryRepair(hatch) {
       if (!hatch || hatch.blockProjection || !currentScope().hatches.includes(hatch)) return false;
       if (hatch.sketchId !== activeSketchId()) {
-        setHint(applicationText("境界を変更するには所属スケッチを有効化してください", "Activate the owning sketch to change boundaries"), "error");
+        setHint(applicationText("境界を変更するには所属スケッチの「編集」を選んでください", "Choose Edit for the owning sketch to change boundaries"), "error");
         return false;
       }
       if (!canCreateInActiveSketch()) { rejectRootSketchCreation(); return false; }

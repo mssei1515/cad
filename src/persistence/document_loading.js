@@ -71,7 +71,8 @@
       });
       return {
         documentName: loadedDocumentName, units: loadedUnits, sketches: loadedSketches,
-        activeSketchId: normalizeSketchId(data.activeSketchId),
+        activeSketchId: options.openInOverview || data.activeSketchId === window.SketchHierarchy.ROOT_SKETCH_ID
+          ? window.SketchHierarchy.ROOT_SKETCH_ID : normalizeSketchId(data.activeSketchId),
         defaultAppearance: normalizeAppearance(data.defaultAppearance, { partial: false }),
         defaultConstructionAppearance: normalizeConstructionAppearance(data.defaultConstructionAppearance, { partial: false }),
         defaultDimensionAppearance: window.Appearance.dimensionDefaults(normalizeLoadedDimensionAppearance(data.defaultDimensionAppearance, { partial: false })),

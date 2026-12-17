@@ -49,6 +49,9 @@
         return;
       }
 
+      if (getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand()
+        && press.beginOverviewDrag?.(e, p, sketchIdentity)) return;
+
       if (press.inputs.instance.click(e, p, { hitP, hitL, hitC, hitA, hitS, hatchHit })) return;
 
       if (getPendingCommand()?.annotationDraft && press.inputs.annotation.place(e, p, annotationTargetHit)) return;

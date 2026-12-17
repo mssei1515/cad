@@ -1,4 +1,4 @@
-const { test, expect, openTestDocument, completeBlockEdit } = require("./test-fixture");
+const { test, expect, importForEditing, openTestDocument, completeBlockEdit } = require("./test-fixture");
 
 test('projection block editor fixture completes in its draft without adding host geometry', async ({ page }) => {
   await openTestDocument(page);
@@ -741,7 +741,7 @@ test("Mirror placement rotates an asymmetric block around the clicked center and
   const [first, second] = fixture.blockDefinitions[0].points;
   Object.assign(first, { x: 10, y: 5 });
   Object.assign(second, { x: 70, y: 45 });
-  await page.evaluate(data => window.__jot2dTest.importDocumentNameFixture(data, "mirror.json"), fixture);
+  await importForEditing(page, fixture, "mirror.json");
   await openBlockDefinitions(page);
   await page.click(".blockPlaceBtn");
   const mirror = page.getByRole("checkbox", { name: /^(反転|Mirror)$/ });
@@ -785,7 +785,7 @@ test("Mirror placement rotates an asymmetric block around the clicked center and
 
 test("selected blocks can change rotation mode and reject an unsatisfied orthogonal snap", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "rotation-lock.json"), rotationLockFixture());
+  await importForEditing(page, rotationLockFixture(), "rotation-lock.json");
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI1"] }));
   await openBlocksExplorer(page);
   await expect(page.locator('#propertiesPanel input[data-block-rotation-mode="free"]')).toBeChecked();
@@ -843,13 +843,13 @@ test("selected blocks can change rotation mode and reject an unsatisfied orthogo
   expect(after.rotation).toBeCloseTo(Math.PI / 2, 8);
   expect(after.solverVariables).toEqual(["rotation", "x", "y"]);
 
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "fixed-rotation-lock.json"), rotationLockFixture({ fixed: true, rotation: 0, rotationLocked: true }));
+  await importForEditing(page, rotationLockFixture({ fixed: true, rotation: 0, rotationLocked: true }), "fixed-rotation-lock.json");
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI1"] }));
   await expect(page.locator('#propertiesPanel input[data-block-rotation-mode="locked"]')).toBeDisabled();
   await expect(page.locator('#propertiesPanel input[data-block-rotation-mode="free"]')).toBeDisabled();
   await expect(page.locator('#propertiesPanel select[data-property="block-orthogonal-rotation"]')).toBeDisabled();
 
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "constrained-rotation-lock.json"), rotationLockFixture({ constrained: true }));
+  await importForEditing(page, rotationLockFixture({ constrained: true }), "constrained-rotation-lock.json");
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI1"] }));
   const constrainedBefore = await page.evaluate(() => window.__jot2dTest.blockRotationLockStateForTest("BI1"));
   await page.click('#propertiesPanel input[data-block-rotation-mode="locked"]');
@@ -861,7 +861,7 @@ test("selected blocks can change rotation mode and reject an unsatisfied orthogo
   await expect(page.locator("#hint")).toContainText("直交回転ロックを適用できません");
   await expect(page.locator('#propertiesPanel input[data-block-rotation-mode="free"]')).toBeChecked();
 
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "constrained-orthogonal-angle.json"), rotationLockFixture({ constrained: true, rotation: 0, rotationLocked: true }));
+  await importForEditing(page, rotationLockFixture({ constrained: true, rotation: 0, rotationLocked: true }), "constrained-orthogonal-angle.json");
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI1"] }));
   const angleRejectedBefore = await page.evaluate(() => window.__jot2dTest.blockRotationLockStateForTest("BI1"));
   await page.locator('#propertiesPanel select[data-property="block-orthogonal-rotation"]').selectOption("90");
@@ -910,7 +910,7 @@ test("block placement and selected-block settings stay in Properties", async ({ 
 
 test("selecting a block highlights only constraints that directly reference its projections", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "block-related-constraint.json"), blockPointOnLineFixture({ subjectY: -50, includeConstraint: true }));
+  await importForEditing(page, blockPointOnLineFixture({ subjectY: -50, includeConstraint: true }), "block-related-constraint.json");
   await expandSketchTreeGroup(page, "constraint");
 
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI2"] }));
@@ -921,7 +921,7 @@ test("selecting a block highlights only constraints that directly reference its 
 
 test("selected block instances highlight their definitions in the block window", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "block-list-selection.json"), blockPointOnLineFixture({ subjectY: -200 }));
+  await importForEditing(page, blockPointOnLineFixture({ subjectY: -200 }), "block-list-selection.json");
   await openBlockDefinitions(page);
 
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI2"] }));
@@ -937,7 +937,7 @@ test("selected block instances highlight their definitions in the block window",
 
 test("shift and ctrl clicks toggle block multiselection without moving instances", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "block-multiselect.json"), blockPointOnLineFixture({ subjectY: -200 }));
+  await importForEditing(page, blockPointOnLineFixture({ subjectY: -200 }), "block-multiselect.json");
   const before = (await page.evaluate(() => window.__jot2dTest.blockState())).instances;
   const first = await page.evaluate(() => window.__jot2dTest.blockInteractionPoints("BI1"));
   const second = await page.evaluate(() => window.__jot2dTest.blockInteractionPoints("BI2"));
@@ -973,7 +973,7 @@ test("selected block definitions move under a new parent without changing ids or
     { id: "P101", x: 20, y: 100, fixed: false, kind: "endpoint", sketchId: "S1" },
   ];
   fixture.lines = [{ id: "L100", p1: "P100", p2: "P101", construction: false, sketchId: "S1" }];
-  await page.evaluate((data) => window.__jot2dTest.importDocumentNameFixture(data, "block-parent-compose.json"), fixture);
+  await importForEditing(page, fixture, "block-parent-compose.json");
   const before = (await page.evaluate(() => window.__jot2dTest.blockState())).instances;
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ lines: ["L100"], blockInstances: ["BI1", "BI2"] }));
   await openBlocksExplorer(page);
@@ -1030,7 +1030,7 @@ test("selected block definitions move under a new parent without changing ids or
 test("parent creation rejects a block definition that still has unselected instances", async ({ page }) => {
   await openTestDocument(page);
   const fixture = constrainedBlockGridFixture();
-  await page.evaluate((data) => window.__jot2dTest.importDocumentNameFixture(data, "shared-block-parent.json"), fixture);
+  await importForEditing(page, fixture, "shared-block-parent.json");
   const before = await page.evaluate(() => window.__jot2dTest.blockState());
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI10"] }));
   await openBlocksExplorer(page);
@@ -1058,7 +1058,7 @@ test("parent creation rejects a block definition that still has unselected insta
 
 test("wrapping selected blocks removes constraints that reference blocks left outside", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "block-parent-external-constraint.json"), blockPointOnLineFixture({ subjectY: -50, includeConstraint: true }));
+  await importForEditing(page, blockPointOnLineFixture({ subjectY: -50, includeConstraint: true }), "block-parent-external-constraint.json");
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI2"] }));
   await openBlocksExplorer(page);
   await page.click("#toolCreateBlock");
@@ -1078,7 +1078,7 @@ test("wrapping selected blocks removes constraints that reference blocks left ou
 
 test("canceling parent creation restores moved definitions after nested child edits", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "block-parent-cancel.json"), blockPointOnLineFixture({ subjectY: -200 }));
+  await importForEditing(page, blockPointOnLineFixture({ subjectY: -200 }), "block-parent-cancel.json");
   const before = await page.evaluate(() => window.__jot2dTest.blockState());
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI1", "BI2"] }));
   await openBlocksExplorer(page);
@@ -1100,7 +1100,7 @@ test("canceling parent creation restores moved definitions after nested child ed
 
 test("block editor can wrap existing child blocks and rolls ownership back with its parent edit", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "nested-child-parent.json"), nestedComposableBlocksFixture());
+  await importForEditing(page, nestedComposableBlocksFixture(), "nested-child-parent.json");
   expect((await page.evaluate(() => window.__jot2dTest.blockState())).definitions.find((definition) => definition.id === "B2").blockInstances.map((instance) => instance.id).sort()).toEqual(["BI1", "BI2"]);
 
   await openBlockDefinitions(page);
@@ -1139,6 +1139,7 @@ test("block editor can wrap existing child blocks and rolls ownership back with 
 test("constrained block grids track a single pointer move without diluting drag distance", async ({ page }) => {
   await openTestDocument(page);
   await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "constrained-block-grid.json"), constrainedBlockGridFixture());
+  await expect(page.locator("#activeSketchLabel")).toHaveText("全体表示");
 
   const interaction = await page.evaluate(() => window.__jot2dTest.blockInteractionPoints());
   const before = await page.evaluate(() => window.__jot2dTest.blockState().instances);
@@ -1172,7 +1173,7 @@ test("constrained block grids track a single pointer move without diluting drag 
 
 test("a block point-on-line constraint keeps the subject block under-constrained", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "block-point-on-line.json"), blockPointOnLineFixture({ subjectY: -40 }));
+  await importForEditing(page, blockPointOnLineFixture({ subjectY: -40 }), "block-point-on-line.json");
 
   const added = await page.evaluate(() => window.__jot2dTest.addBlockPointOnLineConstraintForTest("BI2", "P3", "BI1", "L1"));
   expect(added.committed).toBe(true);
@@ -1417,7 +1418,7 @@ test("block editor undo and redo use an independent local history", async ({ pag
 
 test("block editor can place existing blocks and create nested blocks that survive reload", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "nested-block-editing.json"), nestedBlockEditingFixture());
+  await importForEditing(page, nestedBlockEditingFixture(), "nested-block-editing.json");
 
   await openBlockDefinitions(page);
   await expect(page.locator('.block-item[data-id="B2"]')).toHaveCount(1);
@@ -1619,7 +1620,7 @@ test("block definition window uses scoped actions and keeps sketch choices visib
 
 test("canceling nested block creation restores the containing block and removes abandoned definitions", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "nested-block-cancel.json"), nestedBlockEditingFixture());
+  await importForEditing(page, nestedBlockEditingFixture(), "nested-block-cancel.json");
 
   await openBlockDefinitions(page);
   await page.click('.block-item[data-id="B2"] .blockEditBtn');
@@ -1645,7 +1646,7 @@ test("canceling nested block creation restores the containing block and removes 
 
 test("long constrained lines in the block editor follow sparse pointer moves without lag", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "sparse-block-line.json"), sparseBlockEditorLineDragFixture());
+  await importForEditing(page, sparseBlockEditorLineDragFixture(), "sparse-block-line.json");
   await openBlockDefinitions(page);
   await page.click('.block-item[data-id="B1"] .blockEditBtn');
 
@@ -1858,7 +1859,7 @@ test("a block can display only an internal sketch projection", async ({ page }) 
     blockInstances: [{ id: "BI1", definitionId: "B1", sketchId: "S1", x: 0, y: 0, rotation: 0, fixed: false, enabledSketchIds: ["S1", "S2"] }],
     points: [], lines: [], circles: [], arcs: [], constraints: [],
   };
-  await page.evaluate((data) => window.__jot2dTest.importDocumentNameFixture(data, "projected-block.json"), fixture);
+  await importForEditing(page, fixture, "projected-block.json");
   await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ blockInstances: ["BI1"] }));
   await expect(page.locator('#propertiesPanel input[data-block-sketch-id="S2"]')).toBeChecked();
   await expect(page.locator('#propertiesPanel .property-sketch-option').filter({ hasText: "Front" })).toContainText("1");
@@ -1884,10 +1885,7 @@ test("a block can display only an internal sketch projection", async ({ page }) 
 
 test("disabling a block sketch automatically removes related constraints and reports it", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate(
-    (fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "block-sketch-constraint-removal.json"),
-    blockSketchDisableConstraintFixture(),
-  );
+  await importForEditing(page, blockSketchDisableConstraintFixture(), "block-sketch-constraint-removal.json");
 
   expect(await page.evaluate(() => window.__jot2dTest.setFirstBlockInstanceSketches(["S10"]))).toBe(true);
   await expect(page.locator("#hint")).toContainText("関連拘束を2件、自動解除しました");
@@ -1915,7 +1913,7 @@ test("block creation rejects shared boundaries and annotation references without
 
 test("block creation keeps internal constraints and removes every external constraint", async ({ page }) => {
   await openTestDocument(page);
-  await page.evaluate((fixture) => window.__jot2dTest.importDocumentNameFixture(fixture, "external-constraint-block.json"), externallyConstrainedBlockFixture());
+  await importForEditing(page, externallyConstrainedBlockFixture(), "external-constraint-block.json");
 
   const selection = await page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ lines: ["L32", "L33", "L34", "L35", "L46"] }));
   expect(selection.blockError).toBeNull();

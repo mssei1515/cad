@@ -73,6 +73,10 @@
       return activeSketch().id;
     }
 
+    function isOverview() {
+      return currentScope().activeSketchId === ROOT_SKETCH_ID;
+    }
+
     function assignSketchId(item, sketchId = activeSketchId()) {
       const targetSketchId = isDrawableSketch(sketchId) ? sketchId : firstDrawableSketchId();
       if (item) item.sketchId = targetSketchId || activeSketchId();
@@ -103,9 +107,9 @@
       return items.filter(Boolean).every((item) => elementSketchId(item) === sketchId);
     }
 
-    function isEditableSketchId(sketchId) {
+    function isEditableSketchId(sketchId, operation = "edit") {
       const id = sketchId || activeSketchId();
-      return id === activeSketchId() && isUnlockedSketch(id);
+      return (id === activeSketchId() || (operation === "drag" && isOverview())) && isUnlockedSketch(id);
     }
 
     function isUnlockedSketch(id) {
@@ -117,7 +121,7 @@
       const id = sketchId || activeSketchId();
       if (operation === "inspect" || operation === "reference") return Boolean(sketchById(id));
       if (operation === "rename") return isUnlockedSketch(id);
-      return isEditableSketchId(id);
+      return isEditableSketchId(id, operation);
     }
 
     function operandRelationForSketch(sketchId) {
@@ -179,7 +183,7 @@
       firstDrawableSketchId, sketchName, sketchById,
       orderedSketches, childSketchesOf, descendantSketchIds,
       ancestorSketchIds, isReferenceSourceSketchId, referenceSourceSketchIds,
-      activeSketch, activeSketchId, assignSketchId,
+      activeSketch, activeSketchId, isOverview, assignSketchId,
       elementSketchId, membershipQuery, sameSketchElements, isEditableSketchId, canEditSketch,
       sketchRelationToActive, operandRelationForSketch, constraintSketchId, isActiveSketchConstraint,
       constraintTargetsAreActive, constraintReferencesSketch, wouldCreateSketchCycle,

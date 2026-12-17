@@ -216,9 +216,9 @@ test('reference hover and pending target reads keep command priority, short circ
   h.state.command = null; assert.equal(h.api.isPendingReferenceTarget(h.item), true); h.state.pending = null; assert.equal(h.api.isPendingReferenceTarget(h.item), false);
 });
 
-function sketchStyleFixture() {
+function sketchStyleFixture(dimInactive) {
   const calls = [], state = { error: false, relation: 'active', status: 'under' };
-  const api = sandbox.window.GeometryPresentation.createSketchStyle({ sketchHasSolveError: id => { calls.push(['error', id]); return state.error; }, elementSketchId: item => { calls.push(['sketch', item]); return item.sketchId; },
+  const api = sandbox.window.GeometryPresentation.createSketchStyle({ dimInactive, sketchHasSolveError: id => { calls.push(['error', id]); return state.error; }, elementSketchId: item => { calls.push(['sketch', item]); return item.sketchId; },
     sketchRelationOfElement: item => { calls.push(['relation', item]); return item.relation ?? state.relation; }, constraintStatusOf: item => { calls.push(['status', item]); return state.status; },
     isVisibleSketchElement: item => item.visible, isActiveSketchElement: item => item.active,
   });
@@ -237,6 +237,13 @@ test('Sketch width and alpha read current relation and retain each supported/unk
   const h = sketchStyleFixture();
   for (const [relation, width, alpha] of [['active', 2, 1], ['reference', 1.2, 1], ['descendant', 1.2, 1], ['inactive', 1.2, 1], ['other', 0, 0], [null, 0, 0]]) {
     h.state.relation = relation; assert.equal(h.api.sketchStrokeWidth(h.item), width); assert.equal(h.api.sketchAlpha(h.item), alpha);
+  }
+});
+test('Sketch dimming keeps the active sketch at full opacity and fades other visible sketches to 25%', () => {
+  const { api } = sketchStyleFixture(() => true);
+  assert.equal(api.sketchAlpha({ relation: 'active' }), 1);
+  for (const relation of ['reference', 'descendant', 'inactive']) {
+    assert.equal(api.sketchAlpha({ relation }), 0.25);
   }
 });
 test('Sketch draw ordering filters visibility, retains item identity/stable order and never reorders the supplied array', () => {

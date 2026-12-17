@@ -101,13 +101,28 @@ test("constraint ownership and editing targets distinguish intrinsic source depe
   assert.equal(context.constraintReferencesSketch({}, "SOURCE"), true);
 });
 
+test("overview allows dragging unlocked geometry without granting general editing permission", () => {
+  const document = scope("Source");
+  document.sketches.push({ id: "S2", name: "Locked", parentSketchId: "ROOT", locked: true });
+  document.activeSketchId = "ROOT";
+  const context = create({ currentScope: () => document, constraintGraphNodes: () => [] });
+  assert.equal(context.isOverview(), true);
+  assert.equal(context.canEditSketch("S1", "drag"), true);
+  assert.equal(context.canEditSketch("S2", "drag"), false);
+  assert.equal(context.canEditSketch("ROOT", "drag"), false);
+  for (const operation of ["edit", "create", "constraint", "structure", "delete", "appearance"]) {
+    assert.equal(context.canEditSketch("S1", operation), false);
+  }
+  assert.equal(context.activeSketchId(), "ROOT");
+});
+
 test("manual editing policy separates ownership, destination and lock without changing active state", () => {
   const document = scope("Source");
   document.sketches.push({ id: "S2", name: "Other", parentSketchId: "ROOT" });
   const context = create({ currentScope: () => document, constraintGraphNodes: () => [] });
   for (const id of ["S1", "S2"]) for (const locked of [false, true]) {
     context.sketchById(id).locked = locked;
-    for (const operation of ["edit", "rename", "create", "constraint", "structure", "inspect", "reference"]) {
+    for (const operation of ["edit", "drag", "rename", "create", "constraint", "structure", "inspect", "reference"]) {
       const expected = ["inspect", "reference"].includes(operation) || !locked && (operation === "rename" || id === "S1");
       assert.equal(context.canEditSketch(id, operation), expected, id + ":" + locked + ":" + operation);
       assert.equal(document.activeSketchId, "S1");

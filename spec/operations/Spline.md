@@ -42,7 +42,7 @@ Propertiesの基本情報は種類、ID、定義方式、次数、fit point ID�
 
 ## 2. Selection、Sketch Tree、Annotation
 
-Splineは1つの作図可能Sketchへ所属する。非アクティブのSplineは閲覧専用とし、drag・属性変更・構造編集には所属Sketchの有効化とロック解除が必要。hoverは所属Sketch名を表示する。Sketch TreeではArcの後、Hatchの前にSpline分類を置き、Object rowにはToolbarと同じicon、Spline ID、fit point数、開／閉を表示する。通常の選択、矩形選択、Copy、Cut、Delete、右clickの補助Geometry切替、Leader追加、選択からBlock作成に対応する。
+Splineは1つの作図可能Sketchへ所属する。所属先と別のSketchを編集中は、そのSplineを閲覧専用とする。全体表示ではロックされていない通常Splineの本体をドラッグできる。属性変更・構造編集には所属Sketchに入り、ロックを解除する必要がある。hoverは所属Sketch名を表示する。Sketch TreeではArcの後、Hatchの前にSpline分類を置き、Object rowにはToolbarと同じicon、Spline ID、fit point数、開／閉を表示する。通常の選択、矩形選択、Copy、Cut、Delete、右clickの補助Geometry切替、Leader追加、選択からBlock作成に対応する。
 
 LeaderをSplineへ付ける場合はclick位置に最も近いcurve上の点を開始位置として保存する。新規Leaderはcurve parameterを保持し、fit point変更後もそのparameter上の位置に追従する。attachmentを持たない旧Leaderは保存済み開始位置に最も近い新しいcurve上の点へ開始位置を再投影する。
 

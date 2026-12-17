@@ -173,7 +173,7 @@ function menuFixture({ withView = false, fromDocument = false, noOverlay = false
   canvas.closest = () => null;
   Object.assign(canvas, { contains: () => false, querySelectorAll: () => [], querySelector: () => null });
   document.getElementById = id => { setup.push(['dom', id]); domReads.push(id); return id === 'sketchList' ? canvas : id === 'activeSketchLabel' ? activeLabel
-    : id === 'sketchOverlay' ? overlay : id === 'sketchOverlayResizeHandle' ? handle : menuElement; };
+    : id === 'sketchOverlay' ? overlay : id === 'sketchOverlayResizeHandle' ? handle : id === 'sketchContextMenu' ? menuElement : null; };
   const activeSketchId = () => { assert.equal(state.ready, true); return state.active; };
   const ports = { document, window: windowTarget,
     sketchContext: { sketchById: id => { assert.equal(state.ready, true); return sketches.find(s => s.id === id); }, isRootSketch: sketch => sketch?.kind === 'root', activeSketchId },

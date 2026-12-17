@@ -123,7 +123,12 @@
       profile: work => profiler.active ? profileWork("parameters", work) : work() });
     const storedDefinitions = window.ParameterStabilization.createStoredDefinition({ currentScope: readEditingScope,
       activateScope: activateEditingScope, nextHatchIndex, drawableSketchIds, stabilizeNamespace: parameters.stabilize });
-    const refresh = window.SolveRefreshCommand.create({ activeSketchId, stabilizeActiveParameterNamespace: parameters.stabilize,
+    function stabilizeForRefresh(id) {
+      if (id !== window.SketchHierarchy.ROOT_SKETCH_ID) return parameters.stabilize(id);
+      const allSketches = orderedSketches().filter(sketch => !window.SketchHierarchy.isRootSketch(sketch)).map(sketch => sketch.id);
+      return parameters.stabilize(id, { allSketches });
+    }
+    const refresh = window.SolveRefreshCommand.create({ activeSketchId, stabilizeActiveParameterNamespace: stabilizeForRefresh,
       refreshConstraintAnalysis, setSolveResultHint, updateUI, draw, historyController, recordHistory });
     return Object.freeze({ solving, parameters, storedDefinitions, refresh });
   }

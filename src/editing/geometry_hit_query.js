@@ -76,11 +76,11 @@
       return null;
     }
 
-    function hitArcEndpoint(x, y) {
+    function hitArcEndpoint(x, y, accepts = isEditableSketchElement) {
       const model = currentScope();
       const threshold = 10 / viewportScale();
       for (const arc of preferredOrder(model.arcs.slice().reverse())) {
-        if (!isEditableSketchElement(arc)) continue;
+        if (!accepts(arc)) continue;
         for (const endpoint of ["end", "start"]) {
           const point = arcEndpointPoint(arc, endpoint);
           if (hypot2(point.x - x, point.y - y) <= threshold) return { arc, endpoint, point };
@@ -101,6 +101,32 @@
       return null;
     }
 
+
+    // Coincident joints can have several visible points at the same position.
+    // Only the source drives a reference, so follow the chain before starting a drag.
+    function overviewPoint(point) {
+      const { constraints, points } = currentScope();
+      const seen = new Set();
+      while (!seen.has(point)) {
+        seen.add(point);
+        const link = constraints.find(c => c.enabled !== false && c.reference && c.sketchId === point.sketchId
+          && c instanceof window.GeometrySolver.CoincidentConstraint && (c.p1 === point || c.p2 === point));
+        if (!link) break;
+        const source = link.p1 === point ? link.p2 : link.p1;
+        if (source.sketchId !== link.referenceSketchId || !points.includes(source) || !isVisibleSketchElement(source)) break;
+        if (hypot2(source.x - point.x, source.y - point.y) > 1 / viewportScale()) break;
+        point = source;
+      }
+      return point;
+    }
+
+    function overviewDragTarget(pointer, hit) {
+      if (hit?.kind === "point") return { kind: "point", item: overviewPoint(hit.item) };
+      if (hit && !["line", "circle", "arc", "spline", "block"].includes(hit.kind)) return null;
+      const endpoint = hitArcEndpoint(pointer.x, pointer.y, isVisibleSketchElement);
+      if (endpoint) return { kind: "arc-endpoint", item: endpoint };
+      return hit;
+    }
 
     function hitSketchIdentityElement(x, y, options = {}) {
       const model = currentScope();
@@ -170,7 +196,7 @@
       return null;
     }
 
-    return Object.freeze({ hitSketchIdentityElement, hitEndpointPoint, hitExplicitPoint, hitAnyPoint, hitPoint, hitLine, hitCircle, hitArc, hitArcEndpoint, hitSpline });
+    return Object.freeze({ hitSketchIdentityElement, overviewDragTarget, hitEndpointPoint, hitExplicitPoint, hitAnyPoint, hitPoint, hitLine, hitCircle, hitArc, hitArcEndpoint, hitSpline });
   }
   function createInstances({ currentScope, viewportScale, hitSketchAllowed, isVisibleSketchId, blockProjectionBundle,
     annotationBounds, resolvedHatchBoundary, isVisibleValue, hatchAppearanceForDisplay, hatchContainsSelectablePoint, geometryInstanceBundles }) {

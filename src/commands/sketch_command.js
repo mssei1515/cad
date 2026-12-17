@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   function create({ currentScope, ensureSketchState, activeSketch, activeSketchId, sketchById, childSketchesOf,
-    sketchName, nextSketchId, clearInteractionForSketchChange, setHint, updateUI, draw, recordHistory,
+    sketchName, nextSketchId, clearInteractionForSketchChange, setHint, updateUI, draw, recordHistory, rememberSketchMode,
     promptName, effectiveAppearanceForElement, clearTreeHover, clearSnap, guardEdit, applicationText, prepareLockToggle }) {
     const { ROOT_SKETCH_ID, isRootSketch } = window.SketchHierarchy;
     const { normalizeAppearance } = window.Appearance;
@@ -56,11 +56,15 @@
       const sketch = model.sketches.find((item) => item.id === sketchId);
       if (!sketch) return;
       if (model.activeSketchId === sketchId) return;
-      sketch.appearance = { ...normalizeAppearance(sketch.appearance), visible: true };
-      sketch.visible = true;
+      const switchingMode = isRootSketch(sketch) || model.activeSketchId === ROOT_SKETCH_ID;
+      if (!isRootSketch(sketch) && (sketch.visible === false || sketch.appearance?.visible === false)) {
+        sketch.appearance = { ...normalizeAppearance(sketch.appearance), visible: true };
+        sketch.visible = true;
+      }
       model.activeSketchId = sketchId;
       clearInteractionForSketchChange();
-      setHint(`アクティブスケッチ: ${sketchName(sketchId)}`);
+      if (switchingMode) rememberSketchMode?.(sketchId);
+      setHint(isRootSketch(sketch) ? applicationText("全体表示：図形をドラッグして動きを確認できます", "Overview: drag geometry to check motion") : `アクティブスケッチ: ${sketchName(sketchId)}`);
       updateUI();
       draw();
     }
@@ -111,7 +115,7 @@
       if (canEditSketch(sketchId, operation)) return true;
       setHint(sketchById(sketchId)?.locked
         ? applicationText("スケッチはロック中です。ロック解除またはアクティブスケッチの変更が必要です", "Sketch is locked. Unlock it or change the active sketch.")
-        : applicationText("この操作には所属スケッチを有効化してください", "Activate the owning sketch for this operation."), "error");
+        : applicationText("スケッチツリーの「編集」からスケッチに入ってください", "Choose Edit in the sketch tree to edit a sketch."), "error");
       return false;
     }
 

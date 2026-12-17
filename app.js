@@ -351,7 +351,7 @@
 
   const { editing: sketchEditing } = sketchNavigation.createForBrowser({
     window, documentWorkspace, readServices: geometryReadServices, interaction: canvasInteraction, sessions: operationSessions,
-    constraintTargets: constraintTargetCommand, valueInput: dimensionInputController, presentation, constraintReferences, recordHistory, clearSnap,
+    constraintTargets: constraintTargetCommand, valueInput: dimensionInputController, presentation, constraintReferences, recordHistory, rememberSketchMode: historyFeature.rememberSketchMode, clearSnap,
     resetGeometryDrag: geometryDragPreparation.reset, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag,
     referenceImage: referenceImageInteraction, selectionRectangle, projection: sketchProjectionCommand, instances: geometryInstanceCommand, instanceSources: instanceSourceCommand,
   });

@@ -83,7 +83,7 @@ test('edit access reports the first denied unique selection owner and preserves 
   state.selected = selected; state.allowed = id => id !== 'S2';
   assert.equal(access.guardSelectionEdit('constraint'), false);
   assert.deepEqual(events, [['check', 'S1', 'constraint'], ['check', 'S2', 'constraint'], ['sketch', 'S2'],
-    ['hint', 'Activate the owning sketch for this operation.', 'error']]);
+    ['hint', 'Choose Edit in the sketch tree to edit a sketch.', 'error']]);
   assert.equal(state.selected, selected);
   events.length = 0; state.selected = [];
   assert.equal(access.guardSelectionEdit(), true);

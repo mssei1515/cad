@@ -70,7 +70,7 @@
       isEditingBlock, getDocumentName: readDocumentName,
       serializeModel, markDocumentFileCheckpoint: markCheckpoint, updateDocumentNameUI: refreshStatus, setHint, log,
       applyLoadedDocument: (data, fileName) => {
-        loadModelData(data, { documentNameOverride: fileNameStem(fileName) });
+        loadModelData(data, { documentNameOverride: fileNameStem(fileName), openInOverview: true });
         solveAndRefresh("ファイル読み込み");
         resetHistory("ファイル読み込み");
         markCheckpoint("saved");

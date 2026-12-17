@@ -31,6 +31,17 @@ async function openTestDocument(page) {
   await page.waitForFunction(() => window.__jot2dTest);
 }
 
+// Imported documents open in overview. Editing scenarios must enter their sketch explicitly.
+async function importForEditing(page, data, fileName) {
+  const result = await page.evaluate(({ data, fileName }) => window.__jot2dTest.importDocumentNameFixture(data, fileName), { data, fileName });
+  playwright.expect(result.success).toBe(true);
+  const id = data.activeSketchId || "S1";
+  await page.locator(`.sketch-item[data-id="${id}"] .sketchActivateBtn`).dblclick();
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Escape");
+  return result;
+}
+
 async function completeBlockEdit(page) {
   await page.click("#completeBlockEditBtn");
   const dialog = page.locator("#choiceDialog");
@@ -44,4 +55,4 @@ async function revealToolbarTool(page, selector) {
   if (menuId) await page.locator('[data-flyout-toggle][aria-controls="' + menuId + '"]').click();
 }
 
-module.exports = { revealToolbarTool, test, expect: playwright.expect, openTestDocument, completeBlockEdit };
+module.exports = { revealToolbarTool, test, expect: playwright.expect, openTestDocument, importForEditing, completeBlockEdit };

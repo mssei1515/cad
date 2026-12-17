@@ -98,11 +98,23 @@
       ensureSketchState();
       const model = currentScope();
       const activeLabel = document.getElementById("activeSketchLabel");
-      if (activeLabel) { const target = model.sketches.find(sketch => sketch.id === activeSketchId()); activeLabel.textContent = `${applicationText("アクティブスケッチ", "Active sketch")}: ${target?.name || "—"}${target?.locked ? applicationText("（ロック中）", " (locked)") : ""}`; }
+      const target = model.sketches.find(sketch => sketch.id === activeSketchId());
+      const overview = isRootSketch(target);
+      const moving = moveState();
+      if (activeLabel) {
+        activeLabel.textContent = overview ? applicationText("全体表示", "Overview")
+          : `${applicationText("編集中", "Editing")}: ${target?.name || "—"}${target?.locked ? applicationText("（ロック中）", " (locked)") : ""}`;
+        activeLabel.title = activeLabel.textContent;
+      }
+      const finish = document.getElementById("finishSketchBtn");
+      if (finish) {
+        finish.textContent = applicationText("スケッチを終了", "Finish sketch");
+        finish.hidden = overview;
+        finish.disabled = Boolean(moving);
+      }
       const sketchList = document.getElementById("sketchList");
       if (!sketchList) return;
       const objectIndex = sketchTreeObjectIndex();
-      const moving = moveState();
       const focused = moving && sketchList.contains(document.activeElement) ? document.activeElement : null;
       const focusedSketchId = focused?.classList.contains("sketchActivateBtn") ? focused.dataset.id : null;
       const focusedMoveAction = focused?.dataset.sketchMoveAction;
@@ -128,7 +140,7 @@
         const hasGroups = nonEmptyCategories.length > 0;
         const open = hasGroups && sketchTreeSketchIsOpen(sketch);
         const segments = depth === 0 && isRootSketch(sketch) ? [] : [...ancestorHasNext.map((hasNext) => hasNext ? "pipe" : "blank"), isLast ? "elbow" : "tee"];
-        const isActive = sketch.id === activeSketchId();
+        const isActive = !overview && sketch.id === activeSketchId();
         const isSelected = sketch.id === selectedSketchId();
         const isRoot = isRootSketch(sketch);
         const visibilityEnabled = sketch.visible !== false;
@@ -142,7 +154,7 @@
           : '<span class="sketch-expand-spacer" aria-hidden="true">▼</span>';
         const expandedAttribute = hasGroups ? ` aria-expanded="${open}"` : "";
         const deleteButton = isRoot ? "" : `<button type="button" class="sketchDeleteBtn icon-small-btn" data-id="${escapeHtml(sketch.id)}" title="${applicationText("スケッチを削除", "Delete sketch")}" aria-label="${applicationText("スケッチを削除", "Delete sketch")}" ${moving || sketch.locked ? "disabled" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg></button>`;
-        html.push(`<div class="item sketch-item ${isActive ? "active" : ""} ${isSelected ? "selected" : ""} ${visibilityEnabled ? "visible" : ""} ${solveError ? "solve-error" : ""} ${referenceErrorCount ? "reference-error" : ""} ${hasGroups ? "has-groups" : ""} ${open ? "open" : ""}" data-id="${escapeHtml(sketch.id)}" style="--sketch-depth:${depth}"${expandedAttribute}>${sketchTreeGutter(segments)}${expandButton}<button class="sketchActivateBtn" data-id="${escapeHtml(sketch.id)}" aria-current="${isActive}" aria-pressed="${isSelected}" title="${isRoot ? applicationText("クリックで選択", "Click to select") : applicationText("クリックで選択、ダブルクリックまたはAlt+Enterで有効化", "Click to select; double-click or Alt+Enter to activate")}">${sketchTreeSketchIcon()}<span class="sketch-name">${escapeHtml(sketch.name)}</span></button><span class="sketch-badges"><button type="button" class="sketchEditBtn" data-id="${escapeHtml(sketch.id)}" title="${applicationText("有効化", "Activate")}" ${moving || isActive || isRoot ? "hidden" : ""} ${isActive ? "disabled" : ""}>${applicationText("有効化", "Activate")}</button>${isActive && !isRoot ? `<span class="sketch-active-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4-12 12H4Z"/><path d="m13 7 4 4"/></svg>${applicationText("アクティブ", "Active")}</span>` : ""}${solveError ? '<span class="badge">!</span>' : ""}${referenceErrorCount ? `<span class="badge sketch-reference-error-badge">${applicationText("参照", "Ref")}!${referenceErrorCount}</span>` : ""}${duplicateCount ? `<span class="badge">${applicationText("重複", "Duplicate")}${duplicateCount}</span>` : ""}<span class="badge">${count}</span></span>${visibilityButton}${isRoot ? "" : `<button type="button" class="sketchLockBtn icon-small-btn" data-id="${escapeHtml(sketch.id)}" aria-pressed="${Boolean(sketch.locked)}" title="${sketch.locked ? applicationText("ロック解除", "Unlock sketch") : applicationText("スケッチをロック", "Lock sketch")}"><svg viewBox="0 0 24 24" aria-hidden="true">${sketch.locked ? '<rect x="5" y="10" width="14" height="11" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/>' : '<rect x="3" y="11" width="13" height="10" rx="2"/><path d="M10 11V5a5 5 0 0 1 10 0v2M9.5 15v2"/>'}</svg></button>`}${deleteButton}</div>`);
+        html.push(`<div class="item sketch-item ${isActive ? "active" : ""} ${isSelected ? "selected" : ""} ${visibilityEnabled ? "visible" : ""} ${solveError ? "solve-error" : ""} ${referenceErrorCount ? "reference-error" : ""} ${hasGroups ? "has-groups" : ""} ${open ? "open" : ""}" data-id="${escapeHtml(sketch.id)}" style="--sketch-depth:${depth}"${expandedAttribute}>${sketchTreeGutter(segments)}${expandButton}<button class="sketchActivateBtn" data-id="${escapeHtml(sketch.id)}" aria-current="${isActive}" aria-pressed="${isSelected}" title="${isRoot ? applicationText("クリックで選択", "Click to select") : applicationText("クリックで選択、ダブルクリックまたはAlt+Enterで編集", "Click to select; double-click or Alt+Enter to edit")}">${sketchTreeSketchIcon()}<span class="sketch-name">${escapeHtml(sketch.name)}</span></button><span class="sketch-badges"><button type="button" class="sketchEditBtn" data-id="${escapeHtml(sketch.id)}" title="${applicationText("編集", "Edit")}" ${moving || isActive || isRoot ? "hidden" : ""} ${isActive ? "disabled" : ""}>${applicationText("編集", "Edit")}</button>${isActive && !isRoot ? `<span class="sketch-active-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4-12 12H4Z"/><path d="m13 7 4 4"/></svg>${applicationText("アクティブ", "Active")}</span>` : ""}${solveError ? '<span class="badge">!</span>' : ""}${referenceErrorCount ? `<span class="badge sketch-reference-error-badge">${applicationText("参照", "Ref")}!${referenceErrorCount}</span>` : ""}${duplicateCount ? `<span class="badge">${applicationText("重複", "Duplicate")}${duplicateCount}</span>` : ""}<span class="badge">${count}</span></span>${visibilityButton}${isRoot ? "" : `<button type="button" class="sketchLockBtn icon-small-btn" data-id="${escapeHtml(sketch.id)}" aria-pressed="${Boolean(sketch.locked)}" title="${sketch.locked ? applicationText("ロック解除", "Unlock sketch") : applicationText("スケッチをロック", "Lock sketch")}"><svg viewBox="0 0 24 24" aria-hidden="true">${sketch.locked ? '<rect x="5" y="10" width="14" height="11" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/>' : '<rect x="3" y="11" width="13" height="10" rx="2"/><path d="M10 11V5a5 5 0 0 1 10 0v2M9.5 15v2"/>'}</svg></button>`}${deleteButton}</div>`);
         const entries = [
           ...(open ? nonEmptyCategories.map(([category, label]) => ({ type: "category", category, label })) : []),
           ...childSketches.map((child) => ({ type: "sketch", sketch: child })),
@@ -239,6 +251,7 @@
     }
     function setSketchOpen(sketchId, open) { sketchTreeSketchOpenState.set(sketchTreeSketchKey(sketchId), open); }
     function bindCreation(createSketch) {
+      document.getElementById("finishSketchBtn")?.addEventListener("click", actions.finish);
       document.getElementById("addSketchBtn")?.addEventListener("click", () => createSketch("sibling"));
       document.getElementById("addChildSketchBtn")?.addEventListener("click", () => createSketch("child"));
     }
