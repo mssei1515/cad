@@ -116,6 +116,64 @@ test("supports a closed cubic spline as an associative hatch boundary", () => {
   assert.equal(engine.containsPoint(rebuilt, { x: 50, y: 40 }), true);
 });
 
+test("dimensioned and point-on-line endpoints split a slanted boundary after solving", () => {
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  for (const file of ["src/geometry/geometry_kernel.js", "src/solver/constraint_solver.js"]) {
+    vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../../", file), "utf8"), sandbox, { filename: file });
+  }
+  const { Point, Line, PointAxisDistanceConstraint, PointOnLineConstraint, ConstraintSolver } = sandbox.window.GeometrySolver;
+  for (const direct of [false, true]) {
+    const a = new Point("A", 0, 0, true);
+    const b = new Point("B", 100, 0, true);
+    const c = new Point("C", 100, 50, true);
+    const d = new Point("D", 10, 0, true);
+    const e = new Point("E", 90, direct ? 44.9 : 44.75);
+    const lines = [new Line("base", a, b), new Line("slope", c, a), new Line("divider", d, e)];
+    const constraints = [
+      new PointAxisDistanceConstraint(a, e, 90, "x"),
+      direct ? new PointOnLineConstraint(e, lines[1]) : new PointAxisDistanceConstraint(a, e, 45, "y"),
+    ];
+    const solver = new ConstraintSolver({ points: [a, b, c, d, e], lines, constraints });
+    assert.ok(solver.solve().errorNorm <= solver.tolerance);
+    const geometry = lines.map(item => ({ ...item, kind: "line" }));
+    const before = JSON.stringify(geometry);
+    for (const order of [geometry, [...geometry].reverse()]) {
+      const seed = { x: 33, y: 15 };
+      const face = engine.findFaceAtPoint(order, seed);
+      assert.equal(face.ok, true, face.code);
+      assert.ok(Math.abs(face.resolved.area - 225) < 1e-5);
+      const closed = [...order, line("right", 100, 0, 100, 50)];
+      const other = engine.findFaceAtPoint(closed, { x: 90, y: 10 });
+      assert.ok(Math.abs(other.resolved.area - 2275) < 1e-5);
+      const saved = JSON.parse(JSON.stringify(face.boundaryLoops));
+      assert.equal(engine.resolveBoundary(saved, order).ok, true);
+      const gap = order.map(item => item.id === "divider" ? line(item.id, 10, 0, 90, 44.99999) : item);
+      assert.equal(engine.findFaceAtPoint(gap, seed).code, "open-region");
+      assert.equal(engine.resolveBoundary(saved, gap).ok, false);
+    }
+    assert.equal(JSON.stringify(geometry), before);
+  }
+});
+
+test("a split diagonal crossing a horizontal divider by a solver residual leaves four faces", () => {
+  const geometry = [
+    ...rectangle("L", -50, -50, 50, 50),
+    line("H", -50, 0, 50, 0),
+    line("U", -25, 50, 0, -3e-8),
+    line("D", 25, -50, 0, 3e-8),
+  ];
+  for (const order of [geometry, [...geometry].reverse()]) {
+    const index = engine.createRegionIndex(order);
+    for (const x of [-35, 35]) for (const y of [-25, 25]) {
+      const face = engine.findFaceInIndex(index, { x, y });
+      assert.equal(face.ok, true, face.code);
+      assert.ok(Math.abs(face.resolved.area - (x * y < 0 ? 1875 : 3125)) < 1e-5);
+      assert.equal(face.boundaryLoops[0].spans.length, 4);
+    }
+  }
+});
+
 test("partitions a square at crosses, T junctions and partially split dividers", () => {
   const box = rectangle("L", -50, -50, 50, 50);
   const horizontal = line("H", -50, 0, 50, 0);

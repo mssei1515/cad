@@ -5,6 +5,35 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => Boolean(window.__jot2dTest));
 });
 
+test('axis dimensions alone can locate a divider on a slanted line without a coincidence constraint', async ({ page }) => {
+  const clients = await page.evaluate(() => {
+    const driver = window.__jot2dTest;
+    const { serialized: data } = driver.resetForHatchTest();
+    // The solver can finish just below y = 45, within its normal tolerance.
+    data.points = [[0, 0], [100, 0], [100, 50], [10, 0], [90, 44.9999999250974]]
+      .map(([x, y], i) => ({ ...data.points[0], id: 'P' + (i + 1), x, y, fixed: i < 4 }));
+    data.lines = [[1, 2], [2, 3], [3, 1], [4, 5]].map(([a, b], i) =>
+      ({ ...data.lines[i], p1: 'P' + a, p2: 'P' + b }));
+    data.constraints = ['x', 'y'].map(axis => ({
+      type: 'pointAxisDistance', p1: 'P1', p2: 'P5', axis, target: axis === 'x' ? 90 : 45, sign: 1, enabled: true,
+      parameterName: axis === 'x' ? 'd1' : 'd2', expression: axis === 'x' ? '90' : '45', sketchId: 'S1',
+    }));
+    driver.loadModelForDerivedInstanceTest(data);
+    driver.fitAllGeometryForTest();
+    return [{ x: 33, y: 15 }, { x: 70, y: 10 }].map(point => driver.worldClientPositionForTest(point));
+  });
+  await page.click('#toolHatch');
+  for (const { x, y } of clients) await page.mouse.click(x, y);
+  await expect(page.locator('#commandPanel [role="option"]')).toHaveCount(2);
+  await page.keyboard.press('Enter');
+  const saved = await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized);
+  expect(saved.constraints.map(item => item.type)).toEqual(['pointAxisDistance', 'pointAxisDistance']);
+  expect(saved.hatches[0].boundaryLoops).toHaveLength(2);
+  await page.evaluate(data => window.__jot2dTest.loadModelForDerivedInstanceTest(data), saved);
+  const restored = await page.evaluate(() => window.__jot2dTest.hatchStateForTest());
+  expect(restored.direct[0].valid).toBe(true);
+});
+
 test('a cross and an inscribed circle allow all eight regions to be filled and restored', async ({ page }) => {
   // Leave room for the growing region palette beside the drawing.
   await page.setViewportSize({ width: 1800, height: 900 });

@@ -185,7 +185,19 @@
     }
     const t = (qx * by - qy * bx) / determinant;
     const u = (qx * ay - qy * ax) / determinant;
-    if (t < -epsilon || t > 1 + epsilon || u < -epsilon || u > 1 + epsilon) return { points: [], overlap: false };
+    if (t < 0 || t > 1 || u < 0 || u > 1) {
+      // At a shallow T junction a tiny normal residual can put the infinite
+      // intersection far beyond the endpoint. Test the finite segments in
+      // model units and let primitiveParam project onto the receiving line.
+      const outsideA = t < 0 || t > 1;
+      const endpoint = outsideA ? (t < 0 ? a.p1 : a.p2) : (u < 0 ? b.p1 : b.p2);
+      const segment = outsideA ? b : a;
+      const projected = primitiveParam(segment, endpoint, epsilon);
+      if (projected == null) return { points: [], overlap: false };
+      const foot = pointAt(segment, projected);
+      const touches = Math.hypot(endpoint.x - foot.x, endpoint.y - foot.y) <= epsilon;
+      return { points: touches ? [endpoint] : [], overlap: false };
+    }
     return { points: [{ x: a.p1.x + ax * t, y: a.p1.y + ay * t }], overlap: false };
   }
 
@@ -495,6 +507,9 @@
           endAnchor: markerAnchor(primitive, closedPrimitive ? interval.end.t % 1 : interval.end.t, intersectionRecords, parameterEpsilon),
         };
         if (primitive.kind === "line") {
+          // Multiple crossings at a solved junction can merge into one vertex.
+          // A collapsed straight interval must not participate in face traversal.
+          if (edge.start === edge.end) continue;
           const key = `${Math.min(edge.start.id, edge.end.id)}:${Math.max(edge.start.id, edge.end.id)}`;
           if (straightEdges.has(key)) continue;
           straightEdges.add(key);
