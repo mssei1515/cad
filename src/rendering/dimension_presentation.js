@@ -87,12 +87,12 @@
       const display = resolvedAppearance
         ? window.GeometryAppearanceQuery.dimensionDisplayStateForAppearance(resolvedAppearance)
         : dimensionDisplayState(dimension, constraintSketchId(constraint));
-      const number = display.precision == null ? formatLabel(value) : Number(value).toFixed(display.precision);
+      const valueText = dimension?.display?.valueOverride || (display.precision == null ? formatLabel(value) : Number(value).toFixed(display.precision));
       const unit = target.kind === "angle" ? "°" : "";
       const tolerance = display.toleranceUpper !== "" || display.toleranceLower !== ""
         ? ` +${display.toleranceUpper === "" ? "0" : display.toleranceUpper}/-${display.toleranceLower === "" ? "0" : Math.abs(Number(display.toleranceLower))}`
         : "";
-      const label = `${display.prefix}${number}${unit}${display.suffix}${tolerance}`;
+      const label = `${display.prefix}${valueText}${unit}${display.suffix}${tolerance}`;
       return readOnly ? `(${label})` : label;
     }
     return Object.freeze({ label: dimensionLabelForConstraint });

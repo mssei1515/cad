@@ -50,7 +50,7 @@
           label = "寸法外観変更";
         } else return false;
         editing.applyDimensionAppearanceValue(appearance, key, value);
-        refresh = key === "prefix" || key === "suffix" ? null : "properties";
+        refresh = ["prefix", "valueOverride", "suffix"].includes(key) ? null : "properties";
       } else return false;
       if (commit) {
         recordHistory(label);

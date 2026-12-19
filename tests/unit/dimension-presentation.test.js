@@ -45,6 +45,20 @@ test('ordinary angle labels use absolute degrees while interval labels preserve 
   assert.equal(f.api.label(constraint, { kind: 'distance' }, dimension), '-30.000');
 });
 
+test('a dimension value override keeps affixes, degrees, reference parentheses and tolerances', () => {
+  const f = labelFixture(), constraint = { target: 20 }, dimension = { display: { valueOverride: '下穴' } };
+  Object.assign(f.state.display, { prefix: 'Φ', suffix: ' ±0.1', precision: 2 });
+  assert.equal(f.api.label(constraint, { kind: 'diameter' }, dimension), 'Φ下穴 ±0.1');
+  dimension.display.valueOverride = '0';
+  assert.equal(f.api.label(constraint, { kind: 'diameter' }, dimension), 'Φ0 ±0.1');
+  f.state.readOnly = true;
+  Object.assign(f.state.display, { prefix: '', suffix: '', toleranceUpper: '1' });
+  dimension.display.valueOverride = 'A\nB';
+  assert.equal(f.api.label(constraint, { kind: 'angle' }, dimension), '(A\nB° +1/-0)');
+  dimension.display.valueOverride = '';
+  assert.equal(f.api.label(constraint, { kind: 'angle' }, dimension), '(30.00° +1/-0)');
+});
+
 test('dimension labels preserve multiline affixes, one-sided tolerance and reference parentheses without changing display values', () => {
   const f = labelFixture(), constraint = { target: 5, sketchId: 'S2' }, target = { kind: 'distance' }, dimension = {};
   Object.assign(f.state.display, { prefix: 'A\n', suffix: 'mm', toleranceLower: '-0.2' });

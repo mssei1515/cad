@@ -29,7 +29,9 @@
       }
       let value = rawValue;
       if (commit || category === "dimension" && target.kind === "constraint") {
-        value = ["dimension", "annotation"].includes(category) && ["prefix", "suffix"].includes(key) ? input.value : input.value.trim();
+        const preserveText = ["dimension", "annotation"].includes(category) && ["prefix", "suffix"].includes(key)
+          || category === "dimension" && key === "valueOverride";
+        value = preserveText ? input.value : input.value.trim();
         if (input.type === "checkbox" && ["annotation", "hatch", "annotationDisplay"].includes(category)) value = input.checked;
         if (input.type === "checkbox" && category === "dimension" && target.kind === "constraint") value = String(input.checked);
       }

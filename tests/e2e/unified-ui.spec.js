@@ -2888,6 +2888,67 @@ test("open dimension arrow tips align without pushing reversed wings into their 
   }
 });
 
+test("dimension value override keeps a live formula and reveals its latest value when cleared", async ({ page }) => {
+  await openTestDocument(page);
+  await page.evaluate(() => window.__jot2dTest.resetForParameterTest());
+  await page.evaluate(() => window.__jot2dTest.selectDimensionForPropertiesForTest(0));
+  const field = page.getByLabel("寸法値の上書き", { exact: true });
+  const formula = page.locator('#propertiesPanel [data-property="constraint-expression"]');
+  const labels = () => page.evaluate(() => window.__jot2dTest.drawnDimensionLabelsForTest());
+  await field.fill("=A");
+  await field.blur();
+  await expect(formula).toHaveValue('="width" / 2 + "margin"');
+  await formula.fill('="width" / 2 + 20');
+  await formula.blur();
+  expect(await labels()).toContain("=A");
+  expect(await page.evaluate(() => window.__jot2dTest.drawnDimensionExpressionMarksForTest())).toHaveLength(1);
+  await field.fill("");
+  expect(await labels()).toContain("60");
+});
+
+test("dimension value overrides change only the displayed number and survive undo and reload", async ({ page }) => {
+  await openTestDocument(page);
+  const model = () => page.evaluate(() => window.__jot2dTest.serializedModelForTest());
+  const labels = () => page.evaluate(() => window.__jot2dTest.drawnDimensionLabelsForTest());
+  const select = index => page.evaluate(i => window.__jot2dTest.selectDimensionForPropertiesForTest(i), index);
+  await page.evaluate(() => window.__jot2dTest.resetForReadOnlyDuplicateDimension());
+  const fixture = await model();
+  fixture.constraints[0].dimension.display = { prefix: "Φ", suffix: " ±0.1", precision: 2 };
+  const load = data => page.evaluate(doc => window.__jot2dTest.loadDocumentFixtureForDragTest(doc, "override.jot2d", { resetLoadedHistory: true }), data);
+  expect((await load(fixture)).success).toBe(true);
+  const before = await model();
+  await select(0);
+  const field = page.getByLabel("寸法値の上書き", { exact: true });
+  await expect(field).toHaveValue("");
+  const original = "Φ100.00 ±0.1";
+  expect(await labels()).toContain(original);
+  await field.fill("下穴");
+  expect(await labels()).toContain("Φ下穴 ±0.1");
+  await field.blur();
+  await page.click("#undoBtn");
+  expect(await labels()).toContain(original);
+  await page.click("#redoBtn");
+  expect(await labels()).toContain("Φ下穴 ±0.1");
+  await select(1);
+  await field.fill(" A<B> ");
+  await field.blur();
+  expect(await labels()).toContain("( A<B> )");
+  const saved = await model();
+  expect(saved.points).toEqual(before.points);
+  for (const [i, valueOverride] of ["下穴", " A<B> "].entries()) {
+    const expected = before.constraints[i];
+    expected.dimension.display = { ...expected.dimension.display, valueOverride };
+    expect(saved.constraints[i]).toEqual(expected);
+  }
+  expect((await load(saved)).success).toBe(true);
+  await select(0);
+  await expect(field).toHaveValue("下穴");
+  await field.fill("");
+  await field.blur();
+  expect(await labels()).toEqual(expect.arrayContaining([original, "( A<B> )"]));
+  expect((await model()).constraints[0].dimension.display).not.toHaveProperty("valueOverride");
+});
+
 test("Constraint dimensions expose defining geometry and inheritable appearance without creating annotation dimensions", async ({ page }) => {
   await openTestDocument(page);
   await page.evaluate(() => window.__jot2dTest.resetForReadOnlyDuplicateDimension());
