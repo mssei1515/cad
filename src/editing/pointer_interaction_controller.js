@@ -163,7 +163,12 @@
         activation.beginSplineEdit(hitS);
         return;
       }
-      if (press.blankGesture.handle(p, { hitP, hitL, hitC, hitArcEnd, hitA, hitS, hitD })) {
+      const blankHits = selectionHits
+        ? { ...selectionHits, annotationHit: selectionHits.blankAnnotationHit }
+        : { hitP, hitL, hitC, hitArcEnd, hitA, hitS, hitD };
+      // 2回目の押下から矩形選択が始まる場合があるため、終了はdblclickでのみ行う。
+      const finishSketch = selecting && !referenceImageInteraction?.calibrating ? activation.finishSketch : undefined;
+      if (press.blankGesture.handle(p, blankHits, finishSketch)) {
         e.preventDefault();
         return;
       }

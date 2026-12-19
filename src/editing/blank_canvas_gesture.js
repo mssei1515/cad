@@ -77,7 +77,7 @@
       return repeated;
     }
 
-    function handleBlankCanvasDoubleClick(pointer, hits = {}) {
+    function handleBlankCanvasDoubleClick(pointer, hits = {}, finishSketch) {
       if (!isBlankDoubleClickTarget(hits)) return false;
       blankDoubleClickCandidate = null;
       if (getMode() === "spline") {
@@ -142,6 +142,7 @@
         exitDrawMode();
         return true;
       }
+      if (finishSketch && getMode() === "select" && isBlankCanvasHit(hits) && finishSketch()) return true;
       if (hasSelection()) {
         clearSelection();
         setHint("選択を解除しました");

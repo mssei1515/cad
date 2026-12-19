@@ -95,12 +95,12 @@
     }
     function bindPointerForEditing(pointer, { canvasNavigation, drawingPreview, recordHistory, referenceImageInteraction, pointerHover,
       hatch, fillet, offset, spline, splineEditing, blockPlacement, annotationInput, dimensionValues, dimensions,
-      identity, expressions, discardMoves, enterBlock, activateSketch, query, closeContextMenu, blankGesture,
+      identity, expressions, discardMoves, enterBlock, activateSketch, finishSketch, query, closeContextMenu, blankGesture,
       updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement }) {
       return bindPointer(pointer, { canvasNavigation, drawingPreview, recordHistory, referenceImageInteraction, pointerHover,
         updateHatchPreview: hatch.updateHatchPreview, updateFilletRadiusPlacement: fillet.update, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
         press: { discardMove: () => discardMoves({ discard: true }), selectInactive: identity.selectInactive, prepareSelection: identity.prepareSelection,
-          activation: { finalizeSpline: spline.doubleClick, submitOffset: offset.submit, startAnnotationEdit: annotationInput.start,
+          activation: { finishSketch, finalizeSpline: spline.doubleClick, submitOffset: offset.submit, startAnnotationEdit: annotationInput.start,
             editOverviewTarget(point, hit) {
               const selected = hit || overviewIdentity(hit, sceneQueries.geometry.overviewDragTarget(point, hit));
               if (!selected) return false;

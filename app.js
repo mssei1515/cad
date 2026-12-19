@@ -367,7 +367,7 @@
   const hatchCommand = authoringTools.createHatchForEditing({ updateStatusUI, hatchRegionErrorText: authoringFeedback.hatchRegionErrorText });
   const { startHatchBoundaryRepair } = hatchCommand;
 
-  const { remove: deleteSketch, icons: toolbarIcons, createFixedSelection, tree: { view: sketchTreeView } } = sketchEditing.createTreeForWorkspace({
+  const { remove: deleteSketch, icons: toolbarIcons, createFixedSelection, tree: { view: sketchTreeView, finish: finishSketch } } = sketchEditing.createTreeForWorkspace({
     deletion: deletionFeature, guardDimensionSymbolDeletion, solveState: sketchSolveResultState,
     solving: sketchSolving, analysis: constraintAnalysis,
   }, {
@@ -453,7 +453,7 @@
   }), {
     recordHistory,
     updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
-    expressions: expressionInputController, enterBlock: enterBlockDefinitionEdit, activateSketch: sketchEditing.command.activate,
+    expressions: expressionInputController, enterBlock: enterBlockDefinitionEdit, activateSketch: sketchEditing.command.activate, finishSketch,
     closeContextMenu: closeCanvasContextMenu, hitAnnotationTarget,
     readKeyboardOwners: () => ({
       window, navigation: sketchNavigation, canvasMenu: canvasContextMenu, closeCanvas: closeCanvasContextMenu,

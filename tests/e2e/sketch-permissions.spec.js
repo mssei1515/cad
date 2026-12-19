@@ -237,6 +237,45 @@ async function dragWorld(page, x, y, dx, dy) {
   await page.mouse.up();
 }
 
+test('blank double click in Select finishes the sketch and object double click reopens it', async ({ page }) => {
+  await setup(page, fixture('S1'));
+  const before = await state(page);
+  const blank = await position(page, 0, 40);
+  const line = await selectLine(page);
+  await page.mouse.click(blank.x, blank.y);
+  expect((await state(page)).activeSketchId).toBe('S1');
+  await page.mouse.dblclick(line.x, line.y);
+  expect((await state(page)).activeSketchId).toBe('S1');
+  const other = await position(page, 0, 60);
+  await page.mouse.dblclick(other.x, other.y);
+  expect((await state(page)).activeSketchId).toBe('S1');
+  await selectLine(page);
+  await page.mouse.dblclick(blank.x, blank.y);
+  await expect(page.locator('#activeSketchLabel')).toHaveText('全体表示');
+  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual([]);
+  expect(await state(page)).toEqual({ ...before, activeSketchId: 'ROOT' });
+  await page.mouse.dblclick(blank.x, blank.y);
+  expect((await state(page)).activeSketchId).toBe('ROOT');
+  await page.mouse.dblclick(line.x, line.y);
+  expect(await state(page)).toEqual(before);
+  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual(['L1']);
+});
+
+test('blank double click can leave a locked sketch, but a selection drag stays in the sketch', async ({ page }) => {
+  await setup(page, fixture('S1', true));
+  await page.evaluate(() => window.__jot2dTest.focusWorldForTest({ x: 0, y: 30 }, 3));
+  const blank = await position(page, -75, -12);
+  await page.mouse.click(blank.x, blank.y);
+  await dragWorld(page, -75, -12, 150, 24);
+  expect((await state(page)).activeSketchId).toBe('S1');
+  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual(['L1']);
+  const empty = await position(page, 0, 40);
+  await page.mouse.dblclick(empty.x, empty.y);
+  const result = await state(page);
+  expect(result.activeSketchId).toBe('ROOT');
+  expect(result.sketches.find(s => s.id === 'S1').locked).toBe(true);
+});
+
 test('overview inspects a line, clears on blank click, and opens only the double-clicked owner and line', async ({ page }) => {
   await setup(page, fixture());
   await page.click('#finishSketchBtn');
