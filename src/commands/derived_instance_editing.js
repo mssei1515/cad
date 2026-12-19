@@ -71,7 +71,10 @@
         if (!pending.constraint) scope.constraints.push(constraint);
         const sources = d.geometryInstanceSourceObjects(instance);
         const solved = d.stabilize(instance.sketchId, { variableAllowed: v => !sources.has(v.object) });
-        if (!solved.success || solved.dependent?.success === false || solved.result.errorNorm > d.acceptError) throw new Error("角度間隔の拘束が成立しません");
+        if (!solved.success || solved.dependent?.success === false || solved.result.errorNorm > d.acceptError) {
+          d.reportConstraintFailure?.({ attempts: [constraint], solved, editing: Boolean(pending.constraint), input: expression });
+          throw new Error("角度間隔の拘束が成立しません");
+        }
         d.recordHistory("角度間隔寸法設定"); return true;
       } catch (error) { scope.constraints = oldConstraints; d.restoreModelState(snapshot); d.setHint(error.message, "error"); return false; }
     }

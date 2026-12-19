@@ -233,16 +233,20 @@
   const blockConfigurationCommand = blockEditingFeature.createConfiguration({
     references: constraintReferences, guardDimensionSymbolDeletion, updateBlockUI, recordHistory,
   });
+  const reportConstraintFailure = window.ConstraintEditing.createFailureReporter({ scopeQuery: solveScopeQuery, sketches: sketchContext, presentation });
   const { editing: synchronizedInstanceEditing, changeProperty: changeFreeInstanceProperty, transform: instanceTransformCommand } = createInstanceEditing(solvingWorkspace, {
+    reportConstraintFailure,
     serializeModel, addPointSnapConstraints, rebinding: constraintRebinding, blockLayout, updateBlockUI, refreshConstraintAnalysis,
   });
   const { setBlockInstanceRotationLocked } = instanceTransformCommand;
   const { command: dimensionValueCommand, solvePreparation: constraintSolvePreparation } = createDimensionValues(solvingWorkspace, {
+    reportConstraintFailure,
     offsetChainDraft, annotationFeature, modelQueries: dimensionModelQueries, synchronizedInstanceEditing,
     recordHistory, resetDimensionDrag: geometryDragPreparation.resetDimensionDrag,
   });
   const { submit: submitDistanceValue, startEdit: startDimensionEditInput } = dimensionValueCommand;
   const { stabilizeDocument: stabilizeDocumentParameters } = createParameterApplication(solvingWorkspace, {
+    reportConstraintFailure,
     blocks: blockEditingFeature, history: historyFeature, storedDefinitions: storedDefinitionStabilization,
     loadDocument: loadModelData, clearSelection,
   });
@@ -400,6 +404,7 @@
   }));
 
   const { command: constraintCommitCommand, intentResolver: { resolve: resolveConstraintIntent } } = createConstraintCommit(solvingWorkspace, {
+    reportConstraintFailure,
     insertion: constraintInsertion, redundancy: constraintRedundancy, referenceState: referenceConstraintState,
     solvePreparation: constraintSolvePreparation, lineCollapseQuery, refreshConstraintAnalysis, recordHistory, now: () => performance.now(),
   });

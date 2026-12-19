@@ -3,7 +3,7 @@
 
   // Applies a draft with recovery using the caller's scope-specific checkpoint.
   function create({ namespace, currentScope, capture, restore, stabilize, propagate,
-    acceptError, applicationText }) {
+    acceptError, applicationText, reportConstraintFailure }) {
     function apply(session, committed) {
       if (!session) return { success: false };
       const checkpoint = capture();
@@ -21,13 +21,21 @@
         session.namespace.parameters = session.parameters.map(parameter => ({
           name: parameter.name.trim(), expression: namespace.expressionFromUserInput(parameter.expression),
         }));
+        const changed = [];
         session.dimensions.forEach(dimension => {
           dimension.constraint.parameterName = dimension.name.trim();
-          if (!dimension.readOnly) dimension.constraint.expression = namespace.expressionFromUserInput(dimension.expression);
+          if (!dimension.readOnly) {
+            const expression = namespace.expressionFromUserInput(dimension.expression);
+            if (expression !== dimension.constraint.expression && !dimension.constraint.annotationOwner) changed.push(dimension.constraint);
+            dimension.constraint.expression = expression;
+          }
         });
         namespace.ensureParameterNamespace(session.namespace);
         const result = stabilize(session.namespace);
         if (!result.success || result.dependent?.success === false || result.result.errorNorm > acceptError) {
+          if (changed.length && session.namespace === currentScope()) {
+            reportConstraintFailure?.({ attempts: changed, solved: result, editing: true });
+          }
           throw new Error(result.result.reason || applicationText("拘束が成立しません", "Constraints could not be satisfied"));
         }
         if (session.namespace !== currentScope()) propagate(session.namespace);
@@ -42,7 +50,7 @@
   }
   // Retain the existing document-versus-local recovery boundary for parameter editing.
   // Propagation is supplied later, after the Block editing integration is constructed.
-  function createEditingSupport({ namespace, currentScope, acceptError, applicationText,
+  function createEditingSupport({ namespace, currentScope, acceptError, applicationText, reportConstraintFailure,
     readEditingScope, readBlockEditor, snapshotDocument, snapshotValues, restoreValues,
     loadDocument, readDocumentName, stabilizeNamespace, stabilizeStoredNamespace, activeSketchId, isRootSketch }) {
     function stabilizeDocument() {
@@ -59,16 +67,16 @@
       return target === readEditingScope() ? stabilizeDocument() : stabilizeStoredNamespace(target);
     }
     function createApplication({ propagate }) {
-      return create({ namespace, currentScope, acceptError, applicationText, capture, restore, stabilize, propagate });
+      return create({ namespace, currentScope, acceptError, applicationText, capture, restore, stabilize, propagate, reportConstraintFailure });
     }
     return Object.freeze({ stabilizeDocument, createApplication });
   }
 
   function createForWorkspace({ documentWorkspace, editingScope, blocks, history, checkpoint, parameters,
-    storedDefinitions, presentation, acceptError, loadDocument, clearSelection }) {
+    storedDefinitions, presentation, acceptError, loadDocument, clearSelection, reportConstraintFailure }) {
     const { document: documentModel, workspace, sketches, parameters: namespace } = documentWorkspace;
     const { applicationText } = presentation.settings;
-    const support = createEditingSupport({ namespace, currentScope: workspace.current, acceptError, applicationText,
+    const support = createEditingSupport({ namespace, currentScope: workspace.current, acceptError, applicationText, reportConstraintFailure,
       readEditingScope: () => editingScope.current, readBlockEditor: () => blocks.session.current,
       snapshotDocument: history.captureDocument, snapshotValues: checkpoint.captureValues, restoreValues: checkpoint.restoreValues,
       loadDocument, readDocumentName: () => documentModel.documentName,

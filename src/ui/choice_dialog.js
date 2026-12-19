@@ -53,6 +53,7 @@
         return new Promise((resolve) => {
           pending = resolve;
           dialog.showModal();
+          message.scrollTop = 0;
           (defaultButton || actions.firstElementChild).focus();
         });
       },
