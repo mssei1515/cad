@@ -894,7 +894,7 @@ function hatchStackSceneFixture(composed, probe = {}) {
    const {drawResolvedHatchContent}=sceneWindow.HatchRenderer.create({viewport:f.display.viewport,visibleWorldBounds:()=>f.workspace.exportRenderer.frame?.worldBounds||visibleWorldBounds(),canvasThemeColor:options.canvasThemeColor,isVisibleValue});
    const layer=sceneWindow.HatchRenderer.createLayer({ctx:f.ctx,drawResolvedHatchContent,hatchBoundaryGeometryItems:options.readServices.hatches.hatchBoundaryGeometryItems,
     boundaryPainters:[{type:Line,draw:drawLines},{type:Circle,draw:drawCircles},{type:Arc,draw:drawArcs},{type:Spline,draw:drawSplines}],
-    allHatches:options.readServices.reads.allHatches,isVisibleSketchId,hatchAppearanceForDisplay,isConstraintOperandSelected:f.scene.commandTargets.isConstraintOperandSelected,canvasSelection:selection,
+    allHatches:options.readServices.reads.allHatches,isVisibleSketchId,isSidebarHighlightedElement:options.isSidebarHighlightedElement,hatchAppearanceForDisplay,isConstraintOperandSelected:f.scene.commandTargets.isConstraintOperandSelected,canvasSelection:selection,
     activeSketchId:options.sketches.activeSketchId,readHover:()=>hover.current,resolvedHatchBoundary:options.readServices.hatches.resolvedHatchBoundary,hatchPatternOrigin,
     isExporting:()=>Boolean(f.workspace.exportRenderer.frame),sketchAlpha:f.scene.sketchStyle.sketchAlpha,readMode:f.editing.interaction.lifecycle.readMode,readCommand});
    function drawHatches(...args){return layer.drawHatches(...args);}

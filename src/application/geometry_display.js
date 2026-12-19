@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   function create({ Point, ctx, viewport, surface, pointUsage, commandTargets, sketchStyle,
-    canvasSelection, canvasHover, viewState, isExporting, effectiveAppearanceForElement, isEditableSketchElement,
+    canvasSelection, canvasHover, viewState, isExporting, effectiveAppearanceForElement, isEditableSketchElement, isOverview,
     isSidebarHighlightedElement, isSidebarHoveredElement, isSelectedConstraintRelatedElement,
     canvasThemeColor, constructionAlpha, constructionExtensionScreenPx, fixedPointLabel,
     handleQueries, pointQueries, geometryReads, isVisibleSketchElement }) {
@@ -10,7 +10,7 @@
     const { allGeometryPoints, allGeometryLines, allGeometryCircles, allGeometryArcs, allGeometrySplines } = geometryReads;
     const presentation = window.GeometryPresentation.create({
       Point, pointUsage, commandTargets, sketchStyle, canvasSelection, canvasHover, viewState, isExporting,
-      effectiveAppearanceForElement, isEditableSketchElement, isSidebarHighlightedElement, isSidebarHoveredElement,
+      effectiveAppearanceForElement, isEditableSketchElement, isOverview, isSidebarHighlightedElement, isSidebarHoveredElement,
       isSelectedConstraintRelatedElement, canvasThemeColor, constructionAlpha, handleQueries, pointQueries,
     });
     const lineDisplay = window.GeometryPresentation.createLineDisplay({ viewport, effectiveAppearanceForElement, constructionExtensionScreenPx });

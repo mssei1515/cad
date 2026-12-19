@@ -276,6 +276,31 @@ test('blank double click can leave a locked sketch, but a selection drag stays i
   expect(result.sketches.find(s => s.id === 'S1').locked).toBe(true);
 });
 
+test('overview hover previews a locked line without selecting it and clears on blank space or leaving the canvas', async ({ page }) => {
+  await setup(page, fixture('S2', true));
+  await page.click('#finishSketchBtn');
+  const before = await state(page);
+  const line = await position(page, 0, 0);
+  const blank = await position(page, 0, 40);
+  const pixel = async () => page.evaluate(point => {
+    const canvas = document.querySelector('#canvas');
+    const rect = canvas.getBoundingClientRect();
+    return [...canvas.getContext('2d').getImageData((point.x - rect.left) * canvas.width / rect.width,
+      (point.y - rect.top) * canvas.height / rect.height, 1, 1).data];
+  }, await position(page, 23, 0));
+  await page.mouse.move(blank.x, blank.y);
+  const normal = await pixel();
+  for (const exit of [blank, { x: 0, y: 0 }]) {
+    await page.mouse.move(line.x, line.y);
+    await expect.poll(pixel).toEqual([59, 130, 246, 255]);
+    await expect(page.locator('#propertiesPanel .properties-read-only')).toHaveCount(0);
+    expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual([]);
+    await page.mouse.move(exit.x, exit.y);
+    await expect.poll(pixel).toEqual(normal);
+  }
+  expect(await state(page)).toEqual(before);
+});
+
 test('overview inspects a line, clears on blank click, and opens only the double-clicked owner and line', async ({ page }) => {
   await setup(page, fixture());
   await page.click('#finishSketchBtn');

@@ -654,6 +654,34 @@ test("overview double-click selects the fill in its sketch before a separate bou
   expect(await page.evaluate(() => window.__jot2dTest.hatchStateForTest().mode)).toBe("hatch-repair");
 });
 
+test("sketch and root hover use the same fill and hole rims as hovering the hatch", async ({ page }) => {
+  const { center, fill } = await page.evaluate(() => {
+    const api = window.__jot2dTest;
+    api.resetForSolidHatchHoleTest();
+    api.focusWorldForTest({ x: 60, y: 40 }, 3);
+    return { center: api.worldClientPositionForTest({ x: 60, y: 40 }), fill: api.worldClientPositionForTest({ x: 20, y: 40 }) };
+  });
+  const sample = async () => Promise.all([-118.5, -61.5, -90].map(async dy =>
+    (await canvasInkAround(page, { x: center.x, y: center.y + dy }, 1)).center));
+  await page.mouse.move(0, 0);
+  const normal = await sample();
+  await page.mouse.move(fill.x, fill.y);
+  const cyan = [14, 165, 233, 255];
+  const highlighted = [cyan, cyan, normal[2]];
+  await expect.poll(sample).toEqual(highlighted);
+  for (const id of ["S1", "ROOT"]) {
+    await page.locator(`.sketch-item[data-id="${id}"] .sketchActivateBtn`).hover();
+    await expect.poll(sample).toEqual(highlighted);
+    await page.mouse.move(0, 0);
+    await expect.poll(sample).toEqual(normal);
+  }
+  await page.click("#finishSketchBtn");
+  await page.mouse.move(fill.x, fill.y);
+  await expect.poll(sample).toEqual(highlighted);
+  await page.mouse.move(center.x, center.y + 20);
+  await expect.poll(sample).toEqual(normal);
+});
+
 test("solid fill keeps inner boundary loops transparent", async ({ page }) => {
   const fixture = await page.evaluate(() => window.__jot2dTest.resetForSolidHatchHoleTest());
   const fill = await canvasInkAround(page, fixture.fillClient, 2);

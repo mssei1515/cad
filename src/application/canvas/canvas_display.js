@@ -88,7 +88,7 @@
         const { isDraggingArcEndpoint, isDraggingPoint, isDraggingCenter, editedSpline } = editingQueries;
         const geometry = window.GeometryDisplay.create({
           Point, ctx, viewport, surface, pointUsage, commandTargets, sketchStyle, canvasSelection, canvasHover, viewState,
-          isExporting: () => Boolean(exportRenderer.frame), effectiveAppearanceForElement, isEditableSketchElement,
+          isExporting: () => Boolean(exportRenderer.frame), effectiveAppearanceForElement, isEditableSketchElement, isOverview: sketches.isOverview,
           isSidebarHighlightedElement, isSidebarHoveredElement, isSelectedConstraintRelatedElement,
           canvasThemeColor, constructionAlpha, constructionExtensionScreenPx,
           fixedPointLabel: () => applicationText("固定", "Fixed"), geometryReads, isVisibleSketchElement,
@@ -145,7 +145,7 @@
             visibleWorldBounds: () => exportRenderer.frame?.worldBounds || visibleWorldBounds(), canvasThemeColor, isVisibleValue });
           const layer = window.HatchRenderer.createLayer({ ctx, drawResolvedHatchContent, hatchBoundaryGeometryItems,
             boundaryPainters: [{ type: Line, draw: drawLines }, { type: Circle, draw: drawCircles }, { type: Arc, draw: drawArcs }, { type: Spline, draw: drawSplines }],
-            allHatches: readServices.reads.allHatches, isVisibleSketchId, hatchAppearanceForDisplay,
+            allHatches: readServices.reads.allHatches, isVisibleSketchId, isSidebarHighlightedElement, isOverview: sketches.isOverview, hatchAppearanceForDisplay,
             isConstraintOperandSelected: commandTargets.isConstraintOperandSelected, canvasSelection: interaction.selection, activeSketchId: sketches.activeSketchId,
             readHover: () => interaction.hover.current, resolvedHatchBoundary, hatchPatternOrigin, isExporting: () => Boolean(exportRenderer.frame),
             sketchAlpha: sketchStyle.sketchAlpha, readMode: interaction.lifecycle.readMode, readCommand });

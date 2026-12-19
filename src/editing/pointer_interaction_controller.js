@@ -279,7 +279,11 @@
         if (pointerHover.updateConstraint(p, getPendingConstraintCommand().type)) draw();
         return;
       }
-      if (!geometryDrag.active && pointerHover.updateOrdinary(p)) draw();
+      if (!geometryDrag.active) {
+        const overview = getMode() === "select" && !getPendingCommand() && press?.isOverview?.();
+        const changed = overview ? pointerHover.updateOverview(press.overviewHoverTarget(p)) : pointerHover.updateOrdinary(p);
+        if (changed) draw();
+      }
 
       geometryDrag.update(p);
     }

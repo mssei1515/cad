@@ -13,7 +13,7 @@
     effectiveAppearanceForElement, isEditableSketchElement, isConstraintOperandSelected: legacyOperandSelected, isPendingReferenceTarget: legacyPendingTarget,
     isSidebarHighlightedElement, isSidebarHoveredElement, isReferenceHoverElement: legacyReferenceHover, isSelectedConstraintRelatedElement,
     sketchAlpha: legacySketchAlpha, sketchStrokeWidth: legacySketchWidth, constraintStatusColor: legacyStatusColor,
-    canvasThemeColor, constructionAlpha, pointQueries = {}, pointUsage = pointQueries, handleQueries = {}, isExporting = () => false,
+    canvasThemeColor, constructionAlpha, pointQueries = {}, pointUsage = pointQueries, handleQueries = {}, isExporting = () => false, isOverview = () => false,
     commandTargets = { isConstraintOperandSelected: legacyOperandSelected, isPendingReferenceTarget: legacyPendingTarget, isReferenceHoverElement: legacyReferenceHover },
     sketchStyle = { sketchAlpha: legacySketchAlpha, sketchStrokeWidth: legacySketchWidth, constraintStatusColor: legacyStatusColor } }) {
     const { isConstraintOperandSelected, isPendingReferenceTarget, isReferenceHoverElement } = commandTargets;
@@ -67,7 +67,7 @@
       const treeHovered = isSidebarHighlightedElement(item);
       const sidebarHovered = isSidebarHoveredElement(item);
       const hoverItem = { lines: canvasHover.current.line, circles: canvasHover.current.circle, arcs: canvasHover.current.arc, splines: canvasHover.current.spline }[kind];
-      const canvasHovered = (active || isReferenceHoverElement(item)) && hoverItem === item;
+      const canvasHovered = hoverItem === item && (active || isOverview() || isReferenceHoverElement(item));
       const hovered = treeHovered || sidebarHovered || canvasHovered || ownerInstanceHovered(item);
       const relatedHighlighted = isSelectedConstraintRelatedElement(item);
       const construction = kind === "splines" ? item.construction : kind === "lines" ? Boolean(item.construction) : Boolean(item.construction) && !selected && !hovered;
@@ -109,7 +109,7 @@
       const sel = canvasSelection.points.includes(p) || canvasSelection.inspectionContains?.(p) || refSelected || ownerInstanceSelected(p);
       if (p.instanceControl && !sel && !ownerInstanceHovered(p) && canvasHover.current.point !== p) return null;
       const endpoint = isEndpointPoint(p);
-      const canvasHovered = (active || isReferenceHoverElement(p)) && (canvasHover.current.point === p || canvasHover.current.endpointPoint === p);
+      const canvasHovered = (canvasHover.current.point === p || canvasHover.current.endpointPoint === p) && (active || isOverview() || isReferenceHoverElement(p));
       if (viewState.constraintStatus && p.kind === "endpoint" && !canvasHovered && !sel) return null;
       const hovered = treeHovered || sidebarHovered || canvasHovered || ownerInstanceHovered(p);
       const dragging = isDraggingPoint(p);
