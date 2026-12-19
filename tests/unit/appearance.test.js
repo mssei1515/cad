@@ -103,7 +103,10 @@ test("block appearance resolves explicit layers and inner-to-outer overrides wit
 });
 
 test("construction, derived and dimension layers do not inherit unrelated appearance", () => {
-  const construction = appearance.resolveGeometryAppearance({ construction: true, sketchAppearance: { endpointMarkers: false } });
+  const construction = appearance.resolveGeometryAppearance({ construction: true });
+  assert.equal(construction.color, "#000000");
+  assert.equal(appearance.resolveDimensionAppearance().color, "#000000");
+  assert.equal(appearance.resolveGeometryAppearance({ construction: true, sketchAppearance: { endpointMarkers: true } }).endpointMarkers, true);
   assert.equal(construction.lineType, "dashdot");
   assert.equal(construction.lineWidth, 1);
   assert.equal(construction.endpointMarkers, false);

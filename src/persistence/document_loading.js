@@ -69,13 +69,16 @@
         blockInstances: loadedBlockInstances,
         geometryInstances: loadedGeometryInstances,
       });
+      // Older files can omit these settings. Preserve their original appearance.
+      const constructionDefaults = { color: "#64748b", endpointMarkers: true, ...data.defaultConstructionAppearance };
+      const dimensionDefaults = { color: "#64748b", ...data.defaultDimensionAppearance };
       return {
         documentName: loadedDocumentName, units: loadedUnits, sketches: loadedSketches,
         activeSketchId: options.openInOverview || data.activeSketchId === window.SketchHierarchy.ROOT_SKETCH_ID
           ? window.SketchHierarchy.ROOT_SKETCH_ID : normalizeSketchId(data.activeSketchId),
         defaultAppearance: normalizeAppearance(data.defaultAppearance, { partial: false }),
-        defaultConstructionAppearance: normalizeConstructionAppearance(data.defaultConstructionAppearance, { partial: false }),
-        defaultDimensionAppearance: window.Appearance.dimensionDefaults(normalizeLoadedDimensionAppearance(data.defaultDimensionAppearance, { partial: false })),
+        defaultConstructionAppearance: normalizeConstructionAppearance(constructionDefaults, { partial: false }),
+        defaultDimensionAppearance: window.Appearance.dimensionDefaults(normalizeLoadedDimensionAppearance(dimensionDefaults, { partial: false })),
         defaultTerminatorAppearance: window.Appearance.normalizeTerminator(data.defaultTerminatorAppearance || normalizeLoadedDimensionAppearance(data.defaultDimensionAppearance, { partial: false }), { partial: false }),
         defaultLeaderAppearance: window.Appearance.leaderDefaults(sourceVersion < 25 ? { textHeight: window.Appearance.DEFAULT_ANNOTATION_STYLE.textHeight, ...data.defaultLeaderAppearance } : data.defaultLeaderAppearance),
         annotations: loadedAnnotations, hatches: loadedHatches, referenceImages: loadedReferenceImages,

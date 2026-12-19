@@ -40,17 +40,17 @@
   };
   const DEFAULT_CONSTRUCTION_APPEARANCE = {
     visible: true,
-    color: "#64748b",
+    color: "#000000",
     lineType: "dashdot",
     lineWidth: 1,
     endpointOverhang: true,
-    endpointMarkers: true,
+    endpointMarkers: false,
   };
   const DEFAULT_TERMINATOR = Object.freeze({ terminatorType: "arrow", terminatorSize: 4, arrowheadAngle: 30 });
   const DEFAULT_DIMENSION_APPEARANCE = {
     ...DEFAULT_TERMINATOR,
     visible: true,
-    color: "#64748b",
+    color: "#000000",
     lineWidth: 1.2,
     precision: null,
     prefix: "",
