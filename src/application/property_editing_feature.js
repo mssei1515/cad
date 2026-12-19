@@ -5,10 +5,10 @@
     snapshotModelState, restoreModelState, stabilizeActiveParameterNamespace, elementSketchId, recordHistory,
     materializeAnchor, annotationAppearance, invalidateBlockProjectionCache, updateUI, updatePropertiesUI, draw,
     propertySelection, isGeometryMode, selectedVisibilityTargets, selectionVisibilityIsHidden, toggleSketchVisibility, guardSelectionEdit }) {
-    const { SplineLineTangentConstraint, SplineSplineTangentConstraint } = window.GeometrySolver;
+    const { SplineLineTangentConstraint, SplineSplineTangentConstraint, SplineShapeLockConstraint } = window.GeometrySolver;
     const { normalizeAppearance, normalizeAnnotationStyle, normalizeHatchAppearance, normalizeDimensionAppearance,
       DEFAULT_DIMENSION_APPEARANCE, DIMENSION_APPEARANCE_NUMERIC_RULES } = window.Appearance;
-    const geometry = window.GeometryPropertyCommand.create({ currentScope, SplineLineTangentConstraint, SplineSplineTangentConstraint,
+    const geometry = window.GeometryPropertyCommand.create({ currentScope, SplineLineTangentConstraint, SplineSplineTangentConstraint, SplineShapeLockConstraint,
       guardSketchProjectionShapeEdit, applicationText, synchronizeSketchProjectionMetadata,
       snapshotModelState, restoreModelState, stabilizeActiveParameterNamespace, elementSketchId, recordHistory });
     const appearanceEditing = window.AppearanceEditing.create({ normalizeAppearance, normalizeAnnotationStyle, normalizeHatchAppearance,

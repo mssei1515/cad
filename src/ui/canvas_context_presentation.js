@@ -101,10 +101,10 @@
         }
         const editingFitPoint = target.kind === "point" && Boolean(splineEditing.current?.spline?.fitPoints.includes(target.item));
         if (target.kind === "spline" && splineEditing.current?.spline === target.item) {
-          specific.push({ action: "spline-fit-point-add", label: applicationText("通過点を追加", "Add Fit Point") });
+          specific.push({ action: "spline-fit-point-add", label: applicationText("通過点を追加", "Add Fit Point"), disabled: splineEditing.shapeLocked });
         }
         if (editingFitPoint) {
-          specific.push({ action: "spline-fit-point-delete", label: applicationText("通過点を削除", "Delete Fit Point"), disabled: splineEditing.current.spline.fitPoints.length <= 3, danger: true });
+          specific.push({ action: "spline-fit-point-delete", label: applicationText("通過点を削除", "Delete Fit Point"), disabled: splineEditing.shapeLocked || splineEditing.current.spline.fitPoints.length <= 3, danger: true });
         }
         if (target.kind === "dimension") {
           specific.push({ action: "dimension-edit", label: applicationText("値 / 数式を編集", "Edit Value / Expression"), disabled: isReadOnlyDimension(target.item) });

@@ -143,10 +143,11 @@
         if (!setBlockInstanceOrthogonalRotation(target.item, Number(input.value) * Math.PI / 180)) updatePropertiesUI();
         return;
       }
-      if (target.kind === "geometry" && (property === "construction" || target.item instanceof Spline && property === "spline-closed")) {
-        if (property === "spline-closed" && !canEditStructure(target.item)) { updatePropertiesUI(); return; }
+      if (target.kind === "geometry" && (property === "construction" || target.item instanceof Spline && ["spline-closed", "spline-shape-lock"].includes(property))) {
+        if (property !== "construction" && !canEditStructure(target.item)) { updatePropertiesUI(); return; }
         const result = property === "construction"
           ? geometryPropertyCommand.setConstruction(target.item, input.checked)
+          : property === "spline-shape-lock" ? geometryPropertyCommand.setSplineShapeLocked(target.item, input.checked)
           : geometryPropertyCommand.setSplineClosed(target.item, input.checked);
         if (Object.hasOwn(result, "checked")) input.checked = result.checked;
         if (result.message) setHint(result.message, "error");

@@ -373,6 +373,7 @@
       const { guardSketchEdit } = access;
       return window.SplineEditCommand.create({
         canEditStructure: item => guardSketchEdit(elementSketchId(item), "structure"),
+        isShapeLocked: spline => Boolean(window.GeometrySolver.SplineShapeLockConstraint.find(editingScope.current, spline)),
         currentScope: () => editingScope.current, ids, clearSelection, canvasSelection: selection, applicationText, setHint, updateUI, draw,
         restoreModelState: valueCheckpoint.restoreValues, snapshotModelState: valueCheckpoint.captureValues,
         stabilizeActiveParameterNamespace: parameters.stabilize, elementSketchId, invalidateAnalysis: () => analysis.invalidate(), recordHistory,

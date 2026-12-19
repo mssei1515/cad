@@ -3,6 +3,7 @@
 (() => {
   "use strict";
   function create({ Point, Line, Circle, Arc, Spline, applicationText, escapeHtml, formatDisplayNumber,
+    isSplineShapeLocked = () => false,
     multiplePropertySameType, multiplePropertySupports, multiplePropertyValue, multiplePropertyAppearance,
     mixedValue: MULTIPLE_PROPERTY_MIXED, colorPickerValue, sketchProjectionConstraintForTarget, sketchName,
     constraintGeometryId, constraintStatusBadge, constraintStatusOf, angleDegrees,
@@ -140,7 +141,10 @@
         rows += propertyReadonlyRow("定義方式", "Definition mode", applicationText("通過点", "Fit points"));
         rows += propertyReadonlyRow("次数", "Degree", "3");
         rows += propertyReadonlyRow("通過点ID", "Fit point IDs", item.fitPoints.map((point) => point.id).join(" – "));
-        rows += `<div class="property-row"><label>${applicationText("閉じる", "Closed")}</label><input data-property="spline-closed" type="checkbox" ${item.closed ? "checked" : ""}></div>`;
+        const locked = isSplineShapeLocked(item);
+        const lockLabel = applicationText("形状をロック", "Lock shape");
+        rows += `<div class="property-row"><label>${applicationText("閉じる", "Closed")}</label><input data-property="spline-closed" type="checkbox" ${item.closed ? "checked" : ""} ${locked ? "disabled" : ""}></div>`;
+        rows += `<div class="property-row"><label>${lockLabel}</label><input data-property="spline-shape-lock" aria-label="${lockLabel}" type="checkbox" ${locked ? "checked" : ""} ${item.derivedProjection || item.blockProjection ? "disabled" : ""}></div>`;
         rows += `<button type="button" class="property-action-button" data-property-action="spline-edit">${applicationText("スプライン編集", "Edit spline")}</button>`;
       }
       rows += `<div class="property-row"><label>${applicationText("補助線", "Construction")}</label><input data-property="construction" type="checkbox" aria-label="${applicationText("補助線", "Construction")}" ${item.construction ? "checked" : ""}></div>`;
