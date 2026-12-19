@@ -145,7 +145,7 @@
             visibleWorldBounds: () => exportRenderer.frame?.worldBounds || visibleWorldBounds(), canvasThemeColor, isVisibleValue });
           const layer = window.HatchRenderer.createLayer({ ctx, drawResolvedHatchContent, hatchBoundaryGeometryItems,
             boundaryPainters: [{ type: Line, draw: drawLines }, { type: Circle, draw: drawCircles }, { type: Arc, draw: drawArcs }, { type: Spline, draw: drawSplines }],
-            allHatches: readServices.reads.allHatches, isVisibleSketchId, hatchAppearanceForDisplay,
+            allHatches: readServices.reads.allHatches, isVisibleSketchId, isSidebarHighlightedElement, hatchAppearanceForDisplay,
             isConstraintOperandSelected: commandTargets.isConstraintOperandSelected, canvasSelection: interaction.selection, activeSketchId: sketches.activeSketchId,
             readHover: () => interaction.hover.current, resolvedHatchBoundary, hatchPatternOrigin, isExporting: () => Boolean(exportRenderer.frame),
             sketchAlpha: sketchStyle.sketchAlpha, readMode: interaction.lifecycle.readMode, readCommand });

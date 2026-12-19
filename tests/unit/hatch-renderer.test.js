@@ -120,6 +120,7 @@ function layerHarness() {
     hatchBoundaryGeometryItems: () => boundaryItems,
     boundaryPainters: [Line, Circle, Arc, Spline].map(type => ({ type, draw: (items, options) => calls.push([type.name, ...items, options]) })),
     allHatches: () => state.all, isVisibleSketchId: id => id !== "hidden",
+    isSidebarHighlightedElement: item => item.sketchId === state.hoveredSketchId,
     hatchAppearanceForDisplay: item => item.appearance, isConstraintOperandSelected: item => Boolean(item.operand),
     canvasSelection: selection, activeSketchId: () => "active", readHover: () => state.hover,
     resolvedHatchBoundary: item => item.resolved, hatchPatternOrigin: item => item.origin,
@@ -154,6 +155,25 @@ test("hatch layer preserves inspection and direct, Block and derived selection a
     const call = h.calls[0]; assert.equal(call[2], resolved); assert.equal(call[3], hatch.appearance); assert.equal(call[4], hatch.origin);
     assert.equal(call[5].selected, true); assert.equal(call[5].hovered, ["direct", "block", "derived"].includes(kind)); assert.equal(call[5].alpha, 0.5);
   }
+});
+
+test("sketch row hover outlines only its direct and projected hatches and is suppressed in exports", () => {
+  const h = layerHarness();
+  const items = [h.hatch, { ...h.hatch, sketchId: "other" },
+    { ...h.hatch, sketchId: "other", blockProjection: true, blockInstance: {} },
+    { ...h.hatch, sketchId: "other", derivedProjection: true, derivedInstance: {} }];
+  const outlines = () => {
+    h.calls.length = 0;
+    h.layer.drawHatches(items);
+    return h.calls.filter(call => call[0] === "content").map(call => call[5].hovered);
+  };
+  h.state.hoveredSketchId = "other";
+  assert.deepEqual(outlines(), [false, true, true, true]);
+  h.state.exporting = true;
+  assert.deepEqual(outlines(), [false, false, false, false]);
+  h.state.exporting = false;
+  h.state.hoveredSketchId = null;
+  assert.deepEqual(outlines(), [false, false, false, false]);
 });
 
 test("hatch layer reads live draft state, skips hidden Sketches and suppresses preview in export", () => {

@@ -145,7 +145,7 @@
   }
   // Compose Hatch content, boundary overlays and draft previews without editing model or interaction state.
   function createLayer({ ctx, drawResolvedHatchContent, hatchBoundaryGeometryItems, boundaryPainters, allHatches,
-    isVisibleSketchId, hatchAppearanceForDisplay, isConstraintOperandSelected, canvasSelection, activeSketchId,
+    isVisibleSketchId, isSidebarHighlightedElement, hatchAppearanceForDisplay, isConstraintOperandSelected, canvasSelection, activeSketchId,
     readHover, resolvedHatchBoundary, hatchPatternOrigin, isExporting, sketchAlpha, readMode, readCommand }) {
     function drawResolvedHatch(resolved, appearance, origin = { x: 0, y: 0 }, { hatch = null, ...state } = {}) {
       drawResolvedHatchContent(ctx, resolved, appearance, origin, state);
@@ -164,8 +164,8 @@
         if (!isExporting() && readMode() === "hatch-repair" && readCommand().repairTarget === hatch) continue;
         const appearance = hatchAppearanceForDisplay(hatch);
         const selected = isConstraintOperandSelected(hatch) || canvasSelection.inspectionContains(hatch) || canvasSelection.inspectionContains(hatch.blockInstance) || canvasSelection.inspectionContains(hatch.derivedInstance) || (hatch.derivedProjection ? canvasSelection.geometryInstances.includes(hatch.derivedInstance) : hatch.blockProjection ? canvasSelection.blockInstances.includes(hatch.blockInstance) : hatch.sketchId === activeSketchId() && canvasSelection.hatches.includes(hatch));
-        const hovered = hatch.derivedProjection ? readHover().geometryInstance === hatch.derivedInstance
-          : hatch.blockProjection ? readHover().block === hatch.blockInstance : hatch.sketchId === activeSketchId() && readHover().hatch === hatch;
+        const hovered = isSidebarHighlightedElement(hatch) || (hatch.derivedProjection ? readHover().geometryInstance === hatch.derivedInstance
+          : hatch.blockProjection ? readHover().block === hatch.blockInstance : hatch.sketchId === activeSketchId() && readHover().hatch === hatch);
         drawResolvedHatch(resolvedHatchBoundary(hatch), appearance, hatchPatternOrigin(hatch), { hatch, selected: !isExporting() && selected, hovered: !isExporting() && hovered, alpha: sketchAlpha(hatch) });
       }
       if (!isExporting() && includePreview && ["hatch", "hatch-repair"].includes(readMode())) {
