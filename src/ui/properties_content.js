@@ -56,7 +56,7 @@
         const boundaryStatus = boundary.ok ? applicationText("有効", "Valid") : applicationText("無効", "Invalid");
         const color = colorPickerValue(appearance.color);
         const repair = (boundary.ok ? "" : `<div class="property-row property-row-action"><span>${applicationText("理由", "Reason")}</span><span class="property-readonly">${escapeHtml(hatchRegionErrorText(boundary))}</span></div>`)
-          + `<button type="button" class="property-action-button" data-property-action="hatch-repair">${applicationText("境界を再指定", "Reselect boundary")}</button>`;
+          + `<button type="button" class="property-action-button" data-property-action="hatch-repair">${applicationText("境界を編集", "Edit boundary")}</button>`;
         const linePattern = appearance.patternType !== "solid";
         const appearanceRows = `
           <div class="property-row"><label>${applicationText("種類", "Type")}</label><select data-hatch-property="patternType"><option value="parallel" ${appearance.patternType === "parallel" ? "selected" : ""}>${applicationText("平行線", "Parallel")}</option><option value="cross" ${appearance.patternType === "cross" ? "selected" : ""}>${applicationText("クロス", "Cross")}</option><option value="solid" ${appearance.patternType === "solid" ? "selected" : ""}>${applicationText("塗りつぶし", "Solid fill")}</option></select></div>

@@ -103,12 +103,13 @@
         e.preventDefault();
         return;
       }
-      if (getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand() && (e.altKey || press.query.read?.(p).inactiveHit)) {
+      const selecting = getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand();
+      const selectionHits = selecting && !e.altKey ? press.query.read?.(p) : null;
+      if (selecting && (e.altKey || selectionHits?.inactiveHit)) {
         e.preventDefault();
         return;
       }
-      if (getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand()
-        && activation.selection.instanceGeometry && press.query.derivedGeometryAt(p)?.instance.id === activation.selection.instanceGeometry.instanceId) {
+      if (selecting && activation.selection.instanceGeometry && press.query.derivedGeometryAt(p)?.instance.id === activation.selection.instanceGeometry.instanceId) {
         e.preventDefault();
         return;
       }
@@ -138,6 +139,13 @@
       }
       if (activation.constraintDoubleClick(hitP, hitL, p)) {
         e.preventDefault();
+        return;
+      }
+      // The preceding press already resolved drawing order and selected the direct hatch.
+      const hatch = selectionHits?.hatchHit;
+      if (hatch && !e.shiftKey && !e.ctrlKey && activation.selection.hatches.includes(hatch)) {
+        e.preventDefault();
+        activation.startHatchBoundaryRepair(hatch);
         return;
       }
       if (!getPendingCommand() && !getPendingConstraintCommand() && hitBlock) {

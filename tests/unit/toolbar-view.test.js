@@ -84,7 +84,7 @@ test('command status keeps every existing localized mode label and raw fallback 
   ['circle-center-cross', '円中心十字線', 'Circle Center Cross'], ['rectangle', '矩形', 'Rectangle'], ['slot', '長穴', 'Slot'],
   ['circle', '円', 'Circle'], ['arc', '円弧', 'Arc'], ['three-point-arc', '3点円弧', 'Three-point Arc'], ['spline', 'スプライン', 'Spline'],
   ['fillet', 'R面取り', 'Fillet'], ['trim', 'トリム', 'Trim'], ['offset', 'オフセット', 'Offset'], ['hatch', '塗りつぶし', 'Fill'],
-  ['hatch-repair', '境界を再指定', 'Reselect boundary'], ['block-place', 'ブロック配置', 'Block placement'],
+  ['hatch-repair', '境界を編集', 'Edit boundary'], ['block-place', 'ブロック配置', 'Block placement'],
  ];
  for (const [mode, ja, en] of labels) { f.state.mode = mode; f.state.english = false; f.view.update(); assert.equal(f.state.node.textContent, ja);
   f.state.english = true; f.view.update(); assert.equal(f.state.node.textContent, en); }

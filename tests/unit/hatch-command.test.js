@@ -50,7 +50,7 @@ test('repair requires explicit drawing destination, preserves identity and retur
   assert.equal(f.command.finish(), true); assert.equal(f.selected[0], hatch);
   assert.equal(hatch.seed.x, 10); assert.equal(hatch.appearance.spacing, 8);
   assert.equal(f.mode, 'select'); assert.equal(f.command.preview, null); assert.equal(f.pointer, null);
-  assert.deepEqual(f.history, ['塗りつぶし境界再指定']);
+  assert.deepEqual(f.history, ['塗りつぶし境界編集']);
   assert.ok(f.calls.some(c => Array.isArray(c) && c[0] === 'forget' && c[1] === hatch));
 });
 

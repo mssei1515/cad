@@ -95,6 +95,7 @@
         updateHatchPreview: hatch.updateHatchPreview, updateFilletRadiusPlacement: fillet.update, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
         press: { discardMove: () => discardMoves({ discard: true }), selectInactive: identity.selectInactive, prepareSelection: identity.prepareSelection,
           activation: { finalizeSpline: spline.doubleClick, submitOffset: offset.submit, startAnnotationEdit: annotationInput.start,
+            startHatchBoundaryRepair: hatch.startHatchBoundaryRepair,
             startDimensionEdit: hit => dimensionValues.startEdit(hit), startDistanceValue: point => dimensions.startDistanceValueInput(point), submitDistance: dimensionValues.submit,
             constraintDoubleClick: (hitP, hitL, point) => dimensions.targetDoubleClick(hitP, hitL, point), enterBlock, beginSplineEdit: splineEditing.begin },
           query, closeContextMenu, ...expressions.pointerReferences, commitHatch: hatch.commitHatchAt, calibrateImage: referenceImageInteraction.calibrationClick,

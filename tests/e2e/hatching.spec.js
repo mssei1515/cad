@@ -362,7 +362,33 @@ test("hatches an annular sector whose circular boundaries are split into adjacen
   expect(new Set(state.direct[0].boundaryLoops[0].spans.map((span) => span.source.path[0]))).toEqual(new Set(["L1", "L2", "A1", "A2", "A3", "A4"]));
 });
 
-test("valid fill regions can be reselected from Properties and the context menu", async ({ page }) => {
+test("double-clicking a fill opens boundary editing with the original region selected", async ({ page }) => {
+  const { client, boundaryClient } = await page.evaluate(() => window.__jot2dTest.resetForHatchTest());
+  const state = () => page.evaluate(() => window.__jot2dTest.hatchStateForTest());
+  const canvas = await page.locator("#canvas").boundingBox();
+  const blank = { x: canvas.x + 25, y: canvas.y + canvas.height - 25 };
+  await page.click("#toolHatch");
+  await page.mouse.click(client.x, client.y);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  for (const pattern of ["solid", "parallel", "cross"]) {
+    await page.mouse.click(client.x, client.y);
+    await page.locator('#propertiesPanel [data-hatch-property="patternType"]').selectOption(pattern);
+    const before = (await state()).serialized.hatches;
+    await page.mouse.click(blank.x, blank.y);
+    await page.mouse.dblclick(client.x, client.y);
+    expect((await state()).mode).toBe("hatch-repair");
+    await expect(page.locator("#commandPanel")).toContainText("境界を編集");
+    await expect(page.locator("#statusCommand")).toHaveText("境界を編集");
+    await expect(page.locator('#commandPanel [role="option"]')).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    expect((await state()).serialized.hatches).toEqual(before);
+  }
+  await page.mouse.dblclick(boundaryClient.x, boundaryClient.y);
+  expect((await state()).mode).toBe("select");
+});
+
+test("valid fill regions can be edited from Properties and the context menu", async ({ page }) => {
   const fixture = await page.evaluate(() => window.__jot2dTest.resetForHatchTest());
   const data = fixture.serialized;
   data.points.push(
@@ -382,7 +408,7 @@ test("valid fill regions can be reselected from Properties and the context menu"
   const before = (await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).serialized.hatches[0];
   const reselect = page.locator('[data-property-action="hatch-repair"]');
   const rows = page.locator('#commandPanel [role="option"]');
-  await expect(reselect).toBeVisible();
+  await expect(reselect).toHaveText("境界を編集");
   await reselect.click();
   await expect(rows).toHaveCount(1);
   await page.mouse.click(right.x, right.y);
@@ -411,6 +437,7 @@ test("valid fill regions can be reselected from Properties and the context menu"
   expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).serialized.hatches[0]).toEqual(after);
 
   await page.mouse.click(right.x, right.y, { button: "right" });
+  await expect(page.locator('#canvasContextMenu [data-context-action="hatch-repair"]')).toContainText("境界を編集");
   await page.locator('#canvasContextMenu [data-context-action="hatch-repair"]').click();
   await expect(rows).toHaveCount(1);
   await page.mouse.click(right.x, right.y);

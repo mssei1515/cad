@@ -183,9 +183,24 @@ function activationFixture() {
     geometryDrag:f.guards[0],dimensionDrag:f.guards[1],annotationDrag:f.guards[2],selectionRectangle:f.guards[3],canvasNavigation:f.guards[4],canvasHover:{clear:action('clearHover')},draw:action('draw'),
     press:{discardMove:action('discard'),worldPoint:()=>{f.calls.push('world');return f.point;},blankGesture:{takeSuppression:()=>f.suppressed,handle:action('blank')},
       query:{read:()=>{if(f.pending?.type==='annotation-value')f.calls.push('read');return f.hits;},derivedGeometryAt:()=>{f.calls.push('derived');return f.derived;},readDoubleClick:()=>{f.calls.push('query');return f.hits;}},
-      activation:{selection:{get instanceGeometry(){return f.selected;}},finalizeSpline:action('spline'),submitOffset:action('offset'),startDimensionEdit:action('dimension'),startDistanceValue:action('value'),submitDistance:action('distance'),constraintDoubleClick:action('constraint'),enterBlock:action('block'),beginSplineEdit:action('editSpline')}}});
+      activation:{selection:{get instanceGeometry(){return f.selected;},get hatches(){return f.hatches || [];}},startHatchBoundaryRepair:action('editHatch'),finalizeSpline:action('spline'),submitOffset:action('offset'),startDimensionEdit:action('dimension'),startDistanceValue:action('value'),submitDistance:action('distance'),constraintDoubleClick:action('constraint'),enterBlock:action('block'),beginSplineEdit:action('editSpline')}}});
   f.point={x:1,y:2};f.event={preventDefault:action('prevent')};f.click=()=>f.controller.doubleClick(f.event);return f;
 }
+test('double click edits the directly selected hatch only in idle selection mode',()=>{
+  const f=activationFixture(), hatch={id:'H1'};
+  f.hits={hatchHit:hatch,hitBlock:{definitionId:'B1'}};
+  f.click();assert.ok(f.calls.includes('block'));assert.ok(!f.calls.includes('editHatch'));
+  f.hatches=[hatch];f.calls=[];f.click();
+  assert.deepEqual(f.calls,['world','query','constraint','prevent','editHatch']);
+  assert.equal(f.editHatchArgs[0],hatch);
+  f.hits={hatchHit:hatch};
+  for(const state of [{pending:{type:'distance-place'}},{constraint:{}},{mode:'line'},{event:{...f.event,altKey:true}}]){
+    const blocked=activationFixture();
+    Object.assign(blocked,{hits:f.hits,hatches:[hatch]},state);
+    blocked.click();assert.ok(!blocked.calls.includes('editHatch'));
+  }
+});
+
 test('double click suppresses native duplicates and selected derived geometry before querying ordinary hits',()=>{
   const f=activationFixture();f.suppressed=true;f.click();assert.deepEqual(f.calls,['prevent']);
   f.suppressed=false;f.selected={instanceId:'I'};f.derived={instance:{id:'I'}};f.calls=[];f.click();assert.deepEqual(f.calls,['world','derived','prevent']);
