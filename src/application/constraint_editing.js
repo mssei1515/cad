@@ -190,7 +190,7 @@
       }
       return Object.freeze({ operand, createSelection });
     }
-    function createControls({ document, constraintButtons, constraintMenuButtons, fixPointBtn, hasSelection, translatedExactText }) {
+    function createControls({ document, constraintButtons, constraintMenuButtons, fixPointBtn, hasSelection, isOverview, translatedExactText }) {
       const view = window.ConstraintControlsView.create({ document, constraintButtons, constraintMenuButtons, fixPointBtn, isGeometryMode,
         prepareGeometryControls: () => {
           if (pending.current?.type?.startsWith("distance") && !pending.current.target?.annotationAnchor && !pending.current.target?.interval) {
@@ -198,19 +198,20 @@
             if (!target || target.kind === "invalid") cancelPendingCommand("寸法入力をキャンセルしました");
           }
         },
-        getCommandType: () => session.command?.type, fixedToggleAllowed: selectionQuery.fixedToggleAllowed,
+        getCommandType: () => session.command?.type, fixedToggleAllowed: () => isOverview?.() || selectionQuery.fixedToggleAllowed(),
         hasSelection, translatedExactText, applicationText });
-      function createBinding() {
+      function createBinding(withDrawingSketch) {
         const control = window.ConstraintControlCommand.create({ constraintTargetSession: session,
           cancelConstraintTargetCommand: message => targets.cancel(message), constraintLabel, startAnnotationAnchorConstraint,
           startConstraintTargetCommand: type => targets.start(type), canApplyConstraint: type => selectionQuery.canApply(type),
           startDistanceCommand: () => dimensions.startDistanceCommand(), cancelPendingCommand, updateToolbar, updateConstraintButtons,
           addConstraint, isGeometryMode, hasSelection, toggleSelectedFixed });
         return window.ConstraintControlsView.createBinding({ constraintButtons, constraintMenuButtons, fixPointBtn,
-          onConstraint: control.activate, onFixed: control.activateFixed });
+          onConstraint: withDrawingSketch ? type => withDrawingSketch(constraintLabel(type), () => control.activate(type)) : control.activate,
+          onFixed: withDrawingSketch ? () => withDrawingSketch(constraintLabel("fixed"), control.activateFixed) : control.activateFixed });
       }
-      function bindForEditing() {
-        const constraintControlBinding = createBinding();
+      function bindForEditing(withDrawingSketch) {
+        const constraintControlBinding = createBinding(withDrawingSketch);
         constraintControlBinding.bind();
       }
       return Object.freeze({ view, createBinding, bindForEditing });
@@ -252,7 +253,7 @@
     const { targetFromConstraint, angleDegrees, angleDimensionAngles } = window.DimensionQueries;
     const editing = createWithControls({
       retargeting: { canvasHover: hover, canvasPoint: viewport.canvasPoint, referenceTargetFromOperand },
-      controls: { document, constraintMenuButtons: controls.constraintMenuButtons, fixPointBtn: controls.fixPointBtn, translatedExactText },
+      controls: { document, constraintMenuButtons: controls.constraintMenuButtons, fixPointBtn: controls.fixPointBtn, isOverview: sketches.isOverview, translatedExactText },
       constraintButtons: controls.constraintButtons, feedback, readLanguage: () => settings.language,
       session: sessions.targets, selection, pending: sessions.pending, candidates, lifecycle, valueInput,
       resolveConstraintIntent, constraintOperandsFromSelection, activeSketchId, isGeometryMode,

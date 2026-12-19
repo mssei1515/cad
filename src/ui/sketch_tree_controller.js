@@ -34,6 +34,7 @@
     const view = window.SketchTreeView.create({ document, sketchOverlay, sketchOverlayResizeHandle, getScopeKey,
       currentScope: viewScope, ensureSketchState, isRootSketch, activeSketchId, applicationText, escapeHtml,
       objects, selectedSketchId: () => canvasSelection.sketchId, moveState: () => moveCommand.state(),
+      pendingTool: () => controllerOptions.toolTarget?.label,
       sketchHasSolveError, referenceConstraintErrorCountForSketch, constraintDuplicateCountForSketch,
       actions: { finish, reorder: controllerOptions.reorderSketch,
         click: event => controller.click(event), doubleClick: event => controller.doubleClick(event),
@@ -74,7 +75,7 @@
     sidebarGeometryItem, toggleBlockInstanceSelection, targetFromConstraint, updateUI, draw,
     sketchTreeView, updateSketchUI, toggleSketchVisibility, renameSketch, deleteSketch, deleteElements, deleteCurrentSelection, toggleSelectedVisibility, unfixPoint,
     toggleSketchLock = () => {}, guardSketchEdit = () => true, selectionSketchId = () => null,
-    resolveSelectionEntry, updateSelectionUI = updateUI, hover = {}, move = {}, openContextMenu = () => {} }) {
+    resolveSelectionEntry, updateSelectionUI = updateUI, hover = {}, move = {}, toolTarget, openContextMenu = () => {} }) {
     const { canvasHover, setSidebarHover, clearSidebarHover, sidebarHoverElementsForItem, sidebarHoverElementsForConstraint, elementSketchId, ROOT_SKETCH_ID } = hover;
     let hoveredSketchTreeId = null;
     function selectSketch(sketchId) {
@@ -86,7 +87,7 @@
     }
 
     function editSketch(sketchId) {
-      if (move.active?.() || !currentScope().sketches.some(sketch => sketch.id === sketchId)) return;
+      if (toolTarget?.active || move.active?.() || !currentScope().sketches.some(sketch => sketch.id === sketchId)) return;
       setActiveSketch(sketchId);
       selectSketch(sketchId);
     }
@@ -165,6 +166,13 @@
         return;
       }
       const action = event.target.closest("button");
+      if (toolTarget?.active && !action?.classList.contains("sketchExpandBtn")) {
+        if (action?.dataset.sketchToolAction === "cancel") return toolTarget.cancel();
+        if (action?.dataset.sketchToolAction === "new") return toolTarget.choose(null);
+        const row = event.target.closest(".sketch-item");
+        if (row && (!action || action.classList.contains("sketchActivateBtn"))) toolTarget.choose(row.dataset.id);
+        return;
+      }
       const actionObjectRow = action?.closest(".sketch-object-row");
       if (actionObjectRow && !guardSketchEdit(actionObjectRow.dataset.sketchId)) return;
       if (action?.classList.contains("sketchLockBtn")) return void toggleSketchLock(action.dataset.id);
@@ -222,7 +230,7 @@
 
     function contextMenu(event) {
       event.preventDefault();
-      if (move.active?.() || event.target.closest(".sketch-object-row, .sketch-group-row")) return;
+      if (toolTarget?.active || move.active?.() || event.target.closest(".sketch-object-row, .sketch-group-row")) return;
       const row = event.target.closest(".sketch-item");
       if (!row) return;
       selectSketch(row.dataset.id);
@@ -234,6 +242,7 @@
       if (!button || !["Enter", " "].includes(event.key)) return;
       event.preventDefault();
       event.stopPropagation();
+      if (toolTarget?.active) { toolTarget.choose(button.dataset.id); return; }
       if (move.active?.()) { move.choose(button.dataset.id); return; }
       if (event.key === "Enter" && event.altKey) activateRow(event);
       else selectSketch(button.dataset.id);
