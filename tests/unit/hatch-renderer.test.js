@@ -20,12 +20,29 @@ test("resolved loop bounds include holes and disconnected loops without a canvas
   const region = { loops: [loop(-5, 2, 3, 8), loop(10, -4, 12, 6)] };
   assert.deepEqual(JSON.parse(JSON.stringify(sandbox.window.HatchRegionEngine.resolvedLoopBounds(region))), { x1: -5, y1: -4, x2: 12, y2: 8 });
 });
-test("solid hatches clip and fill holes with even-odd and preserve selection emphasis", () => {
-  const h = harness(); h.draw(resolved, { ...h.appearance, patternType: "solid", opacity: 0.4 }, undefined, { selected: true, alpha: 0.5 });
-  assert.deepEqual(h.calls.filter(call => ["clip", "fill"].includes(call[0])), [["clip", "evenodd"], ["fill", "evenodd"]]);
-  assert.equal(h.calls.filter(call => call[0] === "closePath").length, 4);
-  assert.equal(h.ctx.globalAlpha, 0.2); assert.equal(h.ctx.fillStyle, "theme:#2563eb");
-  assert.equal(h.calls.at(-1)[0], "restore");
+test("selection and hover only outline the fill and holes, leaving color, opacity and pattern width intact", () => {
+  for (const patternType of ["solid", "parallel", "cross"]) for (const selected of [true, false]) {
+    const h = harness(2);
+    const paints = [];
+    h.ctx.fill = rule => paints.push([rule, h.ctx.fillStyle, h.ctx.globalAlpha]);
+    h.ctx.stroke = () => paints.push(["stroke", h.ctx.strokeStyle, h.ctx.globalAlpha, h.ctx.lineWidth]);
+    h.draw(resolved, { ...h.appearance, patternType, color: "#953422", lineWidth: 1, opacity: 0.4 },
+      undefined, { selected, hovered: true, alpha: 0.5 });
+    assert.deepEqual(h.calls.find(call => call[0] === "clip"), ["clip", "evenodd"]);
+    assert.deepEqual(paints, [
+      patternType === "solid" ? ["evenodd", "theme:#953422", 0.2] : ["stroke", "theme:#953422", 0.5, 0.5],
+      ["stroke", selected ? "theme:#2563eb" : "theme:#0ea5e9", 0.5, selected ? 2.5 : 2],
+    ]);
+    assert.equal(h.calls.filter(call => call[0] === "closePath").length, patternType === "solid" ? 6 : 4);
+    assert.equal(h.calls.at(-1)[0], "restore");
+  }
+});
+test("a candidate outlines the region without adding ink to its interior", () => {
+  const h = harness();
+  h.draw(resolved, { ...h.appearance, patternType: "solid" }, undefined, { hovered: true, outlineOnly: true });
+  assert.equal(h.calls.filter(call => call[0] === "fill").length, 0);
+  assert.equal(h.calls.filter(call => call[0] === "stroke").length, 1);
+  assert.equal(h.ctx.strokeStyle, "theme:#0ea5e9");
 });
 function patternSegments(h) {
   const start = h.calls.findLastIndex(call => call[0] === "beginPath");
@@ -112,13 +129,18 @@ test("hatch layer preserves inspection and direct, Block and derived selection a
 test("hatch layer reads live draft state, skips hidden Sketches and suppresses preview in export", () => {
   const h = layerHarness(); h.state.all = [{ ...h.hatch, sketchId: "hidden" }, h.hatch]; h.selection.hatches.push(h.hatch); h.state.hover.hatch = h.hatch;
   const region = { resolved, selected: true }; h.state.mode = "hatch-repair";
-  h.state.command = { regions: [region], preview: { result: { ok: true, resolved } } };
+  h.state.command = { regions: [region], preview: { pointer: { x: 2, y: 2 }, result: { ok: true, resolved } } };
   h.layer.drawHatches();
-  const calls = h.calls.filter(call => call[0] === "content"); assert.equal(calls.length, 3); assert.equal(calls[1][2], resolved); assert.equal(calls[1][5].preview, true); assert.equal(calls[1][5].selected, true); assert.equal(calls[2][5].preview, true);
+  const calls = h.calls.filter(call => call[0] === "content");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1][2], resolved);
+  assert.equal(calls[1][5].focused, true);
+  assert.equal(calls[1][5].selected, true);
   h.calls.length = 0; h.state.command.repairTarget = h.hatch; h.layer.drawHatches();
   const drafts = h.calls.filter(call => call[0] === "content");
-  assert.equal(drafts.length, 2);
-  assert.ok(drafts.every(call => call[5].preview));
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0][3], h.hatch.appearance);
+  assert.equal(drafts[0][4], h.hatch.origin);
   h.calls.length = 0; h.state.exporting = true; h.layer.drawHatches();
   assert.equal(h.calls.filter(call => call[0] === "content").length, 1);
   assert.equal(h.calls[0][5].selected, false); assert.equal(h.calls[0][5].hovered, false);
