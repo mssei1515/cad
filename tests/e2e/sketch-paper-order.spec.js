@@ -14,6 +14,14 @@ test("paper drag reorders only siblings, keeps descendants and survives history 
   const drag = (a, b) => grip(a).dragTo(row(b), { targetPosition: { x: 90, y: 4 } });
   const original = ["S1", "S2", "S3", "S4", "S5"];
   expect(await ids()).toEqual(original);
+  await expect(page.locator(".sketch-item .tree-segment")).toHaveCount(0);
+  const name = row("S4").locator(".sketchActivateBtn");
+  await page.mouse.move(900, 800);
+  const beforeHover = await name.boundingBox();
+  await name.hover();
+  await expect(row("S4").locator(".sketchEditBtn")).toBeVisible();
+  expect(await name.boundingBox()).toEqual(beforeHover);
+  expect((await row("S4").boundingBox()).height).toBe(21);
   await drag("S4", "S1");
   expect(await ids()).toEqual(original);
   await drag("S4", "S3");

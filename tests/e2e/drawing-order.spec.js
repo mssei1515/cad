@@ -24,7 +24,7 @@ test("moving a sibling above an opaque hatch reveals its line in overview", asyn
   const hidden = await canvasPixel(page, point);
   expect(hidden[2]).toBeGreaterThan(hidden[0]);
   await page.locator('[data-paper-id="S1"] > .sketch-grip').dragTo(page.locator('.sketch-item[data-id="S2"]'), {
-    targetPosition: { x: 85, y: 22 },
+    targetPosition: { x: 85, y: 17 },
   });
   await page.mouse.move(1, 1);
   expect(await canvasPixel(page, point)).not.toEqual(hidden);

@@ -193,13 +193,13 @@
         const target = model.sketches.find(sketch => sketch.id === moving.targetId);
         html.push(`<div class="sketch-move-panel" role="region" aria-label="${applicationText("スケッチ間の移動", "Move between sketches")}"><strong>${applicationText(`${moving.count}個の図形を移動`, `Move ${moving.count} objects`)}</strong><span>${applicationText("移動先", "Destination")}: ${target ? escapeHtml(`${target.name} (${target.id})`) : applicationText("スケッチ行を選択してください", "Select a sketch row")}</span>${moving.reason ? `<span class="sketch-move-error" role="alert">${escapeHtml(moving.reason)}</span>` : ""}<div class="sketch-move-actions"><button type="button" data-sketch-move-action="commit" ${moving.canCommit ? "" : "disabled"}>${applicationText("移動", "Move")}</button><button type="button" data-sketch-move-action="cancel">${applicationText("取消", "Cancel")}</button></div></div>`);
       }
-      const renderSketch = (sketch, depth, ancestorHasNext, isLast) => {
+      const renderSketch = (sketch, depth) => {
         const groups = objectIndex.get(sketch.id) || { point: [], line: [], circle: [], arc: [], spline: [], hatch: [], image: [], block: [], instance: [], constraint: [], annotation: [] };
         const nonEmptyCategories = isRootSketch(sketch) ? [] : categoryDefinitions.filter(([category]) => (groups[category] || []).length > 0);
         const childSketches = children.get(sketch.id) || [];
         const hasGroups = nonEmptyCategories.length > 0;
         const open = hasGroups && sketchTreeSketchIsOpen(sketch);
-        const segments = depth === 0 && isRootSketch(sketch) ? [] : [...ancestorHasNext.map((hasNext) => hasNext ? "pipe" : "blank"), isLast ? "elbow" : "tee"];
+        const segments = [];
         const isActive = !overview && sketch.id === activeSketchId();
         const isSelected = sketch.id === selectedSketchId();
         const isRoot = isRootSketch(sketch);
@@ -227,15 +227,16 @@
           ...childSketches.map((child) => ({ type: "sketch", sketch: child })),
         ];
         entries.forEach((entry, entryIndex) => {
-          const entryLast = entryIndex === entries.length - 1;
+          const entryLast = entryIndex === nonEmptyCategories.length - 1;
           if (entry.type === "sketch") {
-            renderSketch(entry.sketch, depth + 1, [...ancestorHasNext, !isLast], entryLast);
+            renderSketch(entry.sketch, depth + 1);
             return;
           }
           const key = sketchTreeGroupKey(sketch.id, entry.category);
           const open = sketchTreeGroupOpenState.get(key) === true;
           const items = groups[entry.category];
-          const childSegments = [...ancestorHasNext.map((hasNext) => hasNext ? "pipe" : "blank"), !isLast ? "pipe" : "blank", entryLast ? "elbow" : "tee"];
+          // Paper edges show sketch ancestry. Branches start at the object categories.
+          const childSegments = [...Array(depth + 1).fill("blank"), entryLast ? "elbow" : "tee"];
           const hasState = items.some((item) => sketchTreeObjectSelected(entry.category, item) || sketchTreeObjectHovered(entry.category, item));
           html.push(`<div class="sketch-group-row ${open ? "open" : ""} ${hasState ? "has-active-descendant" : ""}" data-category="${entry.category}" data-sketch-id="${escapeHtml(sketch.id)}" aria-expanded="${open}">${sketchTreeGutter(childSegments)}<span class="sketch-group-chevron" aria-hidden="true">${open ? "▼" : "▶"}</span><span class="sketch-group-label">${escapeHtml(entry.label)}</span><span class="sketch-group-count">${items.length}</span></div>`);
           if (!open) return;
@@ -251,7 +252,7 @@
         if (!isRoot) html.push("</div>");
       };
       const roots = children.get("") || model.sketches.filter((sketch) => !sketch.parentSketchId);
-      roots.forEach((sketch, index) => renderSketch(sketch, 0, [], index === roots.length - 1));
+      roots.forEach(sketch => renderSketch(sketch, 0));
       sketchList.innerHTML = html.join("");
       if (moving) {
         for (const row of sketchList.querySelectorAll(".sketch-item")) {

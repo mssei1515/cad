@@ -47,7 +47,6 @@
   --badge-text: #475569;
   --accent-text: #1d4ed8;
   --tree-group-hover-text: #1e3a5f;
-  --tree-hover-bg: rgba(239, 246, 255, .92);
   --tree-active-bg: rgba(219, 234, 254, .94);
   --tree-group-hover-bg: rgba(226, 232, 240, .84);
   --tree-group-active-bg: rgba(219, 234, 254, .88);
@@ -111,7 +110,6 @@ html[data-theme="dark"] {
   --badge-text: #cbd5e1;
   --accent-text: #93c5fd;
   --tree-group-hover-text: #e5edf7;
-  --tree-hover-bg: rgba(30, 58, 95, .76);
   --tree-active-bg: rgba(37, 72, 116, .9);
   --tree-group-hover-bg: rgba(30, 58, 95, .68);
   --tree-group-active-bg: rgba(37, 72, 116, .84);
@@ -218,10 +216,10 @@ button:disabled { opacity: .45; cursor: default; }
 .sketch-item.active .sketch-name { font-weight: 700; }
 .sketch-active-label { display: inline-flex; align-items: center; gap: 2px; color: var(--tree-primary-text); font-size: 10px; }
 .sketch-active-label svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
-.sketchEditBtn { padding: 2px 5px; font-size: 10px; }
-.sketch-item:not(.selected) .sketchEditBtn { display: none; }
+.sketchEditBtn { padding: 0 4px; height: 17px; font-size: 10px; border: 0; background: transparent; color: var(--accent-text); }
+.sketch-item:not(.selected) .sketchEditBtn { visibility: hidden; }
 .sketch-item:not(.active):hover .sketchEditBtn:not([hidden]),
-.sketch-item:not(.active):focus-within .sketchEditBtn:not([hidden]) { display: inline-block; }
+.sketch-item:not(.active):focus-within .sketchEditBtn:not([hidden]) { visibility: visible; }
 .properties-read-only { color: var(--muted); font-size: 12px; }
 .sketch-item.solve-error, .item.reference-error { box-shadow: inset 3px 0 var(--danger); }
 .sketchActivateBtn { min-width: 0; display: flex; align-items: center; gap: 3px; padding: 1px 4px 1px 0; border: 0; border-radius: 0; background: transparent; color: var(--tree-primary-text); font-size: 12px; text-align: left; overflow: hidden; white-space: nowrap; }
@@ -243,7 +241,8 @@ button:disabled { opacity: .45; cursor: default; }
 .sketch-expand-spacer { color: #cbd5e1; font-size: 7px; line-height: 1; }
 .icon-small-btn, .icon-delete-btn, .removeConstraintBtn { width: 25px; height: 24px; padding: 3px; flex: 0 0 auto; }
 .icon-small-btn svg, .icon-delete-btn svg, .removeConstraintBtn svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; }
-.sketch-item .icon-small-btn { width: auto; min-width: 0; height: 19px; padding: 1px 5px; border-radius: 5px; font-size: 10px; }
+.sketch-item .icon-small-btn { width: 22px; min-width: 0; height: 19px; padding: 1px 3px; border: 0; background: transparent; border-radius: 3px; font-size: 10px; }
+.sketch-item button:is(.icon-small-btn,.sketchEditBtn,.sketchExpandBtn):hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-text); }
 .sketch-item .icon-small-btn svg { width: 13px; height: 13px; }
 .sketch-item .sketchLockBtn[aria-pressed="false"], .sketch-item .sketchVisibilityBtn[aria-pressed="false"] { opacity: .6; }
 .properties-sketch-ownership { color: var(--muted); font-size: 11px; line-height: 1.5; }
@@ -310,18 +309,19 @@ button:disabled { opacity: .45; cursor: default; }
 .sketch-overlay-resize-handle:hover::after, .sketch-overlay-resize-handle:focus-visible::after, .sketch-overlay.resizing .sketch-overlay-resize-handle::after { width: 2px; background: #60a5fa; }
 .sketch-list { max-height: calc(min(70vh, 680px) - 30px); overflow: auto; }
 .sketch-overlay .sketch-item { min-height: 19px; background: transparent; }
-.sketch-paper { position: relative; isolation: isolate; margin: 3px 3px 3px 0; display: flow-root; --paper-x: calc(var(--paper-depth) * 18px); }
+.sketch-paper { position: relative; isolation: isolate; margin: 2px 3px 2px 0; display: flow-root; --paper-x: calc(var(--paper-depth) * 18px); --paper-row: 21px; }
 .sketch-paper::before { content: ""; position: absolute; inset: 0 0 0 var(--paper-x); z-index: -1; background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 4px; box-shadow: 1px 2px 3px #00173524; }
-.sketch-paper > .sketch-item { min-height: 26px; }
-.sketch-paper > .sketch-item .sketch-tree-gutter { --tree-mid-y: 13px; }
-.sketch-paper > .sketch-item .tree-segment:last-child { visibility: hidden; }
-.sketch-paper > .sketch-grip { position: absolute; z-index: 1; left: calc(var(--paper-x) + 3px); top: 1px; height: 24px; width: 16px; padding: 0; border: none; background: transparent; cursor: grab; color: var(--text-subtle); }
+.sketch-paper > .sketch-item { min-height: var(--paper-row); margin: 0 1px 0 calc(var(--paper-x) + 3px); border-radius: 0 3px 3px 0; }
+.sketch-paper > .sketch-item .sketch-tree-gutter { width: 15px; }
+.sketch-paper > .sketch-grip { position: absolute; z-index: 1; left: calc(var(--paper-x) + 3px); top: 1px; height: calc(var(--paper-row) - 2px); width: 15px; padding: 0; border: none; background: transparent; cursor: grab; color: var(--text-subtle); }
+.sketch-paper > .sketch-grip:hover:not(:disabled) { background: transparent; color: var(--accent-text); }
 .sketch-grip::before { content: ""; display: block; width: 10px; height: 15px; margin: auto; background: radial-gradient(circle, currentColor 1.2px, transparent 1.4px) 0 0 / 5px 5px; }
 .sketch-paper.paper-dragging { opacity: .5; }
 .sketch-paper:is(.insert-before,.insert-after)::after { content: ""; position: absolute; pointer-events: none; left: var(--paper-x); right: 0; height: 3px; background: var(--accent); }
-.sketch-paper.insert-before::after { top: -3px; }
-.sketch-paper.insert-after::after { bottom: -3px; }
-.sketch-overlay .sketch-item:not(.selected):hover { background: var(--tree-hover-bg); }
+.sketch-paper.insert-before::after { top: -2px; }
+.sketch-paper.insert-after::after { bottom: -2px; }
+.sketch-overlay .sketch-item:not(.selected):hover,
+.sketch-paper > .sketch-grip:hover + .sketch-item:not(.selected) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .sketch-overlay .sketch-item.selected { background: var(--tree-active-bg); }
 .sketch-group-row { position: relative; min-height: 20px; display: grid; grid-template-columns: auto 12px minmax(0, 1fr) auto; align-items: center; color: var(--text-subtle); background: transparent; cursor: pointer; user-select: none; }
 .sketch-group-row:hover { color: var(--tree-group-hover-text); background: var(--tree-group-hover-bg); }
