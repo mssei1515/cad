@@ -8,7 +8,7 @@
     blockDefinitionScopeError, blockDefinitionEditError, selectedConstructionTogglePrimitives, drawingOrderCommandState, hasCopyableCanvasSelection,
     hasSelection, handleConstraintOperandClick, updateUI, draw, canvasContextMenu, isGeometryMode, closeAppMenus, canvasPoint, setLastPointer,
     hasCancellableCanvasCommand, canvasContextCandidatesAt, canvasContextController, guardSelectionEdit, guardSketchEdit, elementSketchId,
-    selectionSketchId, activeSketchId, commitSketchProjectionCommand, cancelCanvasCommandFromContextMenu, undoHistory, redoHistory,
+    selectionSketchId, activeSketchId, isOverview, commitSketchProjectionCommand, cancelCanvasCommandFromContextMenu, undoHistory, redoHistory,
     copySelectionToClipboard, copySelectionAsPng, imageClipboard, showSelectedObjectProperties, fixPointBtn, enterBlockDefinitionEdit, setBlockInstanceRotationLocked,
     startDimensionEditInput, dimensionLineGroup, updateGeometrySelectionUI, recordHistory, setHint, sketchMoveCommand, startHatchBoundaryRepair,
     reorderSelectedDrawingObjects, addSplineFitPointFromContext, deleteSplineFitPointFromContext, fitVisibleGeometryToViewport, canvasHover,
@@ -20,7 +20,7 @@
       selectedFixedBatchTargets, fixedBatchIsFullyFixed, canvasSelection, findLineFixedConstraint, findArcEndpointFixedConstraint, selectedGeometryItems,
     });
     const { items: canvasContextMenuItems, copyPngItem } = window.CanvasContextPresentation.createItems({
-      readMode, sketchProjectionCommand, applicationText, document, canCreateInActiveSketch, visibleGeometryBounds,
+      readMode, sketchProjectionCommand, applicationText, document, canCreateInActiveSketch, visibleGeometryBounds, isOverview,
       pendingCommandSession, constraintTargetSession, splineEditing, isReadOnlyDimension, selectedDimensionLineGroup,
       blockDefinitionScopeError, blockDefinitionEditError, canvasContextFixState, selectedConstructionTogglePrimitives,
       canvasSelection, selectedGeometryItems, drawingOrderCommandState, hasCopyableCanvasSelection, hasSelection,
@@ -52,7 +52,7 @@
   function createForEditing({ selection, selectionScope, sketches, access, constraintSelection, blockQueries,
     dimensions, cancellation, clipboard, history, pointer, viewport, projection, ...options }) {
     return create({ ...options, canvasSelection: selection, selectedGeometryItems: selection.selectedGeometryItems, hasSelection: selection.hasSelection,
-      selectionSketchId: selectionScope.selectionSketchId, activeSketchId: sketches.activeSketchId, elementSketchId: sketches.elementSketchId,
+      selectionSketchId: selectionScope.selectionSketchId, activeSketchId: sketches.activeSketchId, isOverview: sketches.isOverview, elementSketchId: sketches.elementSketchId,
       guardSketchEdit: access.guardSketchEdit, guardSelectionEdit: access.guardSelectionEdit, canCreateInActiveSketch: access.canCreateInActiveSketch,
       selectedFixedBatchTargets: constraintSelection.fixedBatch, fixedBatchIsFullyFixed: constraintSelection.fullyFixed,
       blockDefinitionScopeError: blockQueries.blockDefinitionScopeError, blockDefinitionEditError: blockQueries.blockDefinitionEditError,
