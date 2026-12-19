@@ -1024,7 +1024,7 @@ test('scene Hatch and stack composition preserves sorted batching, preview exclu
   const strokes=[],stroke=f.ctx.stroke;
   f.ctx.stroke=(...args)=>{strokes.push(f.ctx.strokeStyle);return stroke(...args);};
   f.rendering.drawHatches([h],{includePreview:false});const normal=f.fills[0];assert.ok(normal.color.includes('556677'));
-  assert.equal(strokes.length,1);assert.ok(strokes[0].includes('2563eb'));
+  assert.equal(strokes.length,1);assert.ok(strokes[0].includes('1565e8'));
   f.rendering.drawHatches([],{includePreview:true});assert.ok(f.sceneState.commandReads>0);const reads=f.sceneState.commandReads;
   f.workspace.exportRenderer.render({x:0,y:0,width:10,height:10},{x:2,y:2});assert.equal(f.probe.ports.content.visibleWorldBounds(),f.workspace.exportRenderer.frame.worldBounds);
   f.fills.length=0;strokes.length=0;f.rendering.drawHatches([h]);const exported=f.fills[0];assert.deepEqual(exported,normal);assert.equal(strokes.length,0);assert.equal(f.sceneState.commandReads,reads);

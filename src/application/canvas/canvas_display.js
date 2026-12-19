@@ -141,7 +141,7 @@
           const { hatchBoundaryGeometryItems, resolvedHatchBoundary } = readServices.hatches;
           const { visibleWorldBounds } = viewport;
           const { drawLines, drawCircles, drawArcs, drawSplines } = scene.geometry;
-          const { drawResolvedHatchContent } = window.HatchRenderer.create({ viewport,
+          const { drawResolvedHatchContent } = window.HatchRenderer.create({ viewport, readPixelRatio,
             visibleWorldBounds: () => exportRenderer.frame?.worldBounds || visibleWorldBounds(), canvasThemeColor, isVisibleValue });
           const layer = window.HatchRenderer.createLayer({ ctx, drawResolvedHatchContent, hatchBoundaryGeometryItems,
             boundaryPainters: [{ type: Line, draw: drawLines }, { type: Circle, draw: drawCircles }, { type: Arc, draw: drawArcs }, { type: Spline, draw: drawSplines }],
