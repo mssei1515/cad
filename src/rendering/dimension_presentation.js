@@ -6,18 +6,28 @@
     const { start, end, signed, radius, labelRotation = 0 } = layout;
     const direction = signed < 0 ? -1 : 1;
     const outside = metrics.shouldPlaceDimensionTerminatorsOutside(Math.abs(signed) * radius, label, appearance, dimension, expressionMark);
-    const shaft = outside ? metrics.dimensionMillimetersToWorld(appearance.terminatorSize * shaftFactor, appearance) / Math.max(radius, 1e-12) : 0;
-    // 矢印長を弦とする中心角。矢羽が寸法円の直径を超えても軸線の範囲内に収める。
-    const wingSweep = outside ? direction * Math.min(shaft, 2 * Math.asin(Math.min(1, shaft / (2 * shaftFactor)))) : 0;
+    const arrow = appearance.terminatorType === "arrow" || appearance.terminatorType === "filledArrow";
+    const size = arrow ? metrics.dimensionMillimetersToWorld(appearance.terminatorSize, appearance) : 0;
+    const sizeRatio = size / Math.max(radius, 1e-12);
+    const shaft = outside ? sizeRatio * shaftFactor : 0;
     // 矢印の位置と反転判定は計測区間のまま、文字の端がはみ出す側だけ延長する。
     const offset = direction * labelRotation;
     const halfWidth = offset ? metrics.dimensionTextWidth(label, appearance, expressionMark, dimension) / 2 : 0;
     const reach = Math.abs(offset) + Math.atan2(halfWidth, radius) - Math.abs(signed) / 2;
-    return {
-      outside, wingSweep,
-      arcStart: start - direction * (offset < 0 ? Math.max(shaft, reach) : shaft),
-      arcEnd: end + direction * (offset > 0 ? Math.max(shaft, reach) : shaft),
-    };
+    const arcStart = start - direction * (offset < 0 ? Math.max(shaft, reach) : shaft);
+    const arcEnd = end + direction * (offset > 0 ? Math.max(shaft, reach) : shaft);
+    if (!arrow) return { outside, wingSweep: 0, arcs: [[arcStart, arcEnd]] };
+
+    // 隣り合う円弧の間を矢印の軸となる弦でつなぐ。外向きの軸は中央で交差させない。
+    const chordAngle = 2 * Math.asin(Math.min(1, sizeRatio / 2));
+    const halfSpan = Math.abs(signed) / 2;
+    const wingSweep = direction * (outside ? -Math.min(chordAngle, shaft) : Math.min(chordAngle, halfSpan));
+    const firstBase = start + wingSweep;
+    const secondBase = !outside && chordAngle >= halfSpan ? firstBase : end - wingSweep;
+    const arcs = outside
+      ? [[arcStart, firstBase], [start, end], [secondBase, arcEnd]]
+      : [[arcStart, start], [firstBase, secondBase], [end, arcEnd]];
+    return { outside, wingSweep, arcs };
   }
   function createSelectionBounds({ isActiveSketchConstraint, isVisibleSketchId, constraintSketchId,
     targetFromConstraint, defaultDimensionForTarget, effectiveDimensionAppearance, isVisibleValue, dimensionLayout,
@@ -39,12 +49,12 @@
       const angle = Number(layout.textAngle) || 0;
       const points = [layout.hitA, layout.hitB, ...[-width / 2, width / 2].flatMap(x => [top, -textMetrics.gap].map(y => ({ x: layout.text.x + x * Math.cos(angle) - y * Math.sin(angle), y: layout.text.y + x * Math.sin(angle) + y * Math.cos(angle) })))].filter(Boolean);
       if (target.kind === "angle") {
-        const { arcStart, arcEnd } = angleDimensionArc(layout, label, appearance, dimension, mark, metrics);
+        const { arcs } = angleDimensionArc(layout, label, appearance, dimension, mark, metrics);
         if (forExport) {
           for (const segment of layouts.angleDimensionExtensionSegments(layout, appearance)) points.push(segment.start, segment.end);
         }
-        const arc = window.GeometryBounds.arcBounds(layout.vertex, layout.radius, arcStart, arcEnd);
-        return window.GeometryBounds.mergeBounds(boundsOf(points), arc);
+        const { mergeBounds, arcBounds } = window.GeometryBounds;
+        return arcs.reduce((box, [from, to]) => mergeBounds(box, arcBounds(layout.vertex, layout.radius, from, to)), boundsOf(points));
       }
       if (forExport) return exportBounds(points, layout, target, dimension, label, appearance);
       return boundsOf(points);

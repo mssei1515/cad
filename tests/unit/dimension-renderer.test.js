@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 const sandbox = { window: {} }; vm.createContext(sandbox);
-for (const file of ["src/document/appearance.js", "src/rendering/dimension_metrics.js", "src/rendering/terminator_renderer.js", "src/rendering/dimension_renderer.js"]) vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../..", file), "utf8"), sandbox, { filename: file });
+for (const file of ["src/document/appearance.js", "src/rendering/dimension_metrics.js", "src/rendering/terminator_renderer.js", "src/rendering/dimension_renderer.js", "src/rendering/dimension_presentation.js"]) vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../..", file), "utf8"), sandbox, { filename: file });
 function harness() {
   const calls = [], marks = [], ctx = {}, viewport = { scale: 2 };
   for (const name of ["save", "restore", "beginPath", "moveTo", "lineTo", "stroke", "arc", "fill", "closePath", "setLineDash", "translate", "rotate", "fillText", "rect", "fillRect"]) ctx[name] = (...args) => calls.push([name, ...args]);
@@ -16,7 +16,7 @@ function harness() {
     appearance, label: "120", layout: { text: { x: 60, y: 20 }, textAngle: 0, points: [{ extensionStart: { x: 0, y: 2 }, extensionEnd: { x: 0, y: 23 } }, { showExtension: false, extensionStart: { x: 120, y: 2 }, extensionEnd: { x: 120, y: 23 } }] },
     renderPlan: { lineStart: { x: 0, y: 20 }, lineEnd: { x: 120, y: 20 }, firstTerminator: { point: { x: 0, y: 20 }, direction: { x: 1, y: 0 } }, secondTerminator: { point: { x: 120, y: 20 }, direction: { x: -1, y: 0 } }, shafts: [{ start: { x: 0, y: 20 }, end: { x: -10, y: 20 } }] },
   };
-  return { renderer, ctx, calls, marks, input };
+  return { renderer, metrics, ctx, calls, marks, input };
 }
 test("linear painter respects prepared extension visibility and outside shafts, then clears preview dash for arrows", () => {
   const h = harness(); h.renderer.drawLinear({ ...h.input, preview: true });
@@ -44,22 +44,25 @@ test("dimension labels handle formula marks, hidden editing and invalid selectio
   const invalid = harness(); invalid.renderer.drawLinear({ ...invalid.input, editState: { selecting: true, invalid: true } });
   assert.ok(!invalid.calls.some(c => c[0] === "fillRect")); assert.equal(invalid.ctx.fillStyle, "#dc2626");
 });
-test("angle painter preserves signed sweeps and outside arc extension", () => {
-  for (const signed of [1, -1]) {
-    const h = harness(); const layout = { vertex: { x: 1, y: 2 }, radius: 30, start: 0, end: signed, signed, text: { x: 15, y: 20 }, textAngle: 0.4 };
+test("angle painter centers inward and outward arrows on their shafts in either sweep direction", () => {
+  for (const signed of [1, -1]) for (const outside of [true, false]) {
+    const h = harness(), radius = outside ? 30 : 60;
+    const layout = { vertex: { x: 1, y: 2 }, radius, start: 0, end: signed, signed, text: { x: 15, y: 20 }, textAngle: 0.4 };
     const extensions = [{ start: { x: 1, y: 2 }, end: { x: 31, y: 2 } }, { start: { x: 1, y: 2 }, end: { x: 11, y: 22 } }];
-    const arcStart = -signed * 0.4, arcEnd = signed * 1.4;
-    const size = h.input.appearance.terminatorSize * sandbox.window.Appearance.CSS_PX_PER_MM / 2;
-    const wingSweep = signed * 2 * Math.asin(size / (2 * layout.radius));
-    h.renderer.drawAngle({ layout, extensions, outside: true, arcStart, arcEnd, wingSweep, appearance: { ...h.input.appearance, terminatorType: "filledArrow" }, label: "60°" });
+    const appearance = { ...h.input.appearance, terminatorType: "filledArrow" };
+    const plan = sandbox.window.DimensionPresentation.angleDimensionArc(layout, "60°", appearance, {}, false, h.metrics, 1.5);
+    assert.equal(plan.outside, outside);
+    h.renderer.drawAngle({ layout, extensions, ...plan, appearance, label: "60°" });
     const arcs = h.calls.filter(c => c[0] === "arc");
-    assert.deepEqual(arcs[1], ["arc", 1, 2, 30, 0, signed, signed < 0]);
-    assert.equal(arcs[0][4], arcStart); assert.equal(arcs[2][5], arcEnd);
+    assert.equal(arcs.length, outside ? 3 : 1);
+    assert.ok(arcs.every(arc => arc[6] === (signed < 0)));
+    if (outside) assert.deepEqual(arcs[1], ["arc", 1, 2, radius, 0, signed, signed < 0]);
     const wings = h.calls.filter(c => c[0] === "lineTo").slice(-4);
-    for (const [index, angle] of [arcs[0][5], arcs[2][4]].entries()) {
+    const bases = outside ? [arcs[0][5], arcs[2][4]] : [arcs[0][4], arcs[0][5]];
+    for (const [index, angle] of bases.entries()) {
       const [a, b] = wings.slice(2 * index, 2 * index + 2);
-      assert.ok(Math.abs((a[1] + b[1]) / 2 - (1 + 30 * Math.cos(angle))) < 1e-9);
-      assert.ok(Math.abs((a[2] + b[2]) / 2 - (2 + 30 * Math.sin(angle))) < 1e-9);
+      assert.ok(Math.abs((a[1] + b[1]) / 2 - (1 + radius * Math.cos(angle))) < 1e-9);
+      assert.ok(Math.abs((a[2] + b[2]) / 2 - (2 + radius * Math.sin(angle))) < 1e-9);
     }
     assert.equal(h.calls.filter(c => c[0] === "closePath").length, 2);
     assert.deepEqual(h.calls.find(c => c[0] === "rotate"), ["rotate", 0.4]);

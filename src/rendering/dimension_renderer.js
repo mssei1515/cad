@@ -58,7 +58,7 @@
       ctx.restore();
     }
 
-    function drawAngle({ layout, extensions, outside, arcStart, arcEnd, wingSweep, appearance, label, preview = false, highlighted = false, editState = null, colorOverride = null, expressionMark = false }) {
+    function drawAngle({ layout, extensions, outside, arcs, wingSweep, appearance, label, preview = false, highlighted = false, editState = null, colorOverride = null, expressionMark = false }) {
       const { vertex, radius, start, end, signed, text, textAngle } = layout;
       ctx.save();
       const color = canvasThemeColor(preview || highlighted ? "#2563eb" : colorOverride || appearance.color);
@@ -76,19 +76,15 @@
       ctx.stroke();
       const sweepDirection = signed < 0 ? -1 : 1;
       ctx.beginPath();
-      if (outside) {
-        // 矢羽の間だけ弦を通し、矢印の後ろから再び円弧に沿わせる。
-        ctx.arc(vertex.x, vertex.y, radius, arcStart, start - wingSweep, signed < 0);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.arc(vertex.x, vertex.y, radius, start, end, signed < 0);
-        ctx.lineTo(vertex.x + Math.cos(end + wingSweep) * radius, vertex.y + Math.sin(end + wingSweep) * radius);
-        ctx.arc(vertex.x, vertex.y, radius, end + wingSweep, arcEnd, signed < 0);
-      } else {
-        ctx.arc(vertex.x, vertex.y, radius, arcStart, arcEnd, signed < 0);
+      for (const [index, [from, to]] of arcs.entries()) {
+        const x = vertex.x + Math.cos(from) * radius, y = vertex.y + Math.sin(from) * radius;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+        if (from !== to) ctx.arc(vertex.x, vertex.y, radius, from, to, signed < 0);
       }
       ctx.stroke();
       ctx.setLineDash([]);
-      const turn = sweepDirection * (outside ? -1 : 1) * Math.PI / 2 - wingSweep / 2;
+      const turn = sweepDirection * (outside ? -1 : 1) * Math.PI / 2 + wingSweep / 2;
       drawDimensionTerminator(p1, { x: Math.cos(start + turn), y: Math.sin(start + turn) }, appearance);
       drawDimensionTerminator(p2, { x: Math.cos(end - turn), y: Math.sin(end - turn) }, appearance);
       drawDimensionLabel(label, text, textAngle, editState, appearance, expressionMark);

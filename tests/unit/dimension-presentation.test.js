@@ -122,7 +122,7 @@ test('dimension layer observes live scope/interaction/export state, keeps order 
 });
 
 function painterFixture() {
-  const calls = [], layout = { start: 0, end: -Math.PI / 2, signed: -Math.PI / 2, radius: 2 }, appearance = { terminatorSize: 4 }, plan = {}, arc = {}, extensions = [];
+  const calls = [], layout = { start: 0, end: -Math.PI / 2, signed: -Math.PI / 2, radius: 2 }, appearance = { terminatorType: 'arrow', terminatorSize: 4 }, plan = {}, arc = {}, extensions = [];
   const state = { active: 'A', layout, angleLayout: layout, outside: true };
   const renderer = { drawLinear(payload) { assert.equal(this, renderer); calls.push(['linear', payload]); return 'ignored'; }, drawAngle(payload) { assert.equal(this, renderer); calls.push(['angle-draw', payload]); return 'ignored'; } };
   const painter = sandbox.window.DimensionPresentation.createPainter({ renderer, activeSketchId: () => { calls.push(['active']); return state.active; }, outsideShaftLengthFactor: 1.5,
@@ -130,7 +130,7 @@ function painterFixture() {
     dimensionLayout: (...args) => { calls.push(['layout', ...args]); return state.layout; },
     layouts: { linearDimensionRenderPlan: (...args) => { calls.push(['plan', ...args]); return plan; }, arcRadiusDimensionExtensionSegment: (...args) => { calls.push(['arc', ...args]); return arc; },
       angleDimensionLayout: (...args) => { calls.push(['angle-layout', ...args]); return state.angleLayout; }, angleDimensionExtensionSegments: (...args) => { calls.push(['extensions', ...args]); return extensions; } },
-    metrics: { shouldPlaceDimensionTerminatorsOutside: (...args) => { calls.push(['outside', ...args]); return state.outside; }, dimensionMillimetersToWorld: (...args) => { calls.push(['world', ...args]); return 12; } },
+    metrics: { shouldPlaceDimensionTerminatorsOutside: (...args) => { calls.push(['outside', ...args]); return state.outside; }, dimensionMillimetersToWorld: (...args) => { calls.push(['world', ...args]); return args[0] * 2; } },
   });
   return { painter, calls, state, layout, appearance, plan, arc, extensions };
 }
@@ -150,14 +150,20 @@ test('linear dimension painter passes unchanged layout/plan/extension/flags to i
   const payload = h.calls.at(-1)[1]; assert.equal(payload.layout, h.layout); assert.equal(payload.renderPlan, h.plan); assert.equal(payload.arcExtension, h.arc); assert.equal(payload.appearance, h.appearance); assert.equal(payload.editState, editState);
   assert.equal(payload.label, 'R5'); assert.equal(payload.preview, true); assert.equal(payload.highlighted, true); assert.equal(payload.colorOverride, 'color'); assert.equal(payload.expressionMark, true);
 });
-test('angle painter keeps span sign handling, outside shaft conversion/radius clamp and inside conversion short circuit', () => {
+test('angle painter preserves outside shafts and limits outward arrow chords to half the span', () => {
   const h = painterFixture(), target = { kind: 'angle' }, dimension = {};
   h.painter.drawDimension(target, dimension, '90°', false, false, null, null, null, true);
   assert.deepEqual(h.calls.map(c => c[0]), ['angle-layout', 'appearance', 'extensions', 'outside', 'world', 'angle-draw']);
-  assert.equal(h.calls[1][2], null); assert.equal(h.calls[3][1], Math.PI); assert.equal(h.calls[3][5], true); assert.equal(h.calls[4][1], 6); assert.equal(h.calls[4][2], h.appearance);
-  let payload = h.calls.at(-1)[1]; assert.equal(payload.layout, h.layout); assert.equal(payload.extensions, h.extensions); assert.equal(payload.outside, true); assert.equal(payload.arcStart, 6); assert.equal(payload.arcEnd, h.layout.end - 6); assert.equal(payload.expressionMark, true);
-  h.calls.length = 0; h.layout.radius = 0; h.painter.drawAngleDimension(target, dimension, 'a'); assert.equal(h.calls.at(-1)[1].arcStart, 12 / 1e-12);
-  h.calls.length = 0; h.state.outside = false; h.painter.drawAngleDimension(target, dimension, 'a'); payload = h.calls.at(-1)[1]; assert.equal(payload.arcStart, 0); assert.equal(h.calls.some(c => c[0] === 'world'), false);
+  assert.equal(h.calls[1][2], null); assert.equal(h.calls[3][1], Math.PI); assert.equal(h.calls[3][5], true); assert.equal(h.calls[4][1], 4); assert.equal(h.calls[4][2], h.appearance);
+  const payload = h.calls.at(-1)[1]; assert.equal(payload.layout, h.layout); assert.equal(payload.extensions, h.extensions); assert.equal(payload.outside, true); assert.equal(payload.expressionMark, true);
+  assert.equal(payload.arcs[0][0], 6); assert.equal(payload.arcs[2][1], h.layout.end - 6);
+  h.layout.radius = 0; h.painter.drawAngleDimension(target, dimension, 'a'); assert.equal(h.calls.at(-1)[1].arcs[0][0], 12 / 1e-12);
+  h.state.outside = false; h.layout.radius = 8; h.painter.drawAngleDimension(target, dimension, 'a');
+  const outward = h.calls.at(-1)[1];
+  assert.equal(outward.wingSweep, -Math.PI / 4);
+  assert.equal(outward.arcs[1][0], outward.arcs[1][1]);
+  h.calls.length = 0; h.appearance.terminatorType = 'dot'; h.painter.drawAngleDimension(target, dimension, 'a');
+  assert.equal(h.calls.at(-1)[1].arcs.length, 1); assert.equal(h.calls.some(c => c[0] === 'world'), false);
 });
 
 
