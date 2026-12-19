@@ -77,7 +77,7 @@
     return Object.freeze({ clear, ready, drawImages, drawOverlays });
   }
   // Read-only presentation over the resource / paint renderer.
-  function createLayer({ renderer, readImages, canvasSelection, readHover, isVisibleValue, isVisibleSketchId, activeSketchId, readCalibrationPoints }) {
+  function createLayer({ renderer, readImages, canvasSelection, readHover, isVisibleValue, isVisibleSketchId, activeSketchId, isOverview = () => false, readCalibrationPoints }) {
     function drawImages() {
       renderer.drawImages(readImages().filter(item => isVisibleValue(item.visible) && isVisibleSketchId(item.sketchId)));
     }
@@ -86,7 +86,7 @@
       const images = (canvasSelection.inspection?.targets || []).filter(target => target.kind === "referenceImage").map(target => target.item);
       if (!images.length) images.push(canvasSelection.referenceImages.length === 1 ? canvasSelection.referenceImages[0] : readHover().referenceImage);
       images.forEach((item, index) => renderer.drawOverlays(
-        item && isVisibleValue(item.visible) && isVisibleSketchId(item.sketchId) && (item.sketchId === activeSketchId() || canvasSelection.inspectionContains(item)) ? item : null,
+        item && isVisibleValue(item.visible) && isVisibleSketchId(item.sketchId) && (isOverview() || item.sketchId === activeSketchId() || canvasSelection.inspectionContains(item)) ? item : null,
         canvasSelection.referenceImages.includes(item) || canvasSelection.inspectionContains(item),
         index === images.length - 1 ? readCalibrationPoints() : null,
       ));

@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   function create({ canvas, ctx, viewport, document, window: browserWindow, withCanvasState, createImage, sketchAlpha,
-    readImages, currentScope, canvasSelection, readHover, isVisibleValue, isVisibleSketchId, activeSketchId,
+    readImages, currentScope, canvasSelection, readHover, isVisibleValue, isVisibleSketchId, activeSketchId, isOverview,
     guardSketchEdit, clearSelection, applicationText, setHint, updateUI, draw, clearSnap, hypot2,
     hitReferenceImageAt, formatDisplayNumber, recordHistory, screenToWorld, nextId, canCreateInActiveSketch,
     pasteGeometry, copyGeometry, isGeometryMode, isTextEditingTarget }) {
@@ -10,7 +10,7 @@
     const renderer = window.ReferenceImageRenderer.create({ ctx, viewport, withCanvasState, createImage, sketchAlpha,
       onImageLoad: draw, referenceImageCorners });
     const layer = window.ReferenceImageRenderer.createLayer({ renderer, readImages, canvasSelection, readHover,
-      isVisibleValue, isVisibleSketchId, activeSketchId, readCalibrationPoints: () => interaction.calibrationPoints });
+      isVisibleValue, isVisibleSketchId, activeSketchId, isOverview, readCalibrationPoints: () => interaction.calibrationPoints });
     const interaction = window.ReferenceImageInteraction.create({
       canEdit: item => guardSketchEdit(item.sketchId), clearSelection, canvasSelection, applicationText, setHint, updateUI, draw, clearSnap,
       beginPointer: id => { canvas.classList.add("is-dragging"); canvas.setPointerCapture(id); },
@@ -35,7 +35,7 @@
     return create({
       canvas, ctx, viewport, document, window: browserWindow, withCanvasState, createImage, sketchAlpha,
       readImages: () => editingScope.current.referenceImages, currentScope: workspace.current, canvasSelection, readHover: () => hover.current,
-      isVisibleValue: appearance.isVisibleValue, isVisibleSketchId: appearance.isVisibleSketchId, activeSketchId: sketches.activeSketchId,
+      isVisibleValue: appearance.isVisibleValue, isVisibleSketchId: appearance.isVisibleSketchId, activeSketchId: sketches.activeSketchId, isOverview: sketches.isOverview,
       guardSketchEdit: access.guardSketchEdit, clearSelection, applicationText, setHint, updateUI, draw, clearSnap, hypot2: window.GeometrySolver.hypot2,
       hitReferenceImageAt, formatDisplayNumber: window.NumberDisplay.formatDisplayNumber, recordHistory, screenToWorld: viewport.screenToWorld,
       nextId: () => documentIds.allocate("referenceImage"), canCreateInActiveSketch: access.canCreateInActiveSketch,

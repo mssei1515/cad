@@ -19,6 +19,25 @@ function fixture() {
   return { hover, controller, values, calls };
 }
 const p = { x: 1, y: 2 };
+test('overview previews the inspected target and clears the previous preview on blank space', () => {
+  const { controller, hover } = fixture();
+  for (const [kind, field] of Object.entries({ point: 'point', line: 'line', arc: 'arc', circle: 'circle', spline: 'spline',
+    dimension: 'dimension', block: 'block', instance: 'geometryInstance', annotation: 'annotation', hatch: 'hatch', image: 'referenceImage' })) {
+    const hit = { kind, item: {}, sketchId: 'S1' };
+    assert.equal(controller.updateOverview(hit), true);
+    assert.equal(hover.current.sketchIdentity, hit);
+    assert.equal(hover.current[field], hit.item);
+    assert.equal(Object.values(hover.current).filter(Boolean).length, 2);
+  }
+  const blockInstance = {}, derivedInstance = {};
+  controller.updateOverview({ kind: 'hatch', item: { blockInstance } });
+  assert.equal(hover.current.block, blockInstance);
+  controller.updateOverview({ kind: 'hatch', item: { derivedInstance } });
+  assert.equal(hover.current.geometryInstance, derivedInstance);
+  assert.equal(controller.updateOverview(null), true);
+  assert.equal(Object.values(hover.current).some(Boolean), false);
+  assert.equal(controller.updateOverview(null), false);
+});
 test('annotation handles and text outrank overlapping geometry and stop highlighting after leaving', () => {
   const f = fixture(), annotation = {}, line = {};
   f.values.hitLine = line; f.values.interaction = () => annotation;

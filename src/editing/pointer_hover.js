@@ -76,6 +76,20 @@
       return false;
     }
 
+    function updateOverview(identity) {
+      if (!identity) {
+        if (!Object.values(canvasHover.current).some(Boolean)) return false;
+        canvasHover.clear();
+        return true;
+      }
+      const item = identity.item;
+      if (item.blockInstance) canvasHover.previewCandidate({ kind: "block", item: item.blockInstance });
+      else if (item.derivedInstance) canvasHover.previewCandidate({ kind: "geometry-instance", item: item.derivedInstance });
+      else canvasHover.previewCandidate(identity);
+      canvasHover.update({ sketchIdentity: identity });
+      return true;
+    }
+
     function updateOrdinary(p) {
       const annotation = hitAnnotationInteraction?.(p.x, p.y, false);
       if (annotation) return highlightAnnotation(annotation);
@@ -128,7 +142,7 @@
       return false;
     }
 
-    return Object.freeze({ updateConstraint, updateOrdinary });
+    return Object.freeze({ updateConstraint, updateOverview, updateOrdinary });
   }
   window.PointerHover = Object.freeze({ create });
 })();

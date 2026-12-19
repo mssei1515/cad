@@ -67,6 +67,10 @@
       const arc = target.item.arc;
       return { kind: "arc", item: arc, sketchId: arc.sketchId };
     }
+    function overviewHoverTarget(point) {
+      const hit = sceneQueries.geometry.hitSketchIdentityElement(point.x, point.y, { allowInactiveGeometry: true });
+      return hit || overviewIdentity(hit, sceneQueries.geometry.overviewDragTarget(point, hit));
+    }
     function beginOverviewSelection(event, pointer, hit, inspect) {
       const target = sceneQueries.geometry.overviewDragTarget(pointer, hit);
       const selected = overviewIdentity(hit, target);
@@ -88,7 +92,7 @@
         selectionRectangle, annotationDrag, referenceImageInteraction, dimensionDrag, geometryDrag, pointerHover,
         getMode: readMode, getPendingCommand: readPending, getPendingConstraintCommand: readPendingConstraint,
         updateHatchPreview, updateFilletRadiusPlacement, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
-        press: { ...press, isOverview: sceneQueries?.isOverview,
+        press: { ...press, isOverview: sceneQueries?.isOverview, overviewHoverTarget,
           beginOverviewSelection: (event, point, hit) => beginOverviewSelection(event, point, hit, press.selectInactive),
           activation: { ...press.activation, selection: canvasSelection },
           worldPoint: viewport.canvasPoint, screenPoint: viewport.canvasScreenPoint, inputs } });

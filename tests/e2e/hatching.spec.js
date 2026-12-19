@@ -675,6 +675,11 @@ test("sketch and root hover use the same fill and hole rims as hovering the hatc
     await page.mouse.move(0, 0);
     await expect.poll(sample).toEqual(normal);
   }
+  await page.click("#finishSketchBtn");
+  await page.mouse.move(fill.x, fill.y);
+  await expect.poll(sample).toEqual(highlighted);
+  await page.mouse.move(center.x, center.y + 20);
+  await expect.poll(sample).toEqual(normal);
 });
 
 test("solid fill keeps inner boundary loops transparent", async ({ page }) => {

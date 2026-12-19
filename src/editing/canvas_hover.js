@@ -28,7 +28,7 @@
       else if (target.kind === "arc-endpoint") update({ arcEndpoint: { arc: target.item, endpoint: target.endpoint } });
       else if (target.kind === "dimension") update({ dimension: target.item });
       else if (target.kind === "block") update({ block: target.item });
-      else if (target.kind === "geometry-instance") update({ geometryInstance: target.item });
+      else if (target.kind === "geometry-instance" || target.kind === "instance") update({ geometryInstance: target.item });
       else if (target.kind === "annotation") update({ annotation: target.item });
       else if (target.kind === "hatch") update({ hatch: target.item });
       else if (target.kind === "image") update({ referenceImage: target.item });
