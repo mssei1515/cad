@@ -96,8 +96,8 @@
 
     function createProjectedHatch(transform, ownerInstance, definition, localHatch, localPath, appearanceOverrides = [], localGeometry = null) {
       const primitives = localGeometry
-        ? hatchPrimitivesFromElements(localGeometry, localHatch.sketchId, { includeConstruction: true })
-        : hatchPrimitivesForScope(definition, localHatch.sketchId, { includeConstruction: true });
+        ? hatchPrimitivesFromElements(localGeometry, localHatch.sketchId)
+        : hatchPrimitivesForScope(definition, localHatch.sketchId);
       const localResolved = localHatch.derivedProjection ? localHatch.resolvedBoundary : resolveHatchBoundaryLoops(localHatch.boundaryLoops, primitives);
       const appearance = normalizeHatchAppearance(localHatch.appearance);
       for (const override of appearanceOverrides) {

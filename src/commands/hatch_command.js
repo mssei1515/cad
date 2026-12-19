@@ -13,10 +13,8 @@
     let regions = [];
     let sequence = 0;
     let selectedRegion = null;
-    let includeConstruction = false;
-    const faceAt = pointer => hatchFaceAt(pointer, { includeConstruction });
     function pickRegion(pointer) {
-      const face = faceAt(pointer);
+      const face = hatchFaceAt(pointer);
       if (face.code === "point-on-boundary") return face;
       const saved = regions.find(region => region.saved && hatchGeometryQuery.hatchContainsPoint(region.result.resolved, pointer));
       return saved?.result || face;
@@ -37,7 +35,6 @@
         return;
       }
       setMode("hatch");
-      includeConstruction = false;
       hatchRepairTarget = null;
       draftColor = null;
       regions = []; selectedRegion = null; sequence = 0;
@@ -59,7 +56,6 @@
       }
       if (!canCreateInActiveSketch()) { rejectRootSketchCreation(); return false; }
       setMode("hatch-repair");
-      includeConstruction = false;
       hatchRepairTarget = hatch;
       draftColor = null;
       regions = []; selectedRegion = null; sequence = 0;
@@ -103,7 +99,7 @@
       if (!regions.length || !["hatch", "hatch-repair"].includes(getMode())) return false;
       // Revalidate against current geometry before applying one atomic edit.
       const checked = regions.map(region => {
-        if (!region.saved) return faceAt(region.seed);
+        if (!region.saved) return hatchFaceAt(region.seed);
         const { boundaryLoops } = region.result;
         const resolved = hatchGeometryQuery.resolvedHatchBoundary({ sketchId: hatchRepairTarget.sketchId, boundaryLoops });
         return { ok: resolved.ok, boundaryLoops };
@@ -162,33 +158,16 @@
     }
     function changeSetting(key, value) {
       if (!["hatch", "hatch-repair"].includes(getMode())) return false;
-      if (key === "color") {
-        const color = String(value).trim().toLowerCase();
-        if (!/^#[0-9a-f]{6}$/.test(color)) return false;
-        if (color !== draftColor) {
-          draftColor = color;
-          refresh();
-        }
-        return true;
+      if (key !== "color") return false;
+      const color = String(value).trim().toLowerCase();
+      if (!/^#[0-9a-f]{6}$/.test(color)) return false;
+      if (color !== draftColor) {
+        draftColor = color;
+        refresh();
       }
-      if (key !== "includeConstruction") return false;
-      includeConstruction = Boolean(value);
-      // Rebuild selected faces under the new boundary rule, merging duplicate faces.
-      const next = new Map();
-      for (const region of regions) {
-        const result = region.saved ? region.result : faceAt(region.seed);
-        if (result.ok) {
-          const key = regionKey(result.boundaryLoops);
-          if (!next.has(key)) next.set(key, { ...region, key, result });
-        }
-      }
-      regions = [...next.values()]; selectedRegion = null;
-      updateHatchPreview(getPointerPreview());
-      refresh();
       return true;
     }
     return Object.freeze({ updateHatchPreview, startHatchCreation, startHatchBoundaryRepair, commitHatchAt, finish, reset, select, remove, changeSetting,
-      get includeConstruction() { return includeConstruction; },
       get color() { return draftColor ?? hatchRepairTarget?.appearance?.color ?? DEFAULT_HATCH_APPEARANCE.color; },
       get repairTarget() { return hatchRepairTarget; },
       get regions() { return regions.map(region => ({ id: region.id, selected: selectedRegion === region.id, area: region.result.resolved?.area, resolved: region.result.resolved })); },

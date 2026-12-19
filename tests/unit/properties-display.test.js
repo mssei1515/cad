@@ -340,9 +340,8 @@ function workspaceFixture(composed, onSelectionReady, probe) {
     access: { ...f.editingActors.access, guardSelectionEdit: e.guardSelectionEdit } };
   const presentation = { settings: e.applicationSettings, constraintFeedback: v.constraintFeedback, setHint: v.setHint,
     updateUI: e.updateUI, updatePropertiesUI: e.updatePropertiesUI, draw: e.draw };
-  const projection = { guardSketchProjectionShapeEdit: e.guardSketchProjectionShapeEdit,
+  const projection = { guardSketchProjectionShapeEdit: e.guardSketchProjectionShapeEdit, synchronizeConstructionMetadata: e.synchronizeSketchProjectionMetadata,
     queries: { sketchProjectionConstraintForTarget: v.sketchProjectionConstraintForTarget } };
-  const projectionEditing = { synchronizeSketchProjectionMetadata: e.synchronizeSketchProjectionMetadata };
   const annotationFeature = { materialize: e.materializeAnchor, command: { addLeader: item => { f.calls.push(['leader', item]); return 'leader-result'; } } };
   const inputs = { document: f.document, documentWorkspace, readServices, interaction, presentation,
     operations: { sources: operations.sources, placement: operations.placement, blocks: operations.blocks } };
@@ -354,7 +353,7 @@ function workspaceFixture(composed, onSelectionReady, probe) {
     readServices, sketchContext: f.sketchContext, hatchAppearanceForDisplay: w.HatchData.hatchAppearanceForDisplay, operations });
   if (onSelectionReady) onSelectionReady(composition.selection, f);
   const editingInputs = { editingScope: { get current() { assert.equal(f.state.ready, true); return f.state.appearanceScope || f.state.scope; } },
-    viewport: e.viewport, checkpoint: e.checkpoint, parameters: e.parameterStabilization, projection, projectionEditing, annotationFeature,
+    viewport: e.viewport, checkpoint: e.checkpoint, parameters: e.parameterStabilization, projection, annotationFeature,
     isGeometryMode: e.isGeometryMode, toggleSketchVisibility: e.toggleSketchVisibility, recordHistory: e.recordHistory, escapeHtml };
   const viewInputs = { analysis: { statusOf: v.constraintStatusOf }, selectionHighlight: { constraintDefiningGeometryEntries: v.constraintDefiningGeometryEntries },
     snappedBlockRotation: v.snappedBlockRotation, hatchRegionErrorText: v.hatchRegionErrorText, geometryInstanceTypeLabel: v.geometryInstanceTypeLabel,

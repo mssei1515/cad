@@ -110,16 +110,16 @@ test('current scope includes projected elements while other scopes use their own
   assert.equal(f.query.hatchPrimitivesForScope(f.scope, 'S1')[0].id, 'projected');
 });
 
-test('construction boundaries are opt-in during selection and remain resolvable after creation', () => {
-  const f = fixture(); f.circle.construction = true;
-  assert.equal(f.query.hatchFaceAt({ x: 0, y: 0 }).ok, false);
-  const face = f.query.hatchFaceAt({ x: 0, y: 0 }, { includeConstruction: true });
-  assert.equal(face.ok, true);
-  const hatch = { sketchId: 'S1', boundaryLoops: face.boundaryLoops };
+test('an outline made entirely of construction geometry cannot close or restore a fill', () => {
+  const f = fixture(), hatch = f.hatch();
   assert.equal(f.query.resolvedHatchBoundary(hatch).ok, true);
-  f.circle.radiusValue = 15;
-  assert.ok(Math.abs(f.query.resolvedHatchBoundary(hatch).area - Math.PI * 225) < 1);
+  f.circle.construction = true;
   assert.equal(f.query.hatchFaceAt({ x: 0, y: 0 }).ok, false);
+  assert.equal(f.query.resolvedHatchBoundary(hatch).ok, false);
+  assert.equal(f.query.savedHatchRegions(hatch).length, 0);
+  assert.equal(f.query.hatchBoundaryGeometryItems(hatch).length, 0);
+  f.circle.construction = false;
+  assert.equal(f.query.resolvedHatchBoundary(hatch).ok, true);
 });
 
 test('boundary geometry lookup preserves occurrence ownership and original references', () => {

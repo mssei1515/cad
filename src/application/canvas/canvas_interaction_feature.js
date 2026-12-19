@@ -145,7 +145,7 @@
             hitBlockRotationHandle, hitAnnotationTarget, createCanvasInputBinding, readPngExportCommand, scheduler }) {
             const { press: query, hover: pointerHover, isBlankCommandPanelPoint } = sceneQueries.createInteraction({
               canvasHover: hover, sameArcEndpoint, hitBlockRotationHandle, hitAnnotationTarget,
-              blankCanvasGesture: blankGesture, instanceSourceCommand, hatchCommand: hatch });
+              blankCanvasGesture: blankGesture, instanceSourceCommand });
             bindPointer({ canvasNavigation, recordHistory, pointerHover, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
               hatch, spline, splineEditing, blockPlacement, annotationInput, dimensionValues, dimensions, expressions, discardMoves, enterBlock, activateSketch, finishSketch,
               query, closeContextMenu, blankGesture });

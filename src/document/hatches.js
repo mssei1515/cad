@@ -28,6 +28,20 @@
     }).filter(Boolean);
   }
 
+  // Only rewrite model data at load time or as part of a construction edit.
+  // Drawing and projection queries must never change the saved boundary.
+  function rebuildConstructionBoundaries(hatches, elements) {
+    if (!hatches.length || !elements.some(item => item.construction)) return;
+    const bySketch = new Map();
+    for (const hatch of hatches) {
+      if (!bySketch.has(hatch.sketchId)) {
+        bySketch.set(hatch.sketchId, elements.filter(item => !item.boundaryLoops && String(item.sketchId) === String(hatch.sketchId)));
+      }
+      const loops = window.HatchRegionEngine.rebuildWithoutConstruction(hatch.boundaryLoops, bySketch.get(hatch.sketchId));
+      if (loops) hatch.boundaryLoops = loops;
+    }
+  }
+
   function validSerializedHatch(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     if (typeof value.id !== "string" || !value.id.trim() || typeof value.sketchId !== "string" || !value.sketchId.trim()) return false;
@@ -70,5 +84,5 @@
     return hatch?.patternOrigin || { x: 0, y: 0 };
   }
 
-  window.HatchData = Object.freeze({ normalizeHatches, validSerializedHatch, validSerializedHatchList, serializeHatch, hatchAppearanceForDisplay, hatchPatternOrigin });
+  window.HatchData = Object.freeze({ normalizeHatches, rebuildConstructionBoundaries, validSerializedHatch, validSerializedHatchList, serializeHatch, hatchAppearanceForDisplay, hatchPatternOrigin });
 })();

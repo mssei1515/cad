@@ -454,7 +454,7 @@ function commandPanelFixture(composed, probe = {}) {
   const projection = Object.freeze({ get sources() { ready(); return state.sources; }, commit, remove: index => f.events.push(["projection-remove", index]) });
   const geometry = { pending: null, sources: [], changeSetting(key, value) { assert.equal(this, geometry); f.events.push(["geometry-setting", key, value]); } };
   const source = Object.freeze({ instance: item, current: { instance: item, sources: [reference] }, finish, remove: () => {} });
-  const hatch = { get regions() { ready(); return state.regions; }, includeConstruction: false,
+  const hatch = { get regions() { ready(); return state.regions; }, color: "#64748b",
     finish() { assert.equal(this, hatch); f.events.push("hatch-finish"); }, changeSetting: (key, value) => f.events.push(["hatch-setting", key, value]), select() {}, remove() {} };
   const annotation = { get active() { ready(); return Boolean(state.draft); }, get draft() { ready(); return state.draft; }, validContent: () => true, evaluatedValue: () => 12,
     canFinish: () => true, finish() { assert.equal(this, annotation); f.events.push("annotation-finish"); }, cancel() {}, changeSetting: (key, value) => f.events.push(["annotation-setting", key, value]) };
@@ -507,8 +507,8 @@ test("command panels preserve live projection, source, Hatch, annotation and PNG
     f.action("finish"); assert.deepEqual(f.events.at(-1), ["source-finish", true, true]);
     state.mode = "hatch"; state.regions = [{ id: "R1", area: 1.23456789 }];
     panels.commandPanel.update(); assert.equal(f.panel.dataset.command, "hatch"); assert.match(f.results.hatch.readState().message, /1.234568/);
-    f.panel.listeners.change({ target: { dataset: { setting: "includeConstruction" }, type: "checkbox", checked: true } });
-    assert.deepEqual(f.events.at(-1), ["hatch-setting", "includeConstruction", true]); f.action("finish"); assert.equal(f.events.at(-1), "hatch-finish");
+    f.panel.listeners.change({ target: { dataset: { setting: "color" }, type: "text", value: "#abcdef" } });
+    assert.deepEqual(f.events.at(-1), ["hatch-setting", "color", "#abcdef"]); f.action("finish"); assert.equal(f.events.at(-1), "hatch-finish");
     state.draft = { style: {}, text: "live text", parameterEnabled: false, withLeader: false };
     panels.commandPanel.update(); assert.equal(f.panel.dataset.command, "annotation"); assert.ok(f.events.some(event => Array.isArray(event) && event[0] === "style" && event[1] === "S2"));
     f.panel.listeners.input({ target: { tagName: "TEXTAREA", dataset: { setting: "text" }, value: "changed" } });

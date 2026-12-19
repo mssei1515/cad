@@ -567,7 +567,7 @@ function pointerAssemblyFixture(composed, failure) {
    hitBlockRotationHandle:()=>null,hitAnnotationTarget:()=>null,createCanvasInputBinding,readPngExportCommand,scheduler};
   function legacy(){
    const scene=o.sceneQueries.createInteraction({canvasHover:b.hover,sameArcEndpoint:o.sameArcEndpoint,hitBlockRotationHandle:ports.hitBlockRotationHandle,
-    hitAnnotationTarget:ports.hitAnnotationTarget,blankCanvasGesture,instanceSourceCommand:o.instanceSourceCommand,hatchCommand:hatch});
+    hitAnnotationTarget:ports.hitAnnotationTarget,blankCanvasGesture,instanceSourceCommand:o.instanceSourceCommand});
    f.inputs.bindPointer({canvasNavigation:navigation,recordHistory:ports.recordHistory,pointerHover:scene.hover,updatePendingDistanceRetargetHover:ports.updatePendingDistanceRetargetHover,
     hitDimension:ports.hitDimension,hitSketchIdentityElement:ports.hitSketchIdentityElement,hatch,spline:ports.spline,splineEditing,blockPlacement:ports.blockPlacement,
     annotationInput,dimensionValues,dimensions:ports.dimensions,expressions:ports.expressions,discardMoves:ports.discardMoves,enterBlock:ports.enterBlock,

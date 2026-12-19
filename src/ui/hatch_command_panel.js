@@ -15,8 +15,6 @@
         settings: [
           { key: "color", type: "palette", value: command.color, live: true,
             label: t("色", "Color"), paletteLabel: t("カラーパレット", "Color palette") },
-          { key: "includeConstruction", type: "checkbox", value: command.includeConstruction,
-            label: t("補助線を境界に含める", "Include construction geometry as boundaries") },
         ],
         selections: [{ key: "regions", label: t("選択した領域", "Selected regions"), active: true,
           emptyLabel: t("閉領域の内側をクリック", "Click inside a closed region"),

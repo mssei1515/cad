@@ -796,6 +796,66 @@
     return point;
   }
 
+  function boundaryRegions(boundaryLoops) {
+    const groups = [];
+    for (const loop of boundaryLoops || []) {
+      if (loop.role === "outer") groups.push([loop]);
+      else if (groups.length) groups.at(-1).push(loop);
+    }
+    return groups;
+  }
+
+  // A construction curve can also be the intersection anchor of an ordinary span.
+  function rebuildWithoutConstruction(boundaryLoops, geometry) {
+    const key = item => `${primitiveKind(item)}:${item.id}`;
+    const references = loops => boundaryGeometryRefs(loops, { includeAnchors: true }).map(refKey);
+    const used = new Set(references(boundaryLoops));
+    const auxiliary = new Set(geometry.filter(item => item.construction && used.has(key(item))).map(key));
+    if (!auxiliary.size) return null;
+
+    const sourceGeometry = geometry.filter(item => used.has(key(item)) || (!item.construction && item.appearance?.visible !== false));
+    const ordinary = sourceGeometry.filter(item => !item.construction);
+    const target = createRegionIndex(ordinary);
+    if (!target.cycles.length) return null;
+    const groups = boundaryRegions(boundaryLoops).map(loops => ({
+      loops, rebuild: references(loops).some(ref => auxiliary.has(ref)), resolved: resolveBoundary(loops, sourceGeometry),
+    }));
+    const kept = groups.filter(group => !group.rebuild && group.resolved.ok);
+
+    // Sample every subdivision, including ones created after the fill was saved.
+    // A single saved seed can miss a subdivision or fall inside a hole.
+    const source = createRegionIndex(sourceGeometry);
+    const cells = source.cycles.map(cycle => [cycle]);
+    for (const cycle of source.cycles) {
+      if (cycle.parent != null) cells[cycle.parent].push(cycle);
+    }
+    const samples = cells.map(cell => interiorPoint(cell, source.epsilon)).filter(Boolean);
+    const added = new Set();
+    const result = [];
+    let changed = false;
+    for (const group of groups) {
+      if (!group.rebuild || !group.resolved.ok) {
+        result.push(...group.loops);
+        continue;
+      }
+      const faces = samples.filter(point => containsPoint(group.resolved, point))
+        .map(point => ({ point, face: findFaceInIndex(target, point) }));
+      if (!faces.length || faces.some(({ face }) => !face.ok)) {
+        // Preserve the original references for the normal invalid-boundary repair flow.
+        result.push(...group.loops);
+        continue;
+      }
+      changed = true;
+      for (const { point, face } of faces) {
+        // findFaceInIndex caches a single result per face of the target arrangement.
+        if (added.has(face) || kept.some(other => containsPoint(other.resolved, point))) continue;
+        added.add(face);
+        result.push(...face.boundaryLoops);
+      }
+    }
+    return changed && result.length ? result : null;
+  }
+
   function resolvedArea(loops) {
     return loops.reduce((total, loop) => {
       const origin = loop.points[0];
@@ -821,11 +881,16 @@
     }, 0);
   }
 
-  function boundaryGeometryRefs(boundaryLoops) {
+  function boundaryGeometryRefs(boundaryLoops, { includeAnchors = false } = {}) {
     const loops = normalizeBoundaryLoops(boundaryLoops);
     if (!loops) return [];
     const unique = new Map();
-    for (const loop of loops) for (const span of loop.spans) unique.set(refKey(span.source), span.source);
+    for (const loop of loops) for (const span of loop.spans) {
+      unique.set(refKey(span.source), span.source);
+      if (includeAnchors) for (const anchor of [span.start, span.end]) {
+        if (anchor?.other) unique.set(refKey(anchor.other), anchor.other);
+      }
+    }
     return [...unique.values()].map((ref) => ({ kind: ref.kind, path: ref.path.slice() }));
   }
 
@@ -870,6 +935,8 @@
 
   window.HatchRegionEngine = Object.freeze({
     interiorPoint,
+    boundaryRegions,
+    rebuildWithoutConstruction,
     resolvedLoopBounds,
     findFaceAtPoint,
     createRegionIndex,

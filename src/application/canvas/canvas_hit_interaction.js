@@ -46,7 +46,7 @@
         makeConstraintOperand: operandValues.makeConstraintOperand, operandFromReferenceTarget: operandValues.operandFromReferenceTarget,
         hits: geometry });
       function createInteraction({ canvasHover, sameArcEndpoint, hitBlockRotationHandle = instances.hitBlockRotationHandle, hitAnnotationTarget,
-        blankCanvasGesture, instanceSourceCommand, hatchCommand }) {
+        blankCanvasGesture, instanceSourceCommand }) {
         const interaction = create({ canvasHover, sameArcEndpoint, isActiveSketchConstraint, geometry,
           scene: { hitHatchAt: (...args) => regions.hitHatchAt(...args), hitReferenceImageAt: (...args) => regions.hitReferenceImageAt(...args),
             hitDimension: (...args) => dimensionQueries.hitDimension(...args), hitBlockRotationHandle,
@@ -63,8 +63,7 @@
           if (!blankCanvasGesture.isBlank({ ...hits, annotationHit: hits.blankAnnotationHit })) return false;
           if ((readMode() === "sketch-projection" || readMode() === "instance-sources" && instanceSourceCommand.instance?.type === "sketchProjection")
             && hitReferenceTarget(point.x, point.y)) return false;
-          if (["hatch", "hatch-repair"].includes(readMode())
-            && hatches.hatchFaceAt(point, { includeConstruction: hatchCommand.includeConstruction }).ok) return false;
+          if (["hatch", "hatch-repair"].includes(readMode()) && hatches.hatchFaceAt(point).ok) return false;
           return true;
         }
         return Object.freeze({ ...interaction, isBlankCommandPanelPoint });
