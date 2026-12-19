@@ -68,12 +68,11 @@
       ctx.setLineDash(preview ? [5 / viewport.scale, 4 / viewport.scale] : []);
       const p1 = { x: vertex.x + Math.cos(start) * radius, y: vertex.y + Math.sin(start) * radius };
       const p2 = { x: vertex.x + Math.cos(end) * radius, y: vertex.y + Math.sin(end) * radius };
-      const [firstExtension, secondExtension] = extensions;
       ctx.beginPath();
-      ctx.moveTo(firstExtension.start.x, firstExtension.start.y);
-      ctx.lineTo(firstExtension.end.x, firstExtension.end.y);
-      ctx.moveTo(secondExtension.start.x, secondExtension.start.y);
-      ctx.lineTo(secondExtension.end.x, secondExtension.end.y);
+      for (const segment of extensions) {
+        ctx.moveTo(segment.start.x, segment.start.y);
+        ctx.lineTo(segment.end.x, segment.end.y);
+      }
       ctx.stroke();
       const sweepDirection = signed < 0 ? -1 : 1;
       ctx.beginPath();
