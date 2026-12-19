@@ -3522,6 +3522,12 @@ test("unified canvas exposes dimensions from every visible sketch", async ({ pag
   expect(result.drawnDimensionSketchIds).toEqual(["S1", "S2"]);
   expect(new Set(result.drawnDimensionLabels)).toEqual(new Set(["100", "160"]));
   expect(result.labelsAfterHidingSecondSketch).toEqual(["100"]);
+  const dimensionColors = () => page.evaluate(() => window.__jot2dTest.drawnDimensionColorsForTest());
+  expect(new Set(await dimensionColors())).toEqual(new Set(["#000000", "#cbd5e1"]));
+  const dimInactive = page.locator("#viewDimInactiveSketchesInput");
+  await dimInactive.evaluate(input => input.click());
+  expect(await dimensionColors()).toEqual(["#000000"]);
+  await dimInactive.evaluate(input => input.click());
   const hiddenSketchFixture = await page.evaluate(() => window.__jot2dTest.serializedModelForTest());
   hiddenSketchFixture.sketches.find(sketch => sketch.id === "S2").appearance.visible = false;
   await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data, "hidden-sketch.jot2d"), hiddenSketchFixture);

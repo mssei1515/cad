@@ -49,7 +49,7 @@
 
       // For a thin strip or ring, twice the area / perimeter approximates its width.
       const width = perimeter ? 2 * Math.max(0, area) / perimeter : 0;
-      const inset = Math.min(3 / scale, width / 3);
+      const inset = Math.min(3.5 / scale, width / 3);
       for (const { edges, direction } of contours) {
         let prev = edges.at(-1);
         for (const edge of edges) {

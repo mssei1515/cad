@@ -528,7 +528,7 @@ test("fill pixels stay identical during selection, continuous creation, hover an
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio;
     const x = Math.floor((boundaryClient.x - rect.left - 24) * dpr);
-    const y = Math.floor((boundaryClient.y - rect.top + Math.sign(client.y - boundaryClient.y) * 3) * dpr);
+    const y = Math.floor((boundaryClient.y - rect.top + Math.sign(client.y - boundaryClient.y) * 3.5) * dpr);
     const row = canvas.getContext("2d").getImageData(x, y, Math.round(48 * dpr), 1).data;
     for (let i = 0; i < row.length; i += 4) {
       if (row[i + 2] < 200 || row[i + 2] - row[i] < 145) return false;
