@@ -12,6 +12,61 @@
     return Math.round((seed * 137.508 + 68) % 360);
   }
 
+  // メニュー経由の click() でも、実際にポインターを押した位置から案内を表示する。
+  function createToolHint(document) {
+    const host = document.defaultView;
+    let pointer = null, hint = null, panel = null, size = null;
+    function offset(value, extent, limit) {
+      const gap = 16, margin = 6;
+      const after = value + gap;
+      return after + extent <= limit - margin ? after : Math.max(margin, value - gap - extent);
+    }
+    function resize() {
+      size = null;
+      position();
+    }
+    function position() {
+      if (!hint || !pointer) return;
+      // ツリーのスクロールや背景フィルターの影響を受けないよう画面座標で配置する。
+      if (hint.parentElement !== document.body) document.body.append(hint);
+      size ??= { width: hint.offsetWidth, height: hint.offsetHeight };
+      const x = offset(pointer.x, size.width, host.innerWidth);
+      const y = offset(pointer.y, size.height, host.innerHeight);
+      hint.style.transform = `translate(${x}px, ${y}px)`;
+    }
+    function follow(event) {
+      pointer = { x: event.clientX, y: event.clientY };
+      position();
+    }
+    function useTree() {
+      pointer = null;
+      if (hint && hint.parentElement !== panel) {
+        hint.style.transform = "";
+        panel.prepend(hint);
+      }
+    }
+    host?.addEventListener("pointerdown", follow, true);
+    host?.addEventListener("keydown", useTree, true);
+    return function update(next) {
+      if (hint === next) return;
+      if (hint) {
+        host.removeEventListener("pointermove", follow, true);
+        host.removeEventListener("resize", resize);
+        host.removeEventListener("blur", useTree);
+        document.removeEventListener("pointerleave", useTree);
+        hint.remove();
+      }
+      hint = next;
+      panel = hint?.parentElement;
+      if (!hint) return;
+      host.addEventListener("pointermove", follow, true);
+      host.addEventListener("resize", resize);
+      host.addEventListener("blur", useTree);
+      document.addEventListener("pointerleave", useTree);
+      resize();
+    };
+  }
+
   function create({ document, sketchOverlay, sketchOverlayResizeHandle, getScopeKey,
     currentScope, ensureSketchState, isRootSketch, activeSketchId, applicationText, escapeHtml,
     objects, selectedSketchId = () => null, sketchHasSolveError, referenceConstraintErrorCountForSketch,
@@ -21,6 +76,7 @@
       summary: sketchConstraintSummaryMarkup } = objects;
     const sketchTreeSketchOpenState = new Map();
     const sketchTreeGroupOpenState = new Map();
+    const updateToolHint = createToolHint(document);
     let previousWarnings = new Map();
     let sketchTreeWidth = 320;
     let sketchTreeResizeSession = null;
@@ -224,7 +280,8 @@
       const html = [];
       if (tool) {
         const prompt = applicationText(`「${tool}」を使うスケッチを選択`, `Choose sketch for ${tool}`);
-        html.push(`<div class="sketch-tool-panel"><strong role="status">${escapeHtml(prompt)}</strong>
+        html.push(`<div class="sketch-tool-panel"><strong class="sketch-tool-hint" role="status">${escapeHtml(prompt)}</strong>
+          <strong class="sketch-tool-title">${applicationText("スケッチツリー", "Sketch tree")}</strong>
           <button type="button" class="compact-button" data-sketch-tool-action="new">${applicationText("＋ 新規", "+ New")}</button>
           <button type="button" class="compact-button" data-sketch-tool-action="cancel">${applicationText("取消", "Cancel")}</button></div>`);
       }
@@ -294,6 +351,7 @@
       const roots = children.get("") || model.sketches.filter((sketch) => !sketch.parentSketchId);
       roots.forEach(sketch => renderSketch(sketch, 0));
       sketchList.innerHTML = html.join("");
+      updateToolHint(tool ? sketchList.querySelector(".sketch-tool-hint") : null);
       if (tool) {
         const sketches = new Map(model.sketches.map(sketch => [sketch.id, sketch]));
         const focusId = focusedSketchId || selectedSketchId();
