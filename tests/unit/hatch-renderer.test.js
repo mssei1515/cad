@@ -115,6 +115,10 @@ test("hatch layer reads live draft state, skips hidden Sketches and suppresses p
   h.state.command = { regions: [region], preview: { result: { ok: true, resolved } } };
   h.layer.drawHatches();
   const calls = h.calls.filter(call => call[0] === "content"); assert.equal(calls.length, 3); assert.equal(calls[1][2], resolved); assert.equal(calls[1][5].preview, true); assert.equal(calls[1][5].selected, true); assert.equal(calls[2][5].preview, true);
+  h.calls.length = 0; h.state.command.repairTarget = h.hatch; h.layer.drawHatches();
+  const drafts = h.calls.filter(call => call[0] === "content");
+  assert.equal(drafts.length, 2);
+  assert.ok(drafts.every(call => call[5].preview));
   h.calls.length = 0; h.state.exporting = true; h.layer.drawHatches();
   assert.equal(h.calls.filter(call => call[0] === "content").length, 1);
   assert.equal(h.calls[0][5].selected, false); assert.equal(h.calls[0][5].hovered, false);

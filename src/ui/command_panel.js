@@ -12,12 +12,13 @@
     let structure = "";
     let view = null;
     let canvasClick = null;
-    function cancelFromCanvas() {
+    function actOnBlankDoubleClick() {
       const state = readState();
-      const action = state?.actions?.find(action => action.id === "cancel");
+      const actionId = state?.blankDoubleClickAction || "cancel";
+      const action = state?.actions?.find(action => action.id === actionId);
       if (!state || action?.disabled) return false;
       canvasClick = null;
-      onAction("cancel");
+      onAction(actionId);
       return true;
     }
     function canvasPress(screen, blank) {
@@ -29,9 +30,9 @@
       const repeated = canvasClick?.id === state.id && now - canvasClick.time <= 450
         && Math.hypot(screen.x - canvasClick.x, screen.y - canvasClick.y) <= 6;
       canvasClick = blank ? { ...screen, time: now, id: state.id } : null;
-      return repeated ? cancelFromCanvas() : false;
+      return repeated ? actOnBlankDoubleClick() : false;
     }
-    function canvasDoubleClick(blank) { return blank && cancelFromCanvas(); }
+    function canvasDoubleClick(blank) { return blank && actOnBlankDoubleClick(); }
     function canvasMove(screen) {
       if (canvasClick && Math.hypot(screen.x - canvasClick.x, screen.y - canvasClick.y) > 6) canvasClick = null;
     }

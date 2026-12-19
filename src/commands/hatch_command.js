@@ -14,12 +14,18 @@
     let selectedRegion = null;
     let includeConstruction = false;
     const faceAt = pointer => hatchFaceAt(pointer, { includeConstruction });
+    function pickRegion(pointer) {
+      const face = faceAt(pointer);
+      if (face.code === "point-on-boundary") return face;
+      const saved = regions.find(region => region.saved && hatchGeometryQuery.hatchContainsPoint(region.result.resolved, pointer));
+      return saved?.result || face;
+    }
     const regionKey = loops => JSON.stringify(loops.map(loop => ({ role: loop.role, spans: loop.spans
       .map(span => JSON.stringify(span)).sort() })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
     function refresh() { updateStatusUI(); draw(); }
     function updateHatchPreview(pointer) {
       if (!pointer || !["hatch", "hatch-repair"].includes(getMode())) return;
-      hatchPreview = { pointer: { x: pointer.x, y: pointer.y }, result: faceAt(pointer) };
+      hatchPreview = { pointer: { x: pointer.x, y: pointer.y }, result: pickRegion(pointer) };
     }
 
     function startHatchCreation() {
@@ -39,7 +45,7 @@
       clearSnap();
       updateToolbar();
       updateStatusUI();
-      setHint(applicationText("閉領域をクリックして追加・解除します。Enterまたは完了で確定、Escで取消", "Click closed regions to add/remove them. Enter or Finish confirms; Esc cancels."));
+      setHint(applicationText("閉領域をクリックして追加・解除します。空白をダブルクリック、Enterまたは完了で確定、Escで取消", "Click regions to toggle them. Double-click blank space, press Enter or click Finish to confirm. Esc cancels."));
       draw();
     }
 
@@ -54,19 +60,24 @@
       includeConstruction = false;
       hatchRepairTarget = hatch;
       regions = []; selectedRegion = null; sequence = 0;
+      if (hatch.boundaryLoops?.length) {
+        for (const { seed, result } of hatchGeometryQuery.savedHatchRegions(hatch)) {
+          regions.push({ id: ++sequence, saved: true, key: regionKey(result.boundaryLoops), seed, result });
+        }
+      }
       hatchPreview = null;
       setPointerPreview(lastPointer());
       if (getPointerPreview()) updateHatchPreview(getPointerPreview());
       updateToolbar();
       updateStatusUI();
-      setHint(applicationText(`${hatch.id} の新しい閉領域を選択し、Enterまたは完了で確定してください`, `Select new closed regions for ${hatch.id}, then press Enter or Finish.`));
+      setHint(applicationText(`${hatch.id} の領域を追加・解除し、空白をダブルクリック、Enterまたは完了で確定してください`, `Update regions for ${hatch.id}. Double-click blank space, press Enter or click Finish to confirm.`));
       draw();
       return true;
     }
 
     function commitHatchAt(pointer) {
       if (!["hatch", "hatch-repair"].includes(getMode())) return false;
-      const result = faceAt(pointer);
+      const result = pickRegion(pointer);
       hatchPreview = { pointer: { x: pointer.x, y: pointer.y }, result };
       if (!result.ok) {
         setHint(hatchRegionErrorText(result), "error");
@@ -75,10 +86,12 @@
       }
       const key = regionKey(result.boundaryLoops);
       const index = regions.findIndex(region => region.key === key);
-      if (index >= 0) regions.splice(index, 1);
-      else regions.push({ id: ++sequence, key, seed: { x: pointer.x, y: pointer.y }, result });
+      if (index >= 0) {
+        const [removed] = regions.splice(index, 1);
+        if (removed.saved) updateHatchPreview(pointer);
+      } else regions.push({ id: ++sequence, key, seed: { x: pointer.x, y: pointer.y }, result });
       selectedRegion = index >= 0 ? null : regions.at(-1).id;
-      setHint(applicationText(`${regions.length} 個の領域を選択中。Enterまたは完了で確定します`, `${regions.length} regions selected. Press Enter or Finish to confirm.`));
+      setHint(applicationText(`${regions.length} 個の領域を選択中。空白をダブルクリック、Enterまたは完了で確定します`, `${regions.length} regions selected. Double-click blank space, press Enter or click Finish to confirm.`));
       refresh();
       return true;
     }
@@ -86,7 +99,12 @@
     function finish() {
       if (!regions.length || !["hatch", "hatch-repair"].includes(getMode())) return false;
       // Revalidate against current geometry before applying one atomic edit.
-      const checked = regions.map(region => faceAt(region.seed));
+      const checked = regions.map(region => {
+        if (!region.saved) return faceAt(region.seed);
+        const { boundaryLoops } = region.result;
+        const resolved = hatchGeometryQuery.resolvedHatchBoundary({ sketchId: hatchRepairTarget.sketchId, boundaryLoops });
+        return { ok: resolved.ok, boundaryLoops };
+      });
       if (checked.some((result, index) => !result.ok || regionKey(result.boundaryLoops) !== regions[index].key)) {
         setHint(applicationText("選択した領域の境界が変わりました。領域を選び直してください", "Selected boundaries changed. Select the regions again."), "error");
         refresh(); return false;
@@ -133,14 +151,20 @@
 
     function reset() { hatchPreview = null; hatchRepairTarget = null; regions = []; selectedRegion = null; }
     function select(index) { selectedRegion = regions[index]?.id ?? null; refresh(); }
-    function remove(index) { if (!regions[index]) return; regions.splice(index, 1); selectedRegion = null; refresh(); }
+    function remove(index) {
+      if (!regions[index]) return;
+      const [removed] = regions.splice(index, 1);
+      if (removed.saved) hatchPreview = null;
+      selectedRegion = null;
+      refresh();
+    }
     function changeSetting(key, value) {
       if (key !== "includeConstruction" || !["hatch", "hatch-repair"].includes(getMode())) return false;
       includeConstruction = Boolean(value);
       // Rebuild selected faces under the new boundary rule, merging duplicate faces.
       const next = new Map();
       for (const region of regions) {
-        const result = faceAt(region.seed);
+        const result = region.saved ? region.result : faceAt(region.seed);
         if (result.ok) {
           const key = regionKey(result.boundaryLoops);
           if (!next.has(key)) next.set(key, { ...region, key, result });
@@ -153,6 +177,7 @@
     }
     return Object.freeze({ updateHatchPreview, startHatchCreation, startHatchBoundaryRepair, commitHatchAt, finish, reset, select, remove, changeSetting,
       get includeConstruction() { return includeConstruction; },
+      get repairTarget() { return hatchRepairTarget; },
       get regions() { return regions.map(region => ({ id: region.id, selected: selectedRegion === region.id, area: region.result.resolved?.area, resolved: region.result.resolved })); },
       get preview() { return hatchPreview ? { pointer: { ...hatchPreview.pointer }, result: hatchPreview.result } : null; },
     });

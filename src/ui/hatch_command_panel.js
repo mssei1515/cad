@@ -11,6 +11,7 @@
         id: mode, title: mode === "hatch" ? t("塗りつぶし", "Fill") : t("境界を再指定", "Reselect boundary"),
         step: t("閉領域をクリックして追加・解除します", "Click closed regions to add/remove them."),
         completeOnEnter: true,
+        blankDoubleClickAction: regions.length ? "finish" : "cancel",
         settings: [{ key: "includeConstruction", type: "checkbox", value: command.includeConstruction,
           label: t("補助線を境界に含める", "Include construction geometry as boundaries") }],
         selections: [{ key: "regions", label: t("選択した領域", "Selected regions"), active: true,
@@ -18,7 +19,7 @@
           items: regions.map((region, index) => ({ key: String(region.id), selected: region.selected,
             label: `${t("領域", "Region")} ${index + 1} — ${formatDisplayNumber(region.area)} mm²` })) }],
         message: `${t("合計面積", "Total area")}: ${formatDisplayNumber(area)} mm²\n`
-          + t("リストで領域を選択し、Deleteで解除。Enterまたは完了で確定、Escで取消", "Select a region in the list; Delete removes it. Enter or Finish confirms; Esc cancels."),
+          + t("リストで選択してDeleteで解除。空白をダブルクリック、Enterまたは完了で確定、Escで取消", "Delete removes the selected row. Double-click blank space, press Enter or click Finish to confirm. Esc cancels."),
         actions: [{ id: "finish", label: t("完了", "Finish"), disabled: regions.length === 0 },
           { id: "cancel", label: t("キャンセル", "Cancel") }],
       };

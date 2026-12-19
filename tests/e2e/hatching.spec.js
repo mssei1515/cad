@@ -109,7 +109,7 @@ test('reported shared-edge rectangles remain two independently fillable regions 
   expect(restored.direct.every(hatch => hatch.valid && hatch.boundaryLoops.length === 1)).toBe(true);
 });
 
-test('blank double click discards selected fill regions', async ({ page }) => {
+test('blank double click commits selected fill regions once and keeps creation active', async ({ page }) => {
   const f = await page.evaluate(() => window.__jot2dTest.resetForHatchTest({ constructionBoundary: true }));
   const before = await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized.hatches.length);
   await page.click('#toolHatch');
@@ -119,8 +119,14 @@ test('blank double click discards selected fill regions', async ({ page }) => {
   const box = await page.locator('#canvas').boundingBox();
   const blank = { x: box.x + 25, y: box.y + box.height - 25 };
   await page.mouse.dblclick(blank.x, blank.y);
+  await expect(page.locator('#commandPanel [data-action=finish]')).toBeDisabled();
+  const state = await page.evaluate(() => window.__jot2dTest.hatchStateForTest());
+  expect(state.mode).toBe('hatch');
+  expect(state.direct).toHaveLength(before + 1);
+  expect(state.direct[0].valid).toBe(true);
+  await page.mouse.dblclick(blank.x, blank.y);
   await expect(page.locator('#commandPanel')).toBeHidden();
-  expect(await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized.hatches.length)).toBe(before);
+  expect(await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized.hatches.length)).toBe(before + 1);
 });
 
 for (const type of ['pattern', 'circularPattern', 'sketchProjection']) {
@@ -175,6 +181,13 @@ test('construction boundary toggle enables regions and survives finish, undo and
   const saved = await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized);
   await page.evaluate(data => window.__jot2dTest.loadModelForDerivedInstanceTest(data), saved);
   expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).direct[0].valid).toBe(true);
+  const center = await page.evaluate(() => window.__jot2dTest.worldClientPositionForTest({ x: 60, y: 40 }));
+  await page.mouse.click(center.x, center.y);
+  await page.locator('[data-property-action="hatch-repair"]').click();
+  await expect(setting).not.toBeChecked();
+  await expect(page.locator('#commandPanel [role="option"]')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).serialized.hatches).toEqual(saved.hatches);
 });
 
 test('hatch alone is a mirror source with persisted references and protected source deletion', async ({ page }) => {
@@ -368,16 +381,22 @@ test("valid fill regions can be reselected from Properties and the context menu"
   await page.keyboard.press("Escape");
   const before = (await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).serialized.hatches[0];
   const reselect = page.locator('[data-property-action="hatch-repair"]');
+  const rows = page.locator('#commandPanel [role="option"]');
   await expect(reselect).toBeVisible();
   await reselect.click();
-  await page.mouse.move(right.x, right.y);
+  await expect(rows).toHaveCount(1);
+  await page.mouse.click(right.x, right.y);
+  await expect(rows).toHaveCount(2);
   await page.keyboard.press("Escape");
   expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).serialized.hatches[0]).toEqual(before);
 
   await page.mouse.click(left.x, left.y);
   await reselect.click();
+  await page.mouse.click(left.x, left.y);
+  await expect(rows).toHaveCount(0);
   await page.mouse.click(right.x, right.y);
-  await page.keyboard.press("Enter");
+  const canvas = await page.locator("#canvas").boundingBox();
+  await page.mouse.dblclick(canvas.x + 25, canvas.y + canvas.height - 25);
   let state = await page.evaluate(() => window.__jot2dTest.hatchStateForTest());
   expect(state.mode).toBe("select");
   expect(state.direct).toHaveLength(1);
@@ -393,10 +412,41 @@ test("valid fill regions can be reselected from Properties and the context menu"
 
   await page.mouse.click(right.x, right.y, { button: "right" });
   await page.locator('#canvasContextMenu [data-context-action="hatch-repair"]').click();
+  await expect(rows).toHaveCount(1);
+  await page.mouse.click(right.x, right.y);
   await page.mouse.click(left.x, left.y);
   await page.keyboard.press("Enter");
   state = await page.evaluate(() => window.__jot2dTest.hatchStateForTest());
   expect(state.serialized.hatches[0]).toEqual(before);
+});
+
+test("a later divider leaves the saved region intact until it is removed", async ({ page }) => {
+  const fixture = await page.evaluate(() => window.__jot2dTest.resetForHatchTest());
+  await page.click("#toolHatch");
+  await page.mouse.click(fixture.client.x, fixture.client.y);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  const model = () => page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized);
+  const data = await model();
+  data.points.push({ ...data.points[0], id: "P5", x: 60, y: 0 }, { ...data.points[0], id: "P6", x: 60, y: 80 });
+  data.lines.push({ ...data.lines[0], id: "L5", p1: "P5", p2: "P6", drawingOrder: 5 });
+  expect((await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data), data)).success).toBe(true);
+  const left = await page.evaluate(() => window.__jot2dTest.worldClientPositionForTest({ x: 30, y: 40 }));
+  await page.mouse.click(left.x, left.y);
+  const repair = page.locator('[data-property-action="hatch-repair"]');
+  const rows = page.locator('#commandPanel [role="option"]');
+  await repair.click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('9600 mm²');
+  await page.keyboard.press("Enter");
+  expect((await model()).hatches[0]).toEqual(data.hatches[0]);
+  await repair.click();
+  await page.mouse.click(left.x, left.y);
+  await expect(rows).toHaveCount(0);
+  await page.mouse.click(left.x, left.y);
+  await expect(rows.first()).toContainText('4800 mm²');
+  await page.keyboard.press("Enter");
+  expect((await model()).hatches[0].boundaryLoops).not.toEqual(data.hatches[0].boundaryLoops);
 });
 
 test("invalid boundaries remain as repairable hatch objects", async ({ page }) => {
@@ -586,15 +636,17 @@ test("region palette toggles and removes faces, commits once and repairs multipl
   expect((await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data), saved)).success).toBe(true);
   await page.mouse.click(right.x, right.y); await expect(page.locator('#propertiesPanel')).toContainText('面積9600 mm²');
   const repair = page.locator('[data-property-action="hatch-repair"]');
-  await repair.click(); await page.mouse.click(left.x, left.y); await page.keyboard.press('Escape');
+  await repair.click(); await expect(rows).toHaveCount(2);
+  await page.mouse.click(left.x, left.y); await page.keyboard.press('Escape');
   expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).serialized.hatches).toEqual(saved.hatches);
   await repair.click(); await page.mouse.click(left.x, left.y); await rows.first().press('Enter');
   await expect(palette).toBeHidden(); await expect(page.locator('#propertiesPanel')).toContainText('面積4800 mm²');
-  await repair.click(); await page.mouse.click(left.x, left.y); await page.mouse.click(right.x, right.y); await finish.click();
+  await repair.click(); await expect(rows).toHaveCount(1);
+  await page.mouse.click(left.x, left.y); await finish.click();
   state = await page.evaluate(() => window.__jot2dTest.hatchStateForTest());
   expect(state.direct[0].id).toBe('H1'); expect(state.direct[0].appearance).toEqual(saved.hatches[0].appearance);
   expect(state.direct[0].boundaryLoops).toHaveLength(2);
-  await page.keyboard.press('Control+z'); await page.mouse.click(left.x, left.y); await expect(page.locator('#propertiesPanel')).toContainText('面積4800 mm²');
+  await page.keyboard.press('Control+z'); await page.mouse.click(right.x, right.y); await expect(page.locator('#propertiesPanel')).toContainText('面積4800 mm²');
   await page.keyboard.press('Control+y'); await page.mouse.click(left.x, left.y); await expect(page.locator('#propertiesPanel')).toContainText('面積9600 mm²');
 });
 
@@ -623,8 +675,10 @@ test("disconnected regions retain holes, area and selection after save/reload", 
   expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).selectedIds).toEqual(['H1']);
   await expect(page.locator('#propertiesPanel')).toContainText('面積9600 mm²');
   await page.locator('[data-property-action="hatch-repair"]').click();
-  await page.mouse.click(clients[0].x, clients[0].y);
+  await expect(page.locator('#commandPanel [role="option"]')).toHaveCount(2);
+  await expect(page.locator('#commandPanel')).toContainText('合計面積: 9600 mm²');
   await page.mouse.click(clients[2].x, clients[2].y);
+  await expect(page.locator('#commandPanel [role="option"]')).toHaveCount(3);
   await page.keyboard.press('Enter');
   expect((await canvasInkAround(page, clients[2], 1)).center[3]).toBeGreaterThan(0);
 });

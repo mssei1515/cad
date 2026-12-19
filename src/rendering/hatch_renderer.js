@@ -93,6 +93,7 @@
     function drawHatches(items = null, { includePreview = true } = {}) {
       for (const hatch of items || allHatches()) {
         if (!isVisibleSketchId(hatch.sketchId)) continue;
+        if (!isExporting() && readMode() === "hatch-repair" && readCommand().repairTarget === hatch) continue;
         const appearance = hatchAppearanceForDisplay(hatch);
         const selected = isConstraintOperandSelected(hatch) || canvasSelection.inspectionContains(hatch) || canvasSelection.inspectionContains(hatch.blockInstance) || canvasSelection.inspectionContains(hatch.derivedInstance) || (hatch.derivedProjection ? canvasSelection.geometryInstances.includes(hatch.derivedInstance) : hatch.blockProjection ? canvasSelection.blockInstances.includes(hatch.blockInstance) : hatch.sketchId === activeSketchId() && canvasSelection.hatches.includes(hatch));
         const hovered = hatch.derivedProjection ? readHover().geometryInstance === hatch.derivedInstance

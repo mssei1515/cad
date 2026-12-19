@@ -42,6 +42,23 @@ test('derived occurrences reuse source boundary resolution in an explicit geomet
   assert.equal(f.query.resolvedHatchBoundary(hatch).ok, true); assert.equal(f.calls.resolve, 3);
 });
 
+test('repair keeps valid islands with holes even when another island is missing and the seed is stale', () => {
+  const f = fixture();
+  const other = Object.assign(Object.create(Object.getPrototypeOf(f.circle)), f.circle, { id: 'C2', radiusValue: 5 });
+  f.scope.circles.push(other);
+  const ring = f.query.hatchFaceAt({ x: 7, y: 0 });
+  const missing = JSON.parse(JSON.stringify(ring.boundaryLoops[0]));
+  missing.spans[0].source.path = ['missing'];
+  const hatch = { sketchId: 'S1', seed: { x: 100, y: 100 }, boundaryLoops: [missing, ...ring.boundaryLoops] };
+  const original = JSON.stringify(hatch);
+  const regions = f.query.savedHatchRegions(hatch);
+  assert.equal(regions.length, 1);
+  assert.equal(regions[0].result.boundaryLoops.length, 2);
+  const { x, y } = regions[0].seed;
+  assert.ok(Math.hypot(x, y) > 5 && Math.hypot(x, y) < 10);
+  assert.equal(JSON.stringify(hatch), original);
+});
+
 test('face index reuse follows geometry, visibility and active sketch changes', () => {
   const f = fixture();
   assert.equal(f.query.hatchFaceAt({ x: 0, y: 0 }).ok, true);

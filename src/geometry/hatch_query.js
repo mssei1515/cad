@@ -69,6 +69,26 @@
       return result;
     }
 
+    // A saved outer contour and its holes remain one selection, even when
+    // later geometry divides the area into smaller selectable faces.
+    function savedHatchRegions(hatch) {
+      const groups = [];
+      for (const loop of hatch.boundaryLoops || []) {
+        if (loop.role === "outer") groups.push([loop]);
+        else if (groups.length) groups.at(-1).push(loop);
+      }
+      const primitives = hatchPrimitivesForScope(currentScope(), hatch.sketchId, { includeConstruction: true });
+      const regions = [];
+      for (const boundaryLoops of groups) {
+        const resolved = resolveHatchBoundaryLoops(boundaryLoops, primitives);
+        if (!resolved.ok) continue;
+        const seed = boundaryLoops === groups[0] && hatch.seed && hatchContainsPoint(resolved, hatch.seed)
+          ? { ...hatch.seed } : window.HatchRegionEngine.interiorPoint(resolved.loops, resolved.epsilon);
+        if (seed) regions.push({ seed, result: { ok: true, boundaryLoops, resolved } });
+      }
+      return regions;
+    }
+
     function hatchFaceAt(pointer, { includeConstruction = false } = {}) {
       const sketchId = activeSketchId();
       const primitives = hatchPrimitivesForScope(currentScope(), sketchId, { visibleOnly: true, includeConstruction });
@@ -125,7 +145,7 @@
 
     function forget(hatch) { hatchResolutionCache.delete(hatch); }
     function clear() { hatchResolutionCache = new WeakMap(); hatchFaceCache = new Map(); }
-    return Object.freeze({ hatchPrimitivesFromElements, hatchPrimitivesForScope, resolvedHatchBoundary, hatchFaceAt, hatchBoundaryGeometryItems, hatchBoundaryHitExclusionScreenPx, resolvedHatchBoundaryDistance, hatchContainsSelectablePoint, forget, clear });
+    return Object.freeze({ hatchPrimitivesFromElements, hatchPrimitivesForScope, resolvedHatchBoundary, savedHatchRegions, hatchContainsPoint, hatchFaceAt, hatchBoundaryGeometryItems, hatchBoundaryHitExclusionScreenPx, resolvedHatchBoundaryDistance, hatchContainsSelectablePoint, forget, clear });
   }
   window.HatchGeometryQuery = Object.freeze({ create });
 })();

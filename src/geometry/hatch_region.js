@@ -767,6 +767,35 @@
     return resolved.loops.reduce((inside, loop) => pointInPolygon(point, loop.points, epsilon).inside ? !inside : inside, false);
   }
 
+  // Pick a point strictly inside an outer loop and outside its holes. The
+  // centroid can land in a hole or outside a concave outline.
+  function interiorPoint(loops, epsilon = DEFAULT_EPSILON) {
+    const levels = loops.flatMap(loop => loop.points.map(p => p.y)).sort((a, b) => a - b);
+    let gap = 0, y;
+    for (let i = 1; i < levels.length; i++) {
+      if (levels[i] - levels[i - 1] <= gap) continue;
+      gap = levels[i] - levels[i - 1];
+      y = levels[i - 1] + gap / 2;
+    }
+    if (!gap) return null;
+    const crossings = [];
+    for (const { points } of loops) {
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        if ((a.y > y) !== (b.y > y)) crossings.push(a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y));
+      }
+    }
+    crossings.sort((a, b) => a - b);
+    let widest = epsilon * 2, point = null;
+    for (let i = 1; i < crossings.length; i += 2) {
+      const width = crossings[i] - crossings[i - 1];
+      if (width <= widest) continue;
+      widest = width;
+      point = { x: crossings[i - 1] + width / 2, y };
+    }
+    return point;
+  }
+
   function resolvedArea(loops) {
     return loops.reduce((total, loop) => {
       const origin = loop.points[0];
@@ -840,6 +869,7 @@
   }
 
   window.HatchRegionEngine = Object.freeze({
+    interiorPoint,
     resolvedLoopBounds,
     findFaceAtPoint,
     createRegionIndex,
