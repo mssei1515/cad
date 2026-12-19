@@ -1,0 +1,467 @@
+{
+  "version": 26,
+  "savedAt": "2026-12-19T04:58:59.000Z",
+  "documentName": "拘束の矛盾を解消する",
+  "units": {
+    "length": "mm"
+  },
+  "defaultAppearance": {
+    "visible": true,
+    "color": "#111827",
+    "lineType": "solid",
+    "lineWidth": 2
+  },
+  "defaultConstructionAppearance": {
+    "visible": true,
+    "color": "#000000",
+    "lineType": "dashdot",
+    "lineWidth": 1,
+    "endpointOverhang": true,
+    "endpointMarkers": false
+  },
+  "defaultDimensionAppearance": {
+    "visible": true,
+    "color": "#000000",
+    "lineWidth": 1.2,
+    "precision": null,
+    "prefix": "",
+    "suffix": "",
+    "extensionLineOvershoot": 1.5,
+    "extensionLineOriginGap": 1.5,
+    "dimensionTextHeight": 4.6,
+    "dimensionTextGap": 0
+  },
+  "defaultTerminatorAppearance": {
+    "terminatorType": "arrow",
+    "terminatorSize": 3.1,
+    "arrowheadAngle": 30
+  },
+  "defaultLeaderAppearance": {
+    "color": "#111827",
+    "textHeight": 5,
+    "fontFamily": "sans-serif",
+    "bold": false,
+    "italic": false,
+    "textAlign": "left",
+    "lineWidth": 1.4,
+    "lineType": "solid",
+    "fixedDisplaySize": true,
+    "rotation": 0,
+    "textGap": 1,
+    "frameVisible": false,
+    "framePaddingX": 0,
+    "framePaddingY": 0,
+    "frameColor": "#111827",
+    "frameLineWidth": 1,
+    "frameLineType": "solid"
+  },
+  "sketches": [
+    {
+      "id": "ROOT",
+      "name": "Root Sketch",
+      "parentSketchId": null,
+      "kind": "root",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    },
+    {
+      "id": "S1",
+      "name": "拘束の練習",
+      "parentSketchId": "ROOT",
+      "kind": "sketch",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    }
+  ],
+  "activeSketchId": "S1",
+  "annotations": [
+    {
+      "id": "AN1",
+      "type": "text",
+      "sketchId": "S1",
+      "visible": true,
+      "text": "01    寸法を修正する",
+      "parameterEnabled": false,
+      "x": -4,
+      "y": -83,
+      "rotation": 0,
+      "style": {
+        "color": "#1d54bb",
+        "textHeight": 5.5,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": true,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333,
+        "fixedDisplaySize": false
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN2",
+      "type": "text",
+      "sketchId": "S1",
+      "visible": true,
+      "text": "三角形の底辺 d1 を 100 mm に戻す",
+      "parameterEnabled": false,
+      "x": -4,
+      "y": -71,
+      "rotation": 0,
+      "style": {
+        "color": "#34445d",
+        "textHeight": 4.2,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333,
+        "fixedDisplaySize": false
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN3",
+      "type": "text",
+      "sketchId": "S1",
+      "visible": true,
+      "text": "02    拘束を削除する",
+      "parameterEnabled": false,
+      "x": 143,
+      "y": -83,
+      "rotation": 0,
+      "style": {
+        "color": "#08796a",
+        "textHeight": 5.5,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": true,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333,
+        "fixedDisplaySize": false
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN4",
+      "type": "text",
+      "sketchId": "S1",
+      "visible": true,
+      "text": "ツリーの「垂直 L4」を削除",
+      "parameterEnabled": false,
+      "x": 143,
+      "y": -71,
+      "rotation": 0,
+      "style": {
+        "color": "#34445d",
+        "textHeight": 4.2,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333,
+        "fixedDisplaySize": false
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN5",
+      "type": "text",
+      "sketchId": "S1",
+      "visible": true,
+      "text": "他の二辺の合計は 60 + 80 = 140 mm",
+      "parameterEnabled": false,
+      "x": -4,
+      "y": 33,
+      "rotation": 0,
+      "style": {
+        "color": "#52647a",
+        "textHeight": 3.9,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333,
+        "fixedDisplaySize": false
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN6",
+      "type": "text",
+      "sketchId": "S1",
+      "visible": true,
+      "text": "長さ 70 mm の線には水平拘束があります",
+      "parameterEnabled": false,
+      "x": 143,
+      "y": 33,
+      "rotation": 0,
+      "style": {
+        "color": "#52647a",
+        "textHeight": 3.9,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333,
+        "fixedDisplaySize": false
+      },
+      "anchorPosition": "left-middle"
+    }
+  ],
+  "hatches": [],
+  "referenceImages": [],
+  "nextHatchIndex": 1,
+  "parameters": [],
+  "nextDimensionParameterIndex": 5,
+  "blockDefinitions": [],
+  "blockInstances": [],
+  "geometryInstances": [],
+  "points": [
+    {
+      "id": "P1",
+      "x": 0,
+      "y": 0,
+      "fixed": true,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P2",
+      "x": 100,
+      "y": 0,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P3",
+      "x": 36,
+      "y": -48,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P4",
+      "x": 157,
+      "y": -18,
+      "fixed": true,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P5",
+      "x": 227,
+      "y": -18,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    }
+  ],
+  "lines": [
+    {
+      "id": "L1",
+      "p1": "P1",
+      "p2": "P2",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 0,
+      "appearance": {
+        "color": "#1d54bb",
+        "lineWidth": 3
+      }
+    },
+    {
+      "id": "L2",
+      "p1": "P1",
+      "p2": "P3",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 1,
+      "appearance": {
+        "color": "#34445d",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L3",
+      "p1": "P3",
+      "p2": "P2",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 2,
+      "appearance": {
+        "color": "#34445d",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L4",
+      "p1": "P4",
+      "p2": "P5",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 3,
+      "appearance": {
+        "color": "#08796a",
+        "lineWidth": 3
+      }
+    }
+  ],
+  "circles": [],
+  "arcs": [],
+  "splines": [],
+  "constraints": [
+    {
+      "type": "horizontal",
+      "line": "L1",
+      "enabled": true,
+      "sketchId": "S1"
+    },
+    {
+      "type": "distance",
+      "p1": "P1",
+      "p2": "P2",
+      "target": 200,
+      "dimension": {
+        "x": 50,
+        "y": 14,
+        "offsetU": 0,
+        "offsetN": 14,
+        "labelOffsetU": 0,
+        "axis": null,
+        "display": {
+          "color": "#1d54bb"
+        }
+      },
+      "enabled": true,
+      "parameterName": "d1",
+      "expression": "200",
+      "sketchId": "S1",
+      "pendingConflictSketchId": "S1"
+    },
+    {
+      "type": "distance",
+      "p1": "P1",
+      "p2": "P3",
+      "target": 60,
+      "dimension": {
+        "x": 8.4,
+        "y": -31.2,
+        "offsetU": 0,
+        "offsetN": -12,
+        "labelOffsetU": 0,
+        "axis": null,
+        "display": {
+          "color": "#52647a"
+        }
+      },
+      "enabled": true,
+      "parameterName": "d2",
+      "expression": "60",
+      "sketchId": "S1"
+    },
+    {
+      "type": "distance",
+      "p1": "P3",
+      "p2": "P2",
+      "target": 80,
+      "dimension": {
+        "x": 75.2,
+        "y": -33.6,
+        "offsetU": 0,
+        "offsetN": -12,
+        "labelOffsetU": 0,
+        "axis": null,
+        "display": {
+          "color": "#52647a"
+        }
+      },
+      "enabled": true,
+      "parameterName": "d3",
+      "expression": "80",
+      "sketchId": "S1"
+    },
+    {
+      "type": "horizontal",
+      "line": "L4",
+      "enabled": true,
+      "sketchId": "S1"
+    },
+    {
+      "type": "distance",
+      "p1": "P4",
+      "p2": "P5",
+      "target": 70,
+      "dimension": {
+        "x": 192,
+        "y": -4,
+        "offsetU": 0,
+        "offsetN": 14,
+        "labelOffsetU": 0,
+        "axis": null,
+        "display": {
+          "color": "#08796a"
+        }
+      },
+      "enabled": true,
+      "parameterName": "d4",
+      "expression": "70",
+      "sketchId": "S1"
+    },
+    {
+      "type": "vertical",
+      "line": "L4",
+      "enabled": true,
+      "sketchId": "S1",
+      "pendingConflictSketchId": "S1"
+    }
+  ]
+}
