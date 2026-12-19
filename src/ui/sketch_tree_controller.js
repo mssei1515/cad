@@ -26,11 +26,16 @@
     const { isRootSketch, activeSketchId } = sketchContext;
     const { applicationText } = applicationSettings;
     let controller;
+    function finish() {
+      if (moveCommand.active || sketchContext.isOverview()) return false;
+      controllerOptions.setActiveSketch(window.SketchHierarchy.ROOT_SKETCH_ID);
+      return true;
+    }
     const view = window.SketchTreeView.create({ document, sketchOverlay, sketchOverlayResizeHandle, getScopeKey,
       currentScope: viewScope, ensureSketchState, isRootSketch, activeSketchId, applicationText, escapeHtml,
       objects, selectedSketchId: () => canvasSelection.sketchId, moveState: () => moveCommand.state(),
       sketchHasSolveError, referenceConstraintErrorCountForSketch, constraintDuplicateCountForSketch,
-      actions: { finish: () => { if (!moveCommand.active) controllerOptions.setActiveSketch(window.SketchHierarchy.ROOT_SKETCH_ID); },
+      actions: { finish,
         click: event => controller.click(event), doubleClick: event => controller.doubleClick(event),
         keyDown: event => controller.keyDown(event), pointerOver: event => controller.pointerOver(event), pointerOut: event => controller.pointerOut(event),
         leave: () => controller.leave() },
@@ -40,7 +45,7 @@
       move: { active: () => moveCommand.active, choose: moveCommand.choose, commit: moveCommand.commit, cancel: moveCommand.cancel },
     });
     controller = interaction.controller;
-    return Object.freeze({ view, controller, menu: interaction.menu });
+    return Object.freeze({ view, controller, menu: interaction.menu, finish });
   }
   function createWithContextMenu({ document, window: windowTarget, sketchContext, applicationSettings, escapeHtml,
     closeCanvasContextMenu, ...controllerOptions }) {

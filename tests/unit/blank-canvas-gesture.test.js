@@ -50,6 +50,19 @@ test('active drawing wins over selection clearing and idle blank clicks fall thr
   f.selected=false;f.calls=[];assert.equal(f.gesture.handle({}),false);assert.deepEqual(f.calls,[]);
 });
 
+test('only idle Select on empty space can finish a sketch, after any spline edit or command', () => {
+  const f = fixture();
+  const finish = () => { f.calls.push('finishSketch'); return true; };
+  for (const key of ['hitP','hitL','hitC','hitArcEnd','hitA','hitS','hitD','hitBlock','hitDerivedInstance','hatchHit','referenceImageHit','annotationHit','inactiveHit']) {
+    assert.equal(f.gesture.handle({}, { [key]: {} }, finish), false);
+  }
+  f.edit = {}; f.gesture.handle({}, {}, finish); f.edit = null;
+  f.constraint = {}; f.gesture.handle({}, {}, finish); f.constraint = null;
+  f.selected = true;
+  assert.equal(f.gesture.handle({}, {}, finish), true);
+  assert.deepEqual(f.calls, ['finishSplineEditSession', 'cancelConstraintTargetCommand', 'finishSketch']);
+});
+
 test('annotation blank confirmation submits instead of cancelling and rejects occupied canvas',()=>{
   const f=fixture();f.pending={type:'annotation-value'};
   for(const key of ['hitP','hitL','hitC','hitArcEnd','hitA','hitS','hitD','hitBlock','hitDerivedInstance','hatchHit','referenceImageHit','annotationHit','inactiveHit']) {
