@@ -57,6 +57,22 @@ test('instance ownership distinguishes whole instances, internal geometry and po
   assert.equal(f.presentation.ownerInstanceHovered({ blockInstance: block }), true);
   assert.equal(f.presentation.ownerInstanceSelected(Object.assign(new Point(), { blockInstance: block })), false);
 });
+test('block selection and inspection share stroke emphasis and exclude projected points', () => {
+  const f = fixture(), block = {}, line = { blockInstance: block, blockProjection: true };
+  const point = Object.assign(new Point(), { blockInstance: block, blockProjection: true, kind: 'explicit' });
+  f.selection.blockInstances.push(block);
+  const selected = f.presentation.geometryPaintState(line, 'lines');
+  assert.equal(selected.selected, true);
+  assert.equal(f.presentation.pointPaintState(point), null);
+  f.selection.blockInstances.length = 0;
+  f.selection.inspectionContains = item => item === block;
+  assert.deepEqual(f.presentation.geometryPaintState(line, 'lines'), selected);
+  assert.equal(f.presentation.pointPaintState(point), null);
+  f.view.constraintStatus = true;
+  assert.equal(f.presentation.pointPaintState(point).emphasized, false);
+  f.selection.inspectionContains = item => item === point;
+  assert.equal(f.presentation.pointPaintState(point).emphasized, true);
+});
 test('selection highlight is independent of editability; hover follows its own policy', () => {
   const f = fixture(), item = { inactive: true };
   f.selection.lines.push(item); f.hover.current.line = item;
