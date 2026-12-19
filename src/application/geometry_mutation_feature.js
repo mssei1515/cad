@@ -24,8 +24,9 @@
         return restoreGeometry(...args);
       },
     });
-    function createCheckpoint() {
+    function createCheckpoint(solveState) {
       const completed = window.EditingCheckpoint.create({
+        solveState,
         currentScope: workspace.current, ids: geometryIds, invalidateProjection: readServices.projections.invalidateBlockProjectionCache,
         invalidateAnalysis: () => { analysis.invalidate(); },
       });

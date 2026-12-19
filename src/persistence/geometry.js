@@ -12,6 +12,7 @@
     const hasPointKind = data.points.some((p) => p.kind === "explicit" || p.kind === "endpoint");
     for (const p of data.points) {
       const point = new Point(String(p.id), Number(p.x), Number(p.y), Boolean(p.fixed), p.kind === "endpoint" ? "endpoint" : "explicit");
+      if (point.fixed && typeof p.pendingConflictSketchId === "string" && p.pendingConflictSketchId) point.pendingConflictSketchId = p.pendingConflictSketchId;
       point.sketchId = normalizeSketchId(p.sketchId);
       const appearance = normalizeAppearance(p.appearance);
       if (Object.keys(appearance).length > 0) point.appearance = appearance;
@@ -116,6 +117,7 @@
     const pointById = new Map();
     const points = (rawDefinition.points || []).map((rawPoint) => {
       const point = new Point(String(rawPoint.id), Number(rawPoint.x), Number(rawPoint.y), Boolean(rawPoint.fixed), rawPoint.kind === "explicit" ? "explicit" : "endpoint");
+      if (point.fixed && typeof rawPoint.pendingConflictSketchId === "string" && rawPoint.pendingConflictSketchId) point.pendingConflictSketchId = rawPoint.pendingConflictSketchId;
       point.sketchId = normalizeDefinitionSketchId(rawPoint.sketchId);
       point.appearance = normalizeAppearance(rawPoint.appearance);
       pointById.set(point.id, point);

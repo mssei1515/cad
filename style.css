@@ -323,6 +323,7 @@ html[data-theme="dark"] .sketch-paper { --paper-color: oklch(76% 0.12 var(--pape
 .sketch-paper > .sketch-grip:hover + .sketch-item:not(.selected) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .sketch-overlay .sketch-item.selected { background: var(--tree-active-bg); }
 .sketch-group-row { position: relative; min-height: 20px; display: grid; grid-template-columns: auto 12px minmax(0, 1fr) auto; align-items: center; color: var(--text-subtle); background: transparent; cursor: pointer; user-select: none; }
+.sketch-group-row:has(.constraint-warning) { grid-template-columns: auto 12px minmax(0, 1fr) auto auto; }
 .sketch-group-row, .sketch-object-row { isolation: isolate; padding-right: 3px; }
 /* Anchor the highlight to the content columns, leaving every ancestor and branch visible. */
 .sketch-group-row::before, .sketch-object-row::before {
@@ -337,6 +338,9 @@ html[data-theme="dark"] .sketch-paper { --paper-color: oklch(76% 0.12 var(--pape
 .sketch-group-row:hover .sketch-group-chevron { color: #64748b; }
 .sketch-group-label { min-width: 0; overflow: hidden; font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .sketch-group-count { min-width: 20px; margin-right: 5px; padding: 0 5px; border-radius: 999px; color: var(--text-subtle); background: var(--panel-2); font-size: 9px; line-height: 15px; text-align: center; font-variant-numeric: tabular-nums; }
+.constraint-warning { flex: none; min-width: 15px; padding: 0 3px; border-radius: 4px; background: #fff2c7; color: #805000; font-size: 11px; font-weight: 700; line-height: 15px; text-align: center; }
+.constraint-warning.pending { border-radius: 50%; background: #c72535; color: white; }
+.sketch-object-content:has(.constraint-warning) .sketch-object-primary { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sketch-object-row { position: relative; min-height: 22px; display: grid; grid-template-columns: auto 18px minmax(0, 1fr) auto; align-items: center; color: var(--text-secondary); background: transparent; cursor: pointer; }
 .sketch-object-row:hover, .sketch-object-row.sidebar-related { --row-highlight: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
 .sketch-object-row.selected, .sketch-object-row.sidebar-selected { color: var(--accent-text); --row-highlight: var(--tree-object-active-bg); }
@@ -440,7 +444,7 @@ button.property-color-swatch:hover:not(:disabled), button.property-color-swatch:
 .settings-dialog h3 { margin-top: 0; }
 .choice-dialog { width: min(580px, calc(100vw - 40px)); }
 .choice-dialog form > section { min-height: 0; }
-.choice-dialog form > section:has(+ footer > button:only-child) p { max-height: 55vh; overflow-y: auto; overflow-wrap: anywhere; }
+.choice-dialog form > section:has(+ footer > :is(button:only-child, [data-choice-value="keep"])) p { max-height: 55vh; overflow-y: auto; overflow-wrap: anywhere; }
 .choice-dialog form > section p { margin: 0; white-space: pre-line; line-height: 1.6; }
 .choice-dialog form > footer { gap: 8px; flex-wrap: wrap; }
 .block-definitions-dialog { width: min(720px, calc(100vw - 40px)); }

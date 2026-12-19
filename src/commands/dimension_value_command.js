@@ -97,7 +97,8 @@
       if (constraint) {
         const snapshot = snapshotModelState();
         constraint.expression = expression;
-        const solved = withTemporarySolveStepNorm(solveStepNormForConstraint(constraint), () => stabilizeActiveParameterNamespace(sketchId || constraintSketchId(constraint)));
+        const solved = withTemporarySolveStepNorm(solveStepNormForConstraint(constraint), () =>
+          stabilizeActiveParameterNamespace(sketchId || constraintSketchId(constraint), { repairTarget: constraint }));
         const result = solved.result;
         if (!solved.success || solved.dependent?.success === false || result.errorNorm > acceptError) {
           reportConstraintFailure?.({ attempts: [constraint], solved, editing: true, input: pendingCommand.buffer });
@@ -114,8 +115,17 @@
         draw();
         return;
       }
-      if (shouldFitFirstDimension) scaleSketchForFirstDimension(targetSketchId, target, value, dimension);
+      // First-dimension scaling precedes the constraint command's own checkpoint.
+      const initial = shouldFitFirstDimension ? snapshotModelState() : null;
+      const placement = initial && dimension ? { ...dimension } : null;
+      const scaled = initial && scaleSketchForFirstDimension(targetSketchId, target, value, dimension);
       const ok = addDistanceConstraintFromTarget(target, value, dimension, { referenceSketchId, sketchId, expression });
+      if (!ok && scaled) {
+        restoreModelState(initial);
+        if (placement) Object.assign(dimension, placement);
+        updateUI();
+        draw();
+      }
       if (ok) {
         setPending(null);
         hideDimensionValueInput();
@@ -133,7 +143,8 @@
       try {
         if (property === "constraint-parameter-name") renameDimension(constraint, value);
         else if (property === "constraint-expression") constraint.expression = expressionFromUserInput(value);
-        const solved = stabilizeActiveParameterNamespace(constraintSketchId(constraint));
+        const solved = stabilizeActiveParameterNamespace(constraintSketchId(constraint),
+          property === "constraint-expression" ? { repairTarget: constraint } : {});
         if (!solved.success || solved.dependent?.success === false || solved.result.errorNorm > acceptError) {
           if (property === "constraint-expression") reportConstraintFailure?.({ attempts: [constraint], solved, editing: true, input: value });
           throw new Error(solved.result.reason || applicationText("拘束が成立しません", "Constraints could not be satisfied"));

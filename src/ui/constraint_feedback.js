@@ -27,7 +27,7 @@
     }
 
     function relatedAlert({ attempts, fixedTargets, direct, indirect, sketchName, failedSketchId,
-      duplicate, collapse, editing, dependentOnly, input }) {
+      duplicate, collapse, editing, dependentOnly, input, canKeep }) {
       const t = applicationText;
       function label(c) {
         // Constructor names embed the initial dimension, which may have changed since creation.
@@ -43,11 +43,14 @@
         }
         return text;
       }
-      const title = dependentOnly ? t("依存スケッチの拘束を解けません", "Dependent constraints could not be solved")
+      const title = canKeep ? t("拘束が成立しません", "Constraints could not be satisfied")
+        : dependentOnly ? t("依存スケッチの拘束を解けません", "Dependent constraints could not be solved")
         : editing ? t("寸法を変更できません", "Cannot change the dimension")
         : duplicate ? t("拘束が重複しています", "Duplicate constraint")
         : t("拘束を追加できません", "Cannot add the constraint");
       const rows = [t("対象スケッチ　", "Sketch  ") + sketchName(failedSketchId)];
+      if (canKeep) rows.push(t("続行すると直前の形状を保ち、未解決の変更をツリーに赤、関連する候補を黄色で表示します。",
+        "Continue to keep the previous geometry. The tree marks unresolved edits in red and related candidates in yellow."));
       if (dependentOnly) rows.push(t("参照元の変更は維持されています。", "The source sketch change was kept."));
       if (collapse) rows.push(t(`線 ${collapse.line.id} が短くなりすぎます。`, `Line ${collapse.line.id} would become too short.`));
       rows.push("", editing ? t("変更対象の寸法", "Requested dimensions") : t("追加対象の拘束", "Requested constraints"));
@@ -71,7 +74,9 @@
       rows.push("", direct.length + indirect.length
         ? t("図形のつながりをもとに抽出した候補です。原因は確定していません。", "These constraints share connected geometry. The cause is not confirmed.")
         : t("関連する既存の拘束は見つかりませんでした。", "No related existing constraints were found."));
-      return { title, message: rows.join("\n"), choices: [], defaultValue: null, cancelLabel: t("閉じる", "Close") };
+      return { title, message: rows.join("\n"), defaultValue: null,
+        choices: canKeep ? [{ value: "keep", label: t("エラーのまま続行", "Keep unresolved") }] : [],
+        cancelLabel: canKeep ? t("キャンセル", "Cancel") : t("閉じる", "Close"), closeLabel: t("閉じる", "Close") };
     }
 
     function solveOperationLabel(label) {

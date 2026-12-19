@@ -9,7 +9,8 @@
     function unfixPoint(point) {
       if (!guardSketchEdit(elementSketchId(point), "constraint")) return;
       point.fixed = false;
-      solveAndRefresh(`固定解除 ${point.id}`);
+      delete point.pendingConflictSketchId;
+      solveAndRefresh(`固定解除 ${point.id}`, elementSketchId(point), { releasedPoint: point });
     }
     function toggle(operand) {
       if (!guardSketchEdit(elementSketchId(operandElement(operand)), "constraint")) return false;
@@ -88,9 +89,14 @@
       }
       const snapshot = snapshotModelState();
       const nextFixed = !fixedBatchIsFullyFixed(batch);
-      for (const point of batch.points) point.fixed = nextFixed;
+      const addedPoints = batch.points.filter(point => !point.fixed);
+      const addedLines = batch.lines.filter(line => !findLineFixedConstraint(line));
+      for (const point of batch.points) {
+        point.fixed = nextFixed;
+        if (!nextFixed) delete point.pendingConflictSketchId;
+      }
       if (nextFixed) {
-        for (const line of batch.lines) if (!findLineFixedConstraint(line)) pushModelConstraint(new LineFixedConstraint(line), batch.sketchId);
+        for (const line of addedLines) pushModelConstraint(new LineFixedConstraint(line), batch.sketchId);
       } else {
         const fixedConstraints = new Set(batch.lines.map(findLineFixedConstraint).filter(Boolean));
         for (let index = currentScope().constraints.length - 1; index >= 0; index--) {
@@ -104,7 +110,11 @@
         setHint(applicationText("選択対象の固定状態を変更できません。拘束や形状を確認してください", "The selected objects could not be fixed or unfixed. Check the constraints and geometry."), "error");
         updateUI();
         draw();
-        if (nextFixed) reportConstraintFailure?.({ fixedTargets: [...batch.points, ...batch.lines], solved });
+        if (nextFixed) reportConstraintFailure?.({ fixedTargets: [...addedPoints, ...addedLines], solved,
+          retain() {
+            for (const point of addedPoints) point.fixed = true;
+            return [...addedPoints, ...addedLines.map(line => pushModelConstraint(new LineFixedConstraint(line), batch.sketchId))];
+          } });
         return false;
       }
       refreshConstraintAnalysis();

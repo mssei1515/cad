@@ -3,10 +3,11 @@
 
   // Applies a draft with recovery using the caller's scope-specific checkpoint.
   function create({ namespace, currentScope, capture, restore, stabilize, propagate,
-    acceptError, applicationText, reportConstraintFailure }) {
+    acceptError, applicationText, reportConstraintFailure, snapshotValues, restoreValues }) {
     function apply(session, committed) {
       if (!session) return { success: false };
       const checkpoint = capture();
+      const local = session.namespace === currentScope() && reportConstraintFailure ? snapshotValues() : null;
       try {
         for (const dimension of session.dimensions) {
           const item = dimension.constraint;
@@ -18,25 +19,36 @@
             throw new Error(applicationText("ロック中のスケッチの寸法・注記は変更できません", "Unlock the owning sketch to edit dimensions or annotations"));
           }
         }
-        session.namespace.parameters = session.parameters.map(parameter => ({
+        const parameters = session.parameters.map(parameter => ({
           name: parameter.name.trim(), expression: namespace.expressionFromUserInput(parameter.expression),
         }));
-        const changed = [];
-        session.dimensions.forEach(dimension => {
-          dimension.constraint.parameterName = dimension.name.trim();
-          if (!dimension.readOnly) {
-            const expression = namespace.expressionFromUserInput(dimension.expression);
-            if (expression !== dimension.constraint.expression && !dimension.constraint.annotationOwner) changed.push(dimension.constraint);
-            dimension.constraint.expression = expression;
+        const dimensions = session.dimensions.map(dimension => ({
+          constraint: dimension.constraint, name: dimension.name.trim(),
+          expression: dimension.readOnly ? undefined : namespace.expressionFromUserInput(dimension.expression),
+        }));
+        const changed = dimensions.filter(({ constraint, expression }) =>
+          expression !== undefined && expression !== constraint.expression && !constraint.annotationOwner).map(d => d.constraint);
+        function applyValues() {
+          session.namespace.parameters = parameters.map(p => ({ ...p }));
+          for (const { constraint, name, expression } of dimensions) {
+            constraint.parameterName = name;
+            if (expression !== undefined) constraint.expression = expression;
           }
-        });
-        namespace.ensureParameterNamespace(session.namespace);
-        const result = stabilize(session.namespace);
+          namespace.ensureParameterNamespace(session.namespace);
+          return changed;
+        }
+        applyValues();
+        const result = stabilize(session.namespace, changed[0]);
         if (!result.success || result.dependent?.success === false || result.result.errorNorm > acceptError) {
-          if (changed.length && session.namespace === currentScope()) {
-            reportConstraintFailure?.({ attempts: changed, solved: result, editing: true });
+          const error = new Error(result.result.reason || applicationText("拘束が成立しません", "Constraints could not be satisfied"));
+          if (changed.length && local && !result.parameterError && !result.parameterNonConvergent) {
+            // Preserve identity for the dialog's deferred choice. No propagation
+            // has occurred yet, so only the active namespace needs restoring.
+            reportConstraintFailure({ attempts: changed, solved: result, editing: true, retain: applyValues, committed });
+            restoreValues(local);
+            return { success: false, error };
           }
-          throw new Error(result.result.reason || applicationText("拘束が成立しません", "Constraints could not be satisfied"));
+          throw error;
         }
         if (session.namespace !== currentScope()) propagate(session.namespace);
         committed();
@@ -53,8 +65,8 @@
   function createEditingSupport({ namespace, currentScope, acceptError, applicationText, reportConstraintFailure,
     readEditingScope, readBlockEditor, snapshotDocument, snapshotValues, restoreValues,
     loadDocument, readDocumentName, stabilizeNamespace, stabilizeStoredNamespace, activeSketchId, isRootSketch }) {
-    function stabilizeDocument() {
-      return stabilizeNamespace(activeSketchId(), { allSketches: readEditingScope().sketches.filter(sketch => !isRootSketch(sketch)).map(sketch => sketch.id) });
+    function stabilizeDocument(repairTarget) {
+      return stabilizeNamespace(activeSketchId(), { repairTarget, allSketches: readEditingScope().sketches.filter(sketch => !isRootSketch(sketch)).map(sketch => sketch.id) });
     }
     function capture() {
       return { document: readBlockEditor() ? null : snapshotDocument(), local: readBlockEditor() ? snapshotValues() : null };
@@ -63,11 +75,12 @@
       if (readBlockEditor() && checkpoint.local) restoreValues(checkpoint.local);
       else if (checkpoint.document) loadDocument(JSON.parse(checkpoint.document), { documentNameFallback: readDocumentName() });
     }
-    function stabilize(target) {
-      return target === readEditingScope() ? stabilizeDocument() : stabilizeStoredNamespace(target);
+    function stabilize(target, repairTarget) {
+      return target === readEditingScope() ? stabilizeDocument(repairTarget) : stabilizeStoredNamespace(target);
     }
     function createApplication({ propagate }) {
-      return create({ namespace, currentScope, acceptError, applicationText, capture, restore, stabilize, propagate, reportConstraintFailure });
+      return create({ namespace, currentScope, acceptError, applicationText, capture, restore, stabilize, propagate, reportConstraintFailure,
+        snapshotValues, restoreValues });
     }
     return Object.freeze({ stabilizeDocument, createApplication });
   }

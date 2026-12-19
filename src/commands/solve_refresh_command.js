@@ -2,15 +2,21 @@
 (() => {
   "use strict";
   function create({ activeSketchId, stabilizeActiveParameterNamespace, refreshConstraintAnalysis,
-    setSolveResultHint, updateUI, draw, historyController, recordHistory }) {
-    function run(label = "自動solve", sketchId = activeSketchId()) {
-      const solved = stabilizeActiveParameterNamespace(sketchId);
+    setSolveResultHint, updateUI, draw, historyController, recordHistory, restorePending }) {
+    function run(label = "自動solve", sketchId = activeSketchId(), { restoring = false, releasedPoint } = {}) {
+      if ((restoring || historyController.restoring) && restorePending?.()) {
+        refreshConstraintAnalysis();
+        updateUI({ refreshAnalysis: false });
+        draw();
+        return;
+      }
+      const solved = stabilizeActiveParameterNamespace(sketchId, releasedPoint);
       const result = solved.result;
       const analysis = refreshConstraintAnalysis();
       setSolveResultHint(label, solved, analysis, solved.dependent);
       updateUI({ refreshAnalysis: false });
       draw();
-      if (solved.success && !historyController.restoring) recordHistory(label);
+      if ((solved.success || releasedPoint) && !historyController.restoring) recordHistory(label);
       return result;
     }
     return Object.freeze({ run });

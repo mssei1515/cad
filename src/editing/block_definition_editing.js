@@ -36,6 +36,7 @@
       const pointById = new Map();
       const points = definition.points.map((source) => {
         const point = new Point(source.id, source.x, source.y, source.fixed, source.kind || "endpoint");
+        if (source.fixed && source.pendingConflictSketchId) point.pendingConflictSketchId = source.pendingConflictSketchId;
         point.sketchId = source.sketchId;
         point.appearance = normalizeAppearance(source.appearance);
         pointById.set(point.id, point);
@@ -169,6 +170,8 @@
         point.x = source.x;
         point.y = source.y;
         point.fixed = source.fixed;
+        if (source.fixed && source.pendingConflictSketchId) point.pendingConflictSketchId = source.pendingConflictSketchId;
+        else delete point.pendingConflictSketchId;
         point.kind = source.kind;
         point.sketchId = source.sketchId;
         point.appearance = normalizeAppearance(source.appearance);

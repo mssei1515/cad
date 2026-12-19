@@ -1,20 +1,60 @@
 /* Connect selection capabilities, constraint targeting and dimension placement over shared sessions. */
 (() => {
   "use strict";
-  function createFailureReporter({ scopeQuery, sketches, presentation }) {
-    const { constraintSketchId, sketchName } = sketches;
-    return async function reportConstraintFailure({ attempts = [], fixedTargets = [], solved, ...details }) {
+  function createFailureReporter({ documentWorkspace, solvingWorkspace, presentation, insertion, recordHistory, sessions, clearSelection }) {
+    const { workspace, sketches: { constraintSketchId, sketchName }, parameters } = documentWorkspace;
+    const { scopeQuery, solveState, checkpoint, analysis } = solvingWorkspace;
+    const { applicationText: t } = presentation.settings;
+    return async function reportConstraintFailure({ attempts = [], fixedTargets = [], solved, retain, committed,
+      allowRetention = true, ...details }) {
       if (solved.parameterError || solved.parameterNonConvergent || !(attempts.length || fixedTargets.length)) return;
       try {
+        const scope = workspace.current();
+        const points = scope.points;
+        const expressions = attempts.map(c => c.expression);
         const failedSketchId = solved.dependent?.sketchId || solved.sketchId ||
           (attempts.length ? constraintSketchId(attempts[0]) : fixedTargets[0].sketchId);
+        const canKeep = allowRetention && !details.duplicate && !details.collapse && !details.dependentOnly &&
+          (!solved.success || solved.dependent?.success === false || solved.result.errorNorm > solvingWorkspace.acceptError);
         const related = scopeQuery.relatedConstraints(attempts, failedSketchId, fixedTargets);
         const alert = presentation.constraintFeedback.relatedAlert({
-          ...details, ...related, attempts, fixedTargets, failedSketchId, sketchName,
+          ...details, ...related, attempts, fixedTargets, failedSketchId, sketchName, canKeep,
         });
         // Capture attempted values now, but let rollback and input refresh finish before taking focus.
         await Promise.resolve();
-        await presentation.requestChoice(alert);
+        const choice = await presentation.requestChoice(alert);
+        if (!canKeep || choice !== "keep" || workspace.current() !== scope || scope.points !== points) return;
+
+        // Reapply only the requested settings to the restored model. Never copy
+        // positions from an unsuccessful solve, or run another solve on acceptance.
+        const before = checkpoint.captureValues();
+        try {
+          let edits = attempts;
+          if (retain) edits = retain();
+          else if (details.editing) {
+            attempts.forEach((c, i) => { c.expression = expressions[i]; });
+          } else {
+            for (const c of attempts) insertion.push(c, c.sketchId);
+          }
+          if (edits.some(window.DimensionQueries.isDimensionConstraint)) parameters.evaluateParameterNamespace(scope);
+          for (const item of edits) {
+            item.pendingConflictSketchId = failedSketchId;
+            solveState.setSketchSolveError(item.sketchId, solved.dependent?.result || solved.result, failedSketchId);
+          }
+        } catch (error) {
+          checkpoint.restoreValues(before);
+          presentation.setHint(parameters.parameterErrorText(error), "error");
+          return;
+        }
+        sessions.pending.cancel(null);
+        sessions.targets.reset();
+        clearSelection();
+        analysis.invalidate();
+        if (committed) committed();
+        else recordHistory("未解決の拘束を保持");
+        presentation.setHint(t("形状を維持しました。ツリーの警告を確認してください", "Geometry kept. Review the warnings in the tree."), "error");
+        presentation.updateUI();
+        presentation.draw();
       } catch (error) {
         // A diagnostic must never interrupt the failed command's recovery.
         presentation.log(error.message);

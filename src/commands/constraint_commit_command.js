@@ -93,7 +93,9 @@
         updateUI();
         draw();
         log(duplicateMsg);
-        reportConstraintFailure?.({ attempts: [constraint], solved, duplicate: duplicate?.redundant, collapse });
+        // Compound construction commands remove their newly created operands on failure.
+        reportConstraintFailure?.({ attempts: [constraint], solved, duplicate: duplicate?.redundant, collapse,
+          allowRetention: !["offset", "offset-chain", "centerline"].includes(type) });
         return;
       }
 
@@ -214,7 +216,7 @@
     function addDistanceConstraintFromTarget(target, value, dimension, options = {}) {
       const constraint = distanceConstraintFromTarget(target, value, dimension);
       if (!constraint) return false;
-      if (!options.referenceSketchId) constraint.expression = String(options.expression || value);
+      constraint.expression = String(options.expression || value);
       return commitConstraintResolution({
         type: options.referenceSketchId ? "referenceDimension" : "dimension",
         constraint,
