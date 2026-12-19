@@ -1,6 +1,42 @@
 /* Compose Sketch commands with shared scope and readers; each command owns its operation state. */
 (() => {
   "use strict";
+  // スケッチを決めるまでは、元の選択とツールの入力状態を変えない。
+  function createToolTarget({ currentScope, sketches, command, applicationText, setHint, updateUI, draw }) {
+    let pending = null;
+    function reset() { pending = null; }
+    function current() {
+      if (pending && (pending.scope !== currentScope() || !sketches.isOverview() || !pending.scope.sketches.includes(pending.root))) reset();
+      return pending;
+    }
+    function begin(tool, start) {
+      if (!sketches.isOverview()) return start();
+      pending = { scope: currentScope(), root: sketches.activeSketch(), tool, start };
+      setHint(applicationText(`「${tool}」を開始するスケッチをツリーで選択してください。Escで取消します`,
+        `Choose a sketch in the tree to start ${tool}. Press Esc to cancel.`));
+      updateUI({ refreshAnalysis: false });
+    }
+    function choose(id) {
+      const request = current();
+      if (!request) return;
+      if (id != null) {
+        const sketch = sketches.sketchById(id);
+        if (!sketch || sketches.isRootSketch(sketch) || sketch.locked) return;
+      }
+      reset();
+      if (id == null) command.createSketch();
+      else command.activate(id);
+      if (sketches.canEditSketch(sketches.activeSketchId(), "create")) return request.start();
+    }
+    function cancel() {
+      if (!current()) return;
+      reset();
+      setHint(applicationText("スケッチの選択を取り消しました", "Sketch selection cancelled"));
+      updateUI({ refreshAnalysis: false });
+      draw();
+    }
+    return Object.freeze({ begin, choose, cancel, reset, get active() { return Boolean(current()); }, get label() { return current()?.tool; } });
+  }
   function create({ currentScope, sketches, ids, selection, geometryReads, projections, constraintReferences,
     clearInteractionForSketchChange, clearSelection, applicationText, setHint, updateUI, draw, recordHistory, rememberSketchMode,
     promptName, effectiveAppearanceForElement, clearTreeHover, clearSnap, guardEdit, prepareLockToggle, prepareMove, readEditingScope: defaultReadEditingScope }) {
@@ -13,6 +49,7 @@
       nextSketchId: () => ids.allocate("sketch"), clearInteractionForSketchChange, setHint, updateUI, draw, recordHistory, rememberSketchMode,
       promptName, effectiveAppearanceForElement, clearTreeHover, clearSnap, guardEdit, applicationText, prepareLockToggle,
     });
+    const toolTarget = createToolTarget({ currentScope, sketches, command, applicationText, setHint, updateUI, draw });
     function createMove(options) {
       const { prepare = prepareMove, refresh, readEditingScope: suppliedScope, hatches, rebinding, analysis, refreshReferenceConstraintValidity } = options;
       const readEditingScope = "readEditingScope" in options ? suppliedScope : defaultReadEditingScope;
@@ -31,13 +68,18 @@
       return window.SketchMoveCommand.create({ currentScope, activeSketchId, selection, query, prepare, refresh: refresh === undefined ? refreshGeometry : refresh,
         clearSelection, updateUI, draw, setHint, recordHistory, applicationText });
     }
-    // Keep destination-only input tied to the same command; the application chooses when to bind it.
+    // 移動先とツールの対象指定で、ツリー外の入力制限と取消の経路を共用する。
     function createMoveWithInput(options) {
       const { document, prepare, refresh, readEditingScope: suppliedScope, hatches, rebinding, analysis, refreshReferenceConstraintValidity } = options;
       const readEditingScope = "readEditingScope" in options ? suppliedScope : defaultReadEditingScope;
       const command = createMove({ prepare, refresh, readEditingScope, hatches, rebinding, analysis, refreshReferenceConstraintValidity });
-      const input = window.SketchTreeController.createMoveInputBinding({ document, isMoving: () => command.active });
-      return Object.freeze({ command, input });
+      const destinations = Object.freeze({
+        get active() { return toolTarget.active || command.active; },
+        cancel() { return toolTarget.active ? toolTarget.cancel() : command.cancel(); },
+        reset() { toolTarget.reset(); return command.reset(); },
+      });
+      const input = window.SketchTreeController.createMoveInputBinding({ document, isMoving: () => destinations.active });
+      return Object.freeze({ command, input, destinations });
     }
     function createDeletion({ rejectReferencedGeometryDeletion, log, geometryElementKey, guardDimensionSymbolDeletion,
       annotationReferencesRemovedGeometry, clearSketchSolveState, invalidateAnalysis, solveSketchAndDependents,
@@ -56,7 +98,7 @@
       deleteCurrentSelection, toggleSelectedVisibility, updateSelectionUI, unfixPoint }) {
       return window.SketchTreeController.createWithDocumentObjects({
         readServices, canvasHover, selectionHighlight, objectOptions, document, window: browserWindow,
-        sketchContext: sketches, applicationSettings, escapeHtml, closeCanvasContextMenu, ensureSketchState, moveCommand,
+        sketchContext: sketches, applicationSettings, escapeHtml, closeCanvasContextMenu, ensureSketchState, moveCommand, toolTarget,
         getScopeKey, viewScope, sketchHasSolveError, referenceConstraintErrorCountForSketch, constraintDuplicateCountForSketch,
         currentScope: dimensionScope, setActiveSketch: command.activate, clearSelection, canvasSelection: selection,
         toggleBlockInstanceSelection, targetFromConstraint, updateUI, draw, updateSketchUI,
@@ -66,7 +108,7 @@
         updateSelectionUI, unfixPoint,
       });
     }
-    return Object.freeze({ command, createMove, createMoveWithInput, createDeletion, createTree });
+    return Object.freeze({ command, withDrawingSketch: toolTarget.begin, createMove, createMoveWithInput, createDeletion, createTree });
   }
   function createForInteraction({ documentWorkspace, readServices, interaction, sessions, constraintTargets, valueInput, presentation, constraintReferences, recordHistory, rememberSketchMode,
     clearSelection, clearSnap, updateToolbar, resetSketchMove, resetGeometryDrag, resetDimensionDrag, referenceImage, selectionRectangle,
@@ -121,43 +163,14 @@
         geometryInstanceTypeLabel: feedback.geometryInstanceTypeLabel, hatchPatternTypeLabel: feedback.hatchPatternTypeLabel,
       } });
     }
-    function withDrawingSketch(tool, start) {
-      if (!sketches.isOverview()) return start();
-      return chooseDrawingSketch(tool, start);
-    }
-    async function chooseDrawingSketch(tool, start) {
-      const root = sketches.activeSketch();
-      const items = sketches.sketchTreeRows().filter(({ sketch }) => !sketches.isRootSketch(sketch))
-        .map(({ sketch, depth }) => ({
-          value: sketch.id, label: sketch.name, depth: Math.max(0, depth - 1), disabled: sketch.locked,
-          detail: sketch.locked ? applicationText("ロック中", "Locked")
-            : sketch.visible === false ? applicationText("選択時に表示", "Will be shown") : "",
-        }));
-      const target = await presentation.requestChoice({
-        title: applicationText("作図先を選択", "Choose a drawing sketch"),
-        message: applicationText(`スケッチを選ぶと「${tool}」を開始します。`, `Choose a sketch to start ${tool}.`),
-        items, choices: [{ value: true, label: applicationText("＋ 新規スケッチ", "+ New sketch") }],
-        cancelLabel: applicationText("キャンセル", "Cancel"),
-      });
-      // 選択中に図面やブロックの編集範囲が切り替わった場合は、元の操作を再開しない。
-      if (target === null || sketches.activeSketch() !== root) return;
-      if (target === true) {
-        editing.command.createSketch();
-      } else {
-        const sketch = sketches.sketchById(target);
-        if (!sketch || sketch.locked || sketches.isRootSketch(sketch)) return;
-        editing.command.activate(target);
-      }
-      if (access.canCreateInActiveSketch()) return start();
-    }
-    return Object.freeze({ reset, editing: Object.freeze({ ...editing, withDrawingSketch, createDeletionForEditing, createTreeForEditing, createTreeForPresentation }) });
+    return Object.freeze({ reset, editing: Object.freeze({ ...editing, createDeletionForEditing, createTreeForEditing, createTreeForPresentation }) });
   }
   // Keep navigation references with their factories; publish only successful constructions.
   function prepareNavigation() {
-    let move = null, context = null, editingFeature = null;
-    function resetMove() { return move?.reset(); }
+    let move = null, destinations = null, context = null, editingFeature = null;
+    function resetMove() { return destinations?.reset(); }
     function closeContext() { return context?.menu?.close(); }
-    function readMoving() { return move.active; }
+    function readMoving() { return destinations.active; }
     function requireEditing(binding) {
       if (editingFeature === null) throw new ReferenceError(`Cannot access '${binding}' before initialization`);
       return editingFeature;
@@ -182,6 +195,7 @@
       function createMoveWithInput(options) {
         const result = feature.editing.createMoveWithInput(options);
         move = result.command;
+        destinations = result.destinations;
         return result;
       }
       function createTreeForEditing(options) {

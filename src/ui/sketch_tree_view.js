@@ -15,7 +15,7 @@
   function create({ document, sketchOverlay, sketchOverlayResizeHandle, getScopeKey,
     currentScope, ensureSketchState, isRootSketch, activeSketchId, applicationText, escapeHtml,
     objects, selectedSketchId = () => null, sketchHasSolveError, referenceConstraintErrorCountForSketch,
-    constraintDuplicateCountForSketch, actions, moveState = () => null }) {
+    constraintDuplicateCountForSketch, actions, moveState = () => null, pendingTool = () => null }) {
     const { index: sketchTreeObjectIndex, row: sketchTreeObjectRow,
       selected: sketchTreeObjectSelected, hovered: sketchTreeObjectHovered,
       summary: sketchConstraintSummaryMarkup } = objects;
@@ -173,17 +173,7 @@
       const target = model.sketches.find(sketch => sketch.id === activeSketchId());
       const overview = isRootSketch(target);
       const moving = moveState();
-      const status = document.getElementById("drawingSketchStatus");
-      if (status) {
-        const state = overview ? "overview" : target?.locked ? "locked" : "editing";
-        const label = overview ? applicationText("作図先なし", "No drawing sketch")
-          : `${target?.locked ? applicationText("ロック中", "Locked") : applicationText("作図先", "Drawing in")}　${target?.name || "—"}`;
-        if (status.dataset.state !== state) status.dataset.state = state;
-        if (status.textContent !== label) {
-          status.textContent = label;
-          status.title = label;
-        }
-      }
+      const tool = pendingTool();
       if (activeLabel) {
         activeLabel.textContent = overview ? applicationText("全体表示", "Overview")
           : `${applicationText("編集中", "Editing")}: ${target?.name || "—"}${target?.locked ? applicationText("（ロック中）", " (locked)") : ""}`;
@@ -218,7 +208,7 @@
         }
       }
       previousWarnings = warnings;
-      const focused = moving && sketchList.contains(document.activeElement) ? document.activeElement : null;
+      const focused = (moving || tool) && sketchList.contains(document.activeElement) ? document.activeElement : null;
       const focusedSketchId = focused?.classList.contains("sketchActivateBtn") ? focused.dataset.id : null;
       const focusedMoveAction = focused?.dataset.sketchMoveAction;
       const children = new Map();
@@ -232,6 +222,12 @@
         ["arc", applicationText("円弧", "Arc")], ["spline", applicationText("スプライン", "Spline")], ["hatch", applicationText("塗りつぶし", "Fill")], ["image", applicationText("画像", "Image")], ["block", applicationText("ブロック", "Block")], ["instance", applicationText("派生インスタンス", "Derived Instance")], ["dimension", applicationText("寸法", "Dimension")], ["constraint", applicationText("拘束", "Constraint")], ["annotation", applicationText("注記", "Annotation")],
       ];
       const html = [];
+      if (tool) {
+        const prompt = applicationText(`「${tool}」を使うスケッチを選択`, `Choose sketch for ${tool}`);
+        html.push(`<div class="sketch-tool-panel"><strong role="status">${escapeHtml(prompt)}</strong>
+          <button type="button" class="compact-button" data-sketch-tool-action="new">${applicationText("＋ 新規", "+ New")}</button>
+          <button type="button" class="compact-button" data-sketch-tool-action="cancel">${applicationText("取消", "Cancel")}</button></div>`);
+      }
       if (moving) {
         const target = model.sketches.find(sketch => sketch.id === moving.targetId);
         html.push(`<div class="sketch-move-panel" role="region" aria-label="${applicationText("スケッチ間の移動", "Move between sketches")}"><strong>${applicationText(`${moving.count}個の図形を移動`, `Move ${moving.count} objects`)}</strong><span>${applicationText("移動先", "Destination")}: ${target ? escapeHtml(`${target.name} (${target.id})`) : applicationText("スケッチ行を選択してください", "Select a sketch row")}</span>${moving.reason ? `<span class="sketch-move-error" role="alert">${escapeHtml(moving.reason)}</span>` : ""}<div class="sketch-move-actions"><button type="button" data-sketch-move-action="commit" ${moving.canCommit ? "" : "disabled"}>${applicationText("移動", "Move")}</button><button type="button" data-sketch-move-action="cancel">${applicationText("取消", "Cancel")}</button></div></div>`);
@@ -248,7 +244,7 @@
         const isRoot = isRootSketch(sketch);
         if (!isRoot) {
           html.push(`<div class="sketch-paper" data-paper-id="${escapeHtml(sketch.id)}" style="--paper-depth:${depth};--paper-hue:${paperHue(sketch.id)}">`);
-          if (!moving && children.get(sketch.parentSketchId)?.length > 1) {
+          if (!moving && !tool && children.get(sketch.parentSketchId)?.length > 1) {
             const label = applicationText("ドラッグまたは上下キーで兄弟を並べ替え", "Drag or use arrow keys to reorder siblings");
             html.push(`<button type="button" draggable="true" class="sketch-grip" title="${label}" aria-label="${escapeHtml(sketch.name)} ${label}"></button>`);
           }
@@ -298,6 +294,26 @@
       const roots = children.get("") || model.sketches.filter((sketch) => !sketch.parentSketchId);
       roots.forEach(sketch => renderSketch(sketch, 0));
       sketchList.innerHTML = html.join("");
+      if (tool) {
+        const sketches = new Map(model.sketches.map(sketch => [sketch.id, sketch]));
+        const focusId = focusedSketchId || selectedSketchId();
+        let first, focusedRow;
+        for (const row of sketchList.querySelectorAll(".sketch-item")) {
+          const sketch = sketches.get(row.dataset.id);
+          const button = row.querySelector(".sketchActivateBtn");
+          button.disabled = isRootSketch(sketch) || sketch.locked;
+          row.classList.add(button.disabled ? "tool-unavailable" : "tool-eligible");
+          row.title = button.title = isRootSketch(sketch) ? applicationText("Rootは選択できません", "Root is unavailable")
+            : sketch.locked ? applicationText("ロック中", "Locked")
+            : sketch.visible === false ? applicationText("表示して編集を開始", "Show and start editing")
+            : applicationText(`「${tool}」を開始`, `Start ${tool}`);
+          if (button.disabled) continue;
+          if (!first) first = button;
+          if (sketch.id === focusId) focusedRow = button;
+        }
+        for (const button of sketchList.querySelectorAll(".sketch-item .icon-small-btn, .sketch-object-row button")) button.disabled = true;
+        (focusedRow || first || sketchList.querySelector('[data-sketch-tool-action="new"]')).focus({ preventScroll: true });
+      }
       if (moving) {
         for (const row of sketchList.querySelectorAll(".sketch-item")) {
           const candidate = moving.destinations.get(row.dataset.id);
@@ -327,7 +343,7 @@
       for (const row of document.querySelectorAll("#sketchList .sketch-item")) {
         row.classList.toggle("selected", row.dataset.id === selectedSketchId());
         const edit = row.querySelector(".sketchEditBtn");
-        if (edit) edit.hidden = Boolean(moveState()) || row.classList.contains("active") || isRootSketch(currentScope().sketches.find(sketch => sketch.id === row.dataset.id));
+        if (edit) edit.hidden = Boolean(moveState() || pendingTool()) || row.classList.contains("active") || isRootSketch(currentScope().sketches.find(sketch => sketch.id === row.dataset.id));
         row.querySelector(".sketchActivateBtn")?.setAttribute("aria-pressed", String(row.dataset.id === selectedSketchId()));
       }
       const selectedConstraintElements = objects.selectedReferenceElements();

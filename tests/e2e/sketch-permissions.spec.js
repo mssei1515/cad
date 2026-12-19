@@ -403,10 +403,11 @@ test('finish sketch restores full opacity without changing the dim preference or
   await expect(page.locator('#propertiesPanel')).toContainText('全体表示');
   await page.keyboard.press('Delete');
   await page.click('#toolPoint');
-  await expect(page.locator('#drawingSketchStatus')).toHaveText('作図先なし');
-  await expect(page.locator('#choiceDialog')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#drawingSketchStatus')).toHaveCount(0);
   await expect(page.locator('#choiceDialog')).toBeHidden();
+  await expect(page.locator('#sketchList .sketch-tool-panel')).toContainText('点');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sketch-tool-panel')).toHaveCount(0);
   expect(await state(page)).toEqual(before);
   const row = page.locator('.sketch-item[data-id="S2"]');
   await row.locator('.sketchActivateBtn').click();
@@ -422,11 +423,11 @@ test('overview starts the requested drawing tool in the chosen unlocked sketch',
   data.sketches[2].parentSketchId = 'S1';
   await setup(page, data);
   await page.click('#toolPoint');
-  const list = page.locator('#choiceDialog [data-choice-list]');
-  await expect(list.locator('button')).toHaveCount(2);
-  await expect(list.locator('[data-choice-value="S1"]')).toBeDisabled();
-  await list.locator('[data-choice-value="S2"]').click();
-  await expect(page.locator('#drawingSketchStatus')).toContainText('Destination');
+  const list = page.locator('#sketchList');
+  await expect(list.locator('.sketchActivateBtn[data-id="ROOT"]')).toBeDisabled();
+  await expect(list.locator('.sketchActivateBtn[data-id="S1"]')).toBeDisabled();
+  await list.locator('.sketchActivateBtn[data-id="S2"]').click();
+  await expect(page.locator('#activeSketchLabel')).toContainText('Destination');
   await expect(page.locator('#toolPoint')).toHaveAttribute('aria-pressed', 'true');
   const free = await position(page, 0, 35);
   await page.mouse.click(free.x, free.y);
@@ -435,6 +436,24 @@ test('overview starts the requested drawing tool in the chosen unlocked sketch',
   expect(result.points).toHaveLength(data.points.length + 1);
   expect(result.points.at(-1).sketchId).toBe('S2');
 });
+
+for (const selector of ['[data-constraint="horizontal"]', '[data-constraint="distance"]', '#fixPointBtn']) {
+  test(`overview waits for a sketch before starting ${selector}`, async ({ page }) => {
+    await setup(page, fixture('ROOT'));
+    await selectLine(page);
+    const before = await state(page);
+    const control = page.locator(selector);
+    await control.click();
+    await expect(page.locator('#sketchList .sketch-tool-panel')).toBeVisible();
+    await expect(control).toHaveAttribute('aria-pressed', 'false');
+    await page.click('[data-sketch-tool-action="cancel"]');
+    expect(await state(page)).toEqual(before);
+    await control.click();
+    await page.locator('.sketchActivateBtn[data-id="S2"]').press('Enter');
+    await expect(control).toHaveAttribute('aria-pressed', 'true');
+    expect((await state(page)).activeSketchId).toBe('S2');
+  });
+}
 
 test('overview drags a shared crank joint from its source and persists the solved position with one undo', async ({ page }) => {
   const data = fixture('S1');

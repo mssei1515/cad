@@ -364,7 +364,7 @@
   });
 
   const { createSketch } = sketchEditing.command;
-  const { command: sketchMoveCommand, input: sketchMoveInputBinding } = sketchEditing.createMoveWithInput({
+  const { command: sketchMoveCommand, input: sketchMoveInputBinding, destinations: sketchDestinations } = sketchEditing.createMoveWithInput({
     document,
     hatches: hatchGeometryQuery, rebinding: constraintRebinding,
     analysis: constraintAnalysis, refreshReferenceConstraintValidity,
@@ -465,7 +465,7 @@
     closeContextMenu: closeCanvasContextMenu, hitAnnotationTarget,
     readKeyboardOwners: () => ({
       window, navigation: sketchNavigation, canvasMenu: canvasContextMenu, closeCanvas: closeCanvasContextMenu,
-      sketchMove: sketchMoveCommand, constraintStatusView,
+      sketchMove: sketchDestinations, constraintStatusView,
       files: documentFileFeature, history: historyController, copy: copySelectionToClipboard, paste: pasteGeometryClipboard,
       deleteSelection: deleteCurrentSelection,
     }),
@@ -489,7 +489,7 @@
     }),
     images: referenceImageInput, tree: sketchTreeView, createSketch,
     createFixedSelection,
-    bindConstraints: bindConstraintControls,
+    bindConstraints: () => bindConstraintControls(sketchEditing.withDrawingSketch),
   });
   // Conditional browser-test composition.
   function createTestApi() {
