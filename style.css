@@ -50,7 +50,6 @@
   --tree-active-bg: rgba(219, 234, 254, .94);
   --tree-group-hover-bg: rgba(226, 232, 240, .84);
   --tree-group-active-bg: rgba(219, 234, 254, .88);
-  --tree-object-hover-bg: rgba(239, 246, 255, .94);
   --tree-object-active-bg: rgba(219, 234, 254, .96);
   --context-hover-text: #1e3a5f;
   --context-hover-bg: #dbeafe;
@@ -113,7 +112,6 @@ html[data-theme="dark"] {
   --tree-active-bg: rgba(37, 72, 116, .9);
   --tree-group-hover-bg: rgba(30, 58, 95, .68);
   --tree-group-active-bg: rgba(37, 72, 116, .84);
-  --tree-object-hover-bg: rgba(30, 58, 95, .76);
   --tree-object-active-bg: rgba(37, 72, 116, .9);
   --context-hover-text: #dbeafe;
   --context-hover-bg: #243b5a;
@@ -224,7 +222,7 @@ button:disabled { opacity: .45; cursor: default; }
 .sketch-item.solve-error, .item.reference-error { box-shadow: inset 3px 0 var(--danger); }
 .sketchActivateBtn { min-width: 0; display: flex; align-items: center; gap: 3px; padding: 1px 4px 1px 0; border: 0; border-radius: 0; background: transparent; color: var(--tree-primary-text); font-size: 12px; text-align: left; overflow: hidden; white-space: nowrap; }
 .sketchActivateBtn:hover:not(:disabled) { background: transparent; }
-.sketch-row-icon { width: 13px; height: 13px; flex: 0 0 13px; fill: none; stroke: var(--paper-color, var(--accent)); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sketch-row-icon { width: 13px; height: 13px; flex: 0 0 13px; fill: none; stroke: var(--text-subtle); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .sketch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sketch-badges { white-space: nowrap; }
 .sketch-tree-gutter { --tree-cell: 18px; --tree-line-x: 8px; --tree-mid-y: 9px; --tree-line-color: #64748b; --tree-line-width: 1px; display: grid; grid-auto-flow: column; grid-auto-columns: var(--tree-cell); align-self: stretch; width: calc(var(--tree-segment-count, 1) * var(--tree-cell)); min-width: 0; margin-right: 0; overflow: visible; }
@@ -325,19 +323,30 @@ html[data-theme="dark"] .sketch-paper { --paper-color: oklch(76% 0.12 var(--pape
 .sketch-paper > .sketch-grip:hover + .sketch-item:not(.selected) { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .sketch-overlay .sketch-item.selected { background: var(--tree-active-bg); }
 .sketch-group-row { position: relative; min-height: 20px; display: grid; grid-template-columns: auto 12px minmax(0, 1fr) auto; align-items: center; color: var(--text-subtle); background: transparent; cursor: pointer; user-select: none; }
-.sketch-group-row:hover { color: var(--tree-group-hover-text); background: var(--tree-group-hover-bg); }
-.sketch-group-row.has-active-descendant { color: var(--accent-text); background: var(--tree-group-active-bg); box-shadow: inset 3px 0 #3b82f6; }
+.sketch-group-row, .sketch-object-row { isolation: isolate; padding-right: 3px; }
+/* Anchor the highlight to the content columns, leaving every ancestor and branch visible. */
+.sketch-group-row::before, .sketch-object-row::before {
+  content: ""; position: absolute; grid-column: 2 / -1; inset: 1px 0;
+  border-radius: 4px; pointer-events: none; z-index: -1; background: var(--row-highlight, transparent);
+}
+.sketch-group-row:hover { color: var(--tree-group-hover-text); --row-highlight: var(--tree-group-hover-bg); }
+.sketch-group-row.has-active-descendant { color: var(--accent-text); }
+.sketch-group-row.has-active-descendant[aria-expanded="false"] { --row-highlight: var(--tree-group-active-bg); }
+.sketch-group-row.has-active-descendant[aria-expanded="false"]::before { box-shadow: inset 2px 0 var(--accent); }
 .sketch-group-chevron { width: 12px; height: 20px; }
 .sketch-group-row:hover .sketch-group-chevron { color: #64748b; }
 .sketch-group-label { min-width: 0; overflow: hidden; font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .sketch-group-count { min-width: 20px; margin-right: 5px; padding: 0 5px; border-radius: 999px; color: var(--text-subtle); background: var(--panel-2); font-size: 9px; line-height: 15px; text-align: center; font-variant-numeric: tabular-nums; }
 .sketch-object-row { position: relative; min-height: 22px; display: grid; grid-template-columns: auto 18px minmax(0, 1fr) auto; align-items: center; color: var(--text-secondary); background: transparent; cursor: pointer; }
-.sketch-object-row:hover, .sketch-object-row.sidebar-related { background: var(--tree-object-hover-bg); }
-.sketch-object-row.selected, .sketch-object-row.sidebar-selected { color: var(--accent-text); background: var(--tree-object-active-bg); }
+.sketch-object-row:hover, .sketch-object-row.sidebar-related { --row-highlight: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.sketch-object-row.selected, .sketch-object-row.sidebar-selected { color: var(--accent-text); --row-highlight: var(--tree-object-active-bg); }
+.sketch-object-row:is(.selected,.sidebar-selected)::before { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent); }
+.sketch-object-row::before { left: -3px; }
+.sketch-object-row .tree-segment:last-child::after { right: 4px; }
 .sketch-object-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .sketch-object-content { min-width: 0; display: flex; align-items: center; gap: 4px; overflow: hidden; }
 .sketch-object-primary { flex: 0 0 auto; font-size: 11px; font-weight: 650; }
-.sketch-object-secondary { min-width: 0; overflow: hidden; color: #64748b; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.sketch-object-secondary { min-width: 0; overflow: hidden; color: var(--text-subtle); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sketch-object-actions { min-width: 23px; display: flex; justify-content: flex-end; }
 .sketch-object-row .icon-delete-btn, .sketch-object-row .removeConstraintBtn, .sketch-object-row .objectVisibilityBtn { width: 22px; height: 20px; padding: 2px; border-color: transparent; background: transparent; opacity: .34; }
 .sketch-object-row:hover .icon-delete-btn, .sketch-object-row:hover .removeConstraintBtn, .sketch-object-row .icon-delete-btn:focus-visible, .sketch-object-row .removeConstraintBtn:focus-visible { opacity: 1; }
@@ -353,7 +362,7 @@ html[data-theme="dark"] .sketch-paper { --paper-color: oklch(76% 0.12 var(--pape
 .sketch-tree-summary-item.status-support { color: #0f766e; }
 .sketch-tree-summary-item.status-under { color: #b45309; }
 .sketch-tree-summary-item.status-conflict { color: #dc2626; }
-.sketch-group-row .sketch-tree-gutter, .sketch-object-row .sketch-tree-gutter, .sketch-tree-summary .sketch-tree-gutter { height: 100%; }
+.sketch-group-row .sketch-tree-gutter, .sketch-object-row .sketch-tree-gutter, .sketch-tree-summary .sketch-tree-gutter { height: 100%; --tree-line-color: color-mix(in srgb, var(--text-subtle) 35%, var(--panel)); }
 .sketch-group-row .tree-segment, .sketch-object-row .tree-segment, .sketch-tree-summary .tree-segment { min-height: 20px; }
 .sketch-object-row .tree-segment { min-height: 22px; }
 .sketch-tree-summary .tree-segment { min-height: 22px; }
