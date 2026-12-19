@@ -66,7 +66,7 @@
     }
   }
 
-  function create({ viewport, visibleWorldBounds, canvasThemeColor, isVisibleValue = visible => visible !== false }) {
+  function create({ viewport, visibleWorldBounds, canvasThemeColor, readPixelRatio = () => 1, isVisibleValue = visible => visible !== false }) {
     function drawResolvedHatchContent(targetContext, resolved, appearance, origin, { selected = false, hovered = false, preview = false, outlineOnly = false, focused = false, alpha = 1 } = {}) {
       if (!resolved?.ok || !resolved.loops?.length || !isVisibleValue(appearance.visible)) return;
       const bounds = intersectBounds(resolvedLoopBounds(resolved), visibleWorldBounds());
@@ -96,12 +96,13 @@
       if (selected || hovered) {
         // The even-odd clip keeps the inner rim out of holes and adjacent faces.
         targetContext.globalAlpha = alpha;
-        targetContext.strokeStyle = canvasThemeColor(selected ? "#2563eb" : "#0ea5e9");
-        targetContext.lineWidth = (selected ? (focused ? 3.5 : 2.5) : 4) / viewport.scale;
+        targetContext.strokeStyle = canvasThemeColor(selected ? "#1565e8" : "#0ea5e9");
+        targetContext.lineWidth = (selected ? (focused ? 2.5 : 1.75) : 4) / viewport.scale;
         targetContext.lineJoin = "round";
         if (selected) {
-          targetContext.lineCap = "butt";
-          targetContext.setLineDash([8 / viewport.scale, 4 / viewport.scale]);
+          // Canvas shadow blur uses bitmap pixels, independent of the world transform.
+          targetContext.shadowColor = "rgba(21, 101, 232, 0.5)";
+          targetContext.shadowBlur = 4 * readPixelRatio();
           traceSelectionPath(resolved, targetContext, viewport.scale);
         } else {
           traceResolvedHatchPath(resolved, targetContext);
