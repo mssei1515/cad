@@ -239,14 +239,14 @@ test('Sketch width and alpha read current relation and retain each supported/unk
     h.state.relation = relation; assert.equal(h.api.sketchStrokeWidth(h.item), width); assert.equal(h.api.sketchAlpha(h.item), alpha);
   }
 });
-test('Sketch dimming keeps the active sketch at full opacity and fades other visible sketches to 25%', () => {
+test('Sketch dimming keeps the active sketch at full opacity and fades other visible sketches to 30%', () => {
   const { api } = sketchStyleFixture(() => f.view.dimInactiveSketches);
   const f = fixture(undefined, undefined, { sketchStyle: api });
   f.view.dimInactiveSketches = true;
   assert.equal(api.sketchAlpha({ relation: 'active' }), 1);
   assert.equal(f.presentation.geometryPaintState({ relation: 'active', construction: true }, 'lines').color, 'theme:normal');
   for (const relation of ['reference', 'descendant', 'inactive']) {
-    assert.equal(api.sketchAlpha({ relation }), 0.25);
+    assert.equal(api.sketchAlpha({ relation }), 0.3);
     assert.equal(f.presentation.geometryPaintState({ relation }, 'lines').color, 'theme:#cbd5e1');
     assert.equal(f.presentation.pointPaintState({ relation, kind: 'explicit' }).color, 'theme:#cbd5e1');
   }

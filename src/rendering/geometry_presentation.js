@@ -230,7 +230,7 @@
     function sketchAlpha(item) {
       const relation = sketchRelationOfElement(item);
       if (relation === "active") return 1;
-      if (relation === "reference" || relation === "descendant" || relation === "inactive") return dimInactive() ? 0.25 : 1;
+      if (relation === "reference" || relation === "descendant" || relation === "inactive") return dimInactive() ? 0.3 : 1;
       return 0;
     }
     return Object.freeze({ constraintStatusColor, sketchStrokeWidth, drawOrderBySketch, sketchAlpha });
