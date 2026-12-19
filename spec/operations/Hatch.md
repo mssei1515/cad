@@ -14,7 +14,7 @@ Hatchのspacingは画面上の概算mmで保持し、`spacing × 96 / 25.4 / vie
 
 無効境界ではpatternも塗りも描画しない。
 
-共通の重なり順はSketchごとに独立して保持し、異なるSketchのObjectを相互に前後移動しない。表示中の非アクティブSketchはDocumentのSketch順で描画し、アクティブSketchをその後に描画する。
+共通の重なり順はSketchごとに独立して保持し、異なるSketchのObjectを相互に前後移動しない。表示中のSketchは[兄弟の並べ替えと描画順](Sketch.md#兄弟の並べ替えと描画順)に従い、上の兄弟の枝と親に対する子を手前に描き、アクティブSketchを最後に描画する。
 
 Block Instanceと派生Geometry InstanceはInstance全体を1つのObjectとして前後移動し、内部のGeometryとHatchはDefinitionまたは参照元の順序を維持する。通常clickは表示上の最前面Objectを優先する。
 

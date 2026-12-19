@@ -94,6 +94,66 @@
     });
     applySketchTreeWidth();
 
+    function bindPaperOrder(list) {
+      let source, target, after;
+      const paperId = paper => paper.dataset.paperId;
+      function clearTarget() {
+        target?.classList.remove("insert-before", "insert-after");
+        target = null;
+      }
+      function finish() {
+        clearTarget();
+        source?.classList.remove("paper-dragging");
+        source = null;
+      }
+      list.ondragstart = event => {
+        const grip = event.target.closest(".sketch-grip");
+        if (!grip || moveState()) return;
+        source = grip.closest(".sketch-paper");
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", paperId(source));
+        event.dataTransfer.setDragImage(source, 12, 12);
+        source.classList.add("paper-dragging");
+      };
+      list.ondragover = event => {
+        clearTarget();
+        if (!source) return;
+        const paper = event.target.closest(".sketch-paper");
+        if (!paper || paper === source || paper.parentElement !== source.parentElement) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        target = paper;
+        const bounds = target.querySelector(".sketch-item").getBoundingClientRect();
+        after = event.clientY >= bounds.top + bounds.height / 2;
+        target.classList.add(after ? "insert-after" : "insert-before");
+      };
+      list.ondragleave = event => {
+        if (!list.contains(event.relatedTarget)) clearTarget();
+      };
+      list.ondragend = finish;
+      list.ondrop = event => {
+        if (!source || !target || !target.contains(event.target) || moveState()) return;
+        event.preventDefault();
+        const id = paperId(source), destination = paperId(target);
+        finish();
+        actions.reorder(id, destination, after);
+      };
+      list.onkeydown = event => {
+        const grip = event.target.closest(".sketch-grip");
+        if (!grip) return actions.keyDown(event);
+        if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const paper = grip.closest(".sketch-paper");
+        const down = event.key === "ArrowDown";
+        const adjacent = down ? paper.nextElementSibling : paper.previousElementSibling;
+        if (!adjacent?.matches(".sketch-paper") || moveState()) return;
+        const id = paperId(paper);
+        actions.reorder(id, paperId(adjacent), down);
+        [...list.querySelectorAll(".sketch-paper")].find(item => paperId(item) === id)?.querySelector(".sketch-grip")?.focus();
+      };
+    }
+
     function updateSketchUIUnprofiled() {
       ensureSketchState();
       const model = currentScope();
@@ -143,6 +203,13 @@
         const isActive = !overview && sketch.id === activeSketchId();
         const isSelected = sketch.id === selectedSketchId();
         const isRoot = isRootSketch(sketch);
+        if (!isRoot) {
+          html.push(`<div class="sketch-paper" data-paper-id="${escapeHtml(sketch.id)}" style="--paper-depth:${depth}">`);
+          if (!moving && children.get(sketch.parentSketchId)?.length > 1) {
+            const label = applicationText("ドラッグまたは上下キーで兄弟を並べ替え", "Drag or use arrow keys to reorder siblings");
+            html.push(`<button type="button" draggable="true" class="sketch-grip" title="${label}" aria-label="${escapeHtml(sketch.name)} ${label}"></button>`);
+          }
+        }
         const visibilityEnabled = sketch.visible !== false;
         const solveError = sketchHasSolveError(sketch.id);
         const referenceErrorCount = referenceConstraintErrorCountForSketch(sketch.id);
@@ -181,6 +248,7 @@
             html.push(sketchTreeObjectRow(entry.category, item, objectSegments, sketch.id));
           });
         });
+        if (!isRoot) html.push("</div>");
       };
       const roots = children.get("") || model.sketches.filter((sketch) => !sketch.parentSketchId);
       roots.forEach((sketch, index) => renderSketch(sketch, 0, [], index === roots.length - 1));
@@ -204,7 +272,7 @@
       }
       sketchList.onclick = actions.click;
       sketchList.ondblclick = actions.doubleClick;
-      sketchList.onkeydown = actions.keyDown;
+      bindPaperOrder(sketchList);
       sketchList.onpointerover = actions.pointerOver;
       sketchList.onpointerout = actions.pointerOut;
       sketchList.onmouseleave = actions.leave;

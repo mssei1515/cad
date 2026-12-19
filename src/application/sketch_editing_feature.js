@@ -60,7 +60,7 @@
         getScopeKey, viewScope, sketchHasSolveError, referenceConstraintErrorCountForSketch, constraintDuplicateCountForSketch,
         currentScope: dimensionScope, setActiveSketch: command.activate, clearSelection, canvasSelection: selection,
         toggleBlockInstanceSelection, targetFromConstraint, updateUI, draw, updateSketchUI,
-        toggleSketchVisibility: command.toggleVisibility, toggleSketchLock: command.toggleLock, guardSketchEdit: guardEdit,
+        reorderSketch: command.reorder, toggleSketchVisibility: command.toggleVisibility, toggleSketchLock: command.toggleLock, guardSketchEdit: guardEdit,
         selectionSketchId, renameSketch: command.rename, deleteSketch: deletion.remove, deleteElements,
         deleteCurrentSelection, toggleSelectedVisibility, hover: { elementSketchId, ROOT_SKETCH_ID: window.SketchHierarchy.ROOT_SKETCH_ID },
         updateSelectionUI, unfixPoint,
