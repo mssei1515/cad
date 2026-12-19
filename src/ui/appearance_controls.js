@@ -107,7 +107,7 @@
         ${input("rotation", "Rotation", "回転", "Rotation", { min: -3600, max: 3600, unit: "°", factor: 180 / Math.PI })}`;
     }
 
-    function dimensionAppearancePropertyRows(owner, effective, { allowInheritance = true, idPrefix = "dimensionProperty", terminals = true } = {}) {
+    function dimensionAppearancePropertyRows(owner, effective, { allowInheritance = true, idPrefix = "dimensionProperty", terminals = true, showValueOverride = false } = {}) {
       const direct = normalizeDimensionAppearance(owner);
       const hasDirect = (key) => Object.prototype.hasOwnProperty.call(direct, key);
       const option = (value, label, selected) => `<option value="${value}" ${selected ? "selected" : ""}>${label}</option>`;
@@ -157,6 +157,8 @@
         <div class="property-row"><label for="${idPrefix}Precision">${applicationText("小数点以下の桁数", "Decimal places")}</label><select id="${idPrefix}Precision" data-dimension-display="precision">${precisionOptions}</select></div>
         <div class="property-row"><label for="${idPrefix}Prefix">${applicationText("接頭辞", "Prefix")}</label><textarea id="${idPrefix}Prefix" data-dimension-display="prefix" data-affix-input rows="1" wrap="off" data-user-content placeholder="${escapeHtml(allowInheritance ? inheritedLabel("prefix") : "")}">
 ${escapeHtml(direct.prefix ?? "")}</textarea></div>
+        ${showValueOverride ? `<div class="property-row"><label for="${idPrefix}ValueOverride">${applicationText("寸法値の上書き", "Value override")}</label><textarea id="${idPrefix}ValueOverride" data-dimension-display="valueOverride" data-affix-input rows="1" wrap="off" data-user-content placeholder="${applicationText("空欄で寸法値を表示", "Blank shows the value")}">
+${escapeHtml(direct.valueOverride ?? "")}</textarea></div>` : ""}
         <div class="property-row"><label for="${idPrefix}Suffix">${applicationText("接尾辞", "Suffix")}</label><textarea id="${idPrefix}Suffix" data-dimension-display="suffix" data-affix-input rows="1" wrap="off" data-user-content placeholder="${escapeHtml(allowInheritance ? inheritedLabel("suffix") : "")}">
 ${escapeHtml(direct.suffix ?? "")}</textarea></div>
         ${group("extension-lines", "寸法補助線", "Extension lines", `

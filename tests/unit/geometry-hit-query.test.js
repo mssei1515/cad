@@ -213,6 +213,9 @@ test('rotated multiline and world-size dimension labels use text bounds and expr
   f.dimension.layout.textAngle = Math.PI / 2; constraint.label = 'A\nB'; constraint.expression = true;
   assert.equal(f.query.hitDimension(30, 0).part, 'label'); assert.deepEqual(f.measured.at(-1), { label: 'A\nB', expression: true });
   constraint.label = 'A'; assert.equal(f.query.hitDimension(30, 0), null);
+  f.dimension.display = { valueOverride: 'A' };
+  assert.equal(f.query.hitDimension(30, 0).part, 'label');
+  delete f.dimension.display;
   f.dimension.appearance = { fixedDisplaySize: false }; assert.equal(f.query.hitDimension(30, 0).part, 'label');
 });
 

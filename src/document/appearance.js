@@ -195,6 +195,7 @@
         : Math.max(0, Math.min(10, Math.round(precision)));
     }
     if (Object.prototype.hasOwnProperty.call(source, "prefix")) result.prefix = String(source.prefix || "");
+    if (typeof source.valueOverride === "string" && source.valueOverride !== "") result.valueOverride = source.valueOverride;
     if (Object.prototype.hasOwnProperty.call(source, "suffix")) result.suffix = String(source.suffix || "");
     if (Object.prototype.hasOwnProperty.call(source, "toleranceUpper")) {
       const tolerance = Number(source.toleranceUpper);

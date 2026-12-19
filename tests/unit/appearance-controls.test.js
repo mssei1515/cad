@@ -11,6 +11,14 @@ const appearance = sandbox.window.Appearance;
 const controls = sandbox.window.AppearanceControls.create({ ...appearance,
   applicationText: (_ja, en) => en, escapeHtml: value => String(value).replaceAll('<', '&lt;').replaceAll('"', '&quot;'), formatDisplayNumber: String,
   dimensionLengthKeys: appearance.DIMENSION_APPEARANCE_LENGTH_KEYS, defaultDimensionAppearance: appearance.DEFAULT_DIMENSION_APPEARANCE });
+test('only individual dimension controls offer a literal value override between the affixes', () => {
+  const owner = { valueOverride: '<A>\nB' };
+  const effective = appearance.normalizeDimensionAppearance(owner, { partial: false });
+  assert.doesNotMatch(controls.dimensionAppearancePropertyRows({}, effective), /valueOverride/);
+  const html = controls.dimensionAppearancePropertyRows(owner, effective, { showValueOverride: true });
+  assert.match(html, /data-dimension-display="prefix".*Value override.*data-dimension-display="valueOverride".*&lt;A>\nB.*data-dimension-display="suffix"/s);
+});
+
 test('appearance controls preserve inherited dimension options and normalize shorthand colors', () => {
   assert.equal(controls.colorPickerValue('#AbC'), '#aabbcc');
   assert.equal(controls.colorPickerValue('invalid'), '#111827');

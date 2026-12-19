@@ -298,8 +298,8 @@
         if (!layout) continue;
         const appearance = effectiveDimensionAppearance(dimension, constraintSketchId(constraint));
         let scaledLabelHit = false;
-        if (appearance.fixedDisplaySize === false || /[\r\n]/.test(dimensionLabelForConstraint(constraint, target, dimension))) {
-          const label = dimensionLabelForConstraint(constraint, target, dimension);
+        const label = dimensionLabelForConstraint(constraint, target, dimension, appearance);
+        if (dimension.display?.valueOverride || appearance.fixedDisplaySize === false || /[\r\n]/.test(label)) {
           const metrics = dimensionTextDrawingMetrics(appearance);
           const width = dimensionTextWidth(label, appearance, dimensionUsesExpression(constraint));
           const angle = -(Number(layout.textAngle) || 0);
