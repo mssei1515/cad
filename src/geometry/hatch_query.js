@@ -26,9 +26,9 @@
       return `${primitive.kind}:${primitive.id}:${primitive.center?.x}:${primitive.center?.y}:${primitive.radius}:${primitive.startAngle ?? ""}:${primitive.endAngle ?? ""}`;
     }
 
-    function hatchPrimitivesFromElements(elements, sketchId, { visibleOnly = false, includeConstruction = false } = {}) {
+    function hatchPrimitivesFromElements(elements, sketchId, { visibleOnly = false } = {}) {
       return elements
-        .filter((element) => String(element.sketchId) === String(sketchId) && (includeConstruction || !element.construction))
+        .filter((element) => String(element.sketchId) === String(sketchId) && !element.construction)
         .filter((element) => !visibleOnly || effectiveAppearanceForElement(element).visible !== false)
         .map(hatchPrimitiveForElement)
         .filter(Boolean);
@@ -46,7 +46,7 @@
       const byKey = new Map([
         ...elements.map((item) => [`${geometryKindForItem(item)}:${item.id}`, item]),
       ]);
-      return JSON.stringify(hatch.boundaryLoops) + "|" + hatchBoundaryGeometryRefs(hatch.boundaryLoops).map((ref) => {
+      return JSON.stringify(hatch.boundaryLoops) + "|" + hatchBoundaryGeometryRefs(hatch.boundaryLoops, { includeAnchors: true }).map((ref) => {
         const item = byKey.get(`${ref.kind}:${geometryRefId(ref)}`);
         if (!item) return `${ref.kind}:${geometryRefId(ref)}:missing`;
         if (item instanceof Line) return `line:${item.id}:${item.construction}:${item.p1.x}:${item.p1.y}:${item.p2.x}:${item.p2.y}`;
@@ -62,8 +62,8 @@
       const cached = hatchResolutionCache.get(hatch);
       if (cached?.fingerprint === fingerprint) return cached.result;
       const primitives = suppliedElements
-        ? hatchPrimitivesFromElements(suppliedElements, hatch.sketchId, { includeConstruction: true })
-        : hatchPrimitivesForScope(currentScope(), hatch.sketchId, { includeConstruction: true });
+        ? hatchPrimitivesFromElements(suppliedElements, hatch.sketchId)
+        : hatchPrimitivesForScope(currentScope(), hatch.sketchId);
       const result = resolveHatchBoundaryLoops(hatch.boundaryLoops, primitives);
       hatchResolutionCache.set(hatch, { fingerprint, result });
       return result;
@@ -72,12 +72,8 @@
     // A saved outer contour and its holes remain one selection, even when
     // later geometry divides the area into smaller selectable faces.
     function savedHatchRegions(hatch) {
-      const groups = [];
-      for (const loop of hatch.boundaryLoops || []) {
-        if (loop.role === "outer") groups.push([loop]);
-        else if (groups.length) groups.at(-1).push(loop);
-      }
-      const primitives = hatchPrimitivesForScope(currentScope(), hatch.sketchId, { includeConstruction: true });
+      const groups = window.HatchRegionEngine.boundaryRegions(hatch.boundaryLoops);
+      const primitives = hatchPrimitivesForScope(currentScope(), hatch.sketchId);
       const regions = [];
       for (const boundaryLoops of groups) {
         const resolved = resolveHatchBoundaryLoops(boundaryLoops, primitives);
@@ -89,9 +85,9 @@
       return regions;
     }
 
-    function hatchFaceAt(pointer, { includeConstruction = false } = {}) {
+    function hatchFaceAt(pointer) {
       const sketchId = activeSketchId();
-      const primitives = hatchPrimitivesForScope(currentScope(), sketchId, { visibleOnly: true, includeConstruction });
+      const primitives = hatchPrimitivesForScope(currentScope(), sketchId, { visibleOnly: true });
       const fingerprint = primitives.map(hatchPrimitiveFingerprint).join("|");
       let cached = hatchFaceCache.get(sketchId);
       if (!cached || cached.fingerprint !== fingerprint) {
@@ -108,6 +104,7 @@
       if (refIds.size === 0) return [];
       const geometry = boundaryGeometry();
       return geometry.filter((item) => {
+        if (item.construction) return false;
         if (hatch?.blockProjection) {
           if (item.blockInstance !== hatch.blockInstance) return false;
           const local = item.localElement || item.sourceElement;

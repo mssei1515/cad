@@ -84,7 +84,7 @@ function featureFixture() {
     geometryCommand: {}, sourceCommand: {}, resolveGeometryRef: () => item, geometryRefForItem: value => value.id,
     applicationText: (ja, en) => en, formatDisplayNumber: String, finishProjection: raw('finishProjection'), finishSourceEdit: raw('finishSourceEdit', item),
     exitDrawMode: raw('exit'), changeFreeProperty: raw('changeFreeProperty'), updateUI: raw('ui'), updatePropertiesUI: raw('properties'), setHint: raw('hint'), draw: raw('draw'),
-    hatchCommand: { regions: [], includeConstruction: false },
+    hatchCommand: { regions: [] },
     annotationCommand: { active: false, draft: { style: {}, withLeader: false }, validContent: () => true, canFinish: () => true },
     effectiveAnnotationStyle: raw('style', {}), pngExportCommand: { active: false, readState() { events.push('png'); return { actions: [{ id: 'cancel' }] }; },
       onAction(action) { assert.equal(this, ports.pngExportCommand); events.push(['pngAction', action]); } },

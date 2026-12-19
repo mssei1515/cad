@@ -66,19 +66,18 @@ function commandPanelFixture() {
   const calls = [], marker = new Error('panel query failed');
   const f = sceneFixture((ports, state) => {
     ports.sketchContext.referenceSourceSketchIds = () => { calls.push(['reference']); if (state.fail === 'reference') throw marker; return ['S2']; };
-    ports.hatches.hatchFaceAt = function(point, options) {
-      assert.equal(this, ports.hatches); calls.push(['face', point, options.includeConstruction]);
+    ports.hatches.hatchFaceAt = function(point) {
+      assert.equal(this, ports.hatches); assert.equal(arguments.length, 1); calls.push(['face', point]);
       if (state.fail === 'face') throw marker; return { ok: Boolean(state.face) };
     };
   });
   const gesture = sandbox.window.BlankCanvasGesture.create({});
   const blankCanvasGesture = { isBlank(hits) { assert.equal(this, blankCanvasGesture); calls.push(['blank', hits]); return f.state.forceBlank || gesture.isBlank(hits); } };
   const instanceSourceCommand = { get instance() { calls.push(['source']); return f.state.instance; } };
-  const hatchCommand = { get includeConstruction() { calls.push(['construction']); return f.state.includeConstruction; } };
   const canvasHover = sandbox.window.CanvasHover.create({ isEndpointPoint: () => false });
   f.state.ready = false; const before = f.state.reads.slice();
   const api = f.queries.createInteraction({ canvasHover, sameArcEndpoint: () => false, hitBlockRotationHandle: () => null,
-    hitAnnotationTarget: () => null, blankCanvasGesture, instanceSourceCommand, hatchCommand });
+    hitAnnotationTarget: () => null, blankCanvasGesture, instanceSourceCommand });
   assert.deepEqual(f.state.reads, before); assert.deepEqual(calls, []); f.state.ready = true;
   return { ...f, api, calls, canvasHover, marker, p: { x: 0, y: 0 }, names: () => calls.map(call => call[0]) };
 }
@@ -122,17 +121,17 @@ test('command panel blank query rejects projection sources only in current proje
   assert.deepEqual(f.names(), ['blank', 'source', 'reference']); assert.equal(source.sketchId, 'S2');
 });
 
-test('command panel blank query reads current Hatch options only after ordinary blank and propagates errors without mutation', () => {
-  const f = commandPanelFixture(); f.state.mode = 'hatch'; f.state.includeConstruction = false;
-  assert.equal(f.api.isBlankCommandPanelPoint(f.p), true); assert.deepEqual(f.names(), ['blank', 'construction', 'face']);
-  assert.equal(f.calls.at(-1)[1], f.p); assert.equal(f.calls.at(-1)[2], false);
-  f.calls.length = 0; f.state.mode = 'hatch-repair'; f.state.face = true; f.state.includeConstruction = true;
-  assert.equal(f.api.isBlankCommandPanelPoint(f.p), false); assert.equal(f.calls.at(-1)[2], true);
+test('command panel checks for a Hatch face only after ordinary blank and propagates errors without mutation', () => {
+  const f = commandPanelFixture(); f.state.mode = 'hatch';
+  assert.equal(f.api.isBlankCommandPanelPoint(f.p), true); assert.deepEqual(f.names(), ['blank', 'face']);
+  assert.equal(f.calls.at(-1)[1], f.p);
+  f.calls.length = 0; f.state.mode = 'hatch-repair'; f.state.face = true;
+  assert.equal(f.api.isBlankCommandPanelPoint(f.p), false); assert.deepEqual(f.names(), ['blank', 'face']);
   f.calls.length = 0; f.state.annotationHit = { element: { id: 'AN', sketchId: 'S1' } };
   assert.equal(f.api.isBlankCommandPanelPoint(f.p), false); assert.deepEqual(f.names(), ['blank']);
   f.calls.length = 0; f.state.annotationHit = null; f.state.fail = 'face'; const before = { ...f.canvasHover.current };
   assert.throws(() => f.api.isBlankCommandPanelPoint(f.p), error => error === f.marker);
-  assert.deepEqual(f.names(), ['blank', 'construction', 'face']); assert.deepEqual({ ...f.canvasHover.current }, before);
+  assert.deepEqual(f.names(), ['blank', 'face']); assert.deepEqual({ ...f.canvasHover.current }, before);
 });
 
 test('scene stages defer reads and keep current mode, scope, scale and source identity', () => {

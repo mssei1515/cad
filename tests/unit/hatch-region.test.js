@@ -42,6 +42,16 @@ test("detects adjacent regions even when the divider is not pre-split", () => {
   assert.equal(right.ok, true);
   assert.ok(left.boundaryLoops[0].spans.some((span) => span.source.path[0] === "L5"));
   assert.ok(right.boundaryLoops[0].spans.some((span) => span.source.path[0] === "L5"));
+
+  const ordinary = primitives.slice(0, 4);
+  const whole = engine.findFaceAtPoint(ordinary, { x: 20, y: 20 }).boundaryLoops;
+  primitives[4].construction = true;
+  for (const saved of [left.boundaryLoops, [...left.boundaryLoops, ...right.boundaryLoops], [...right.boundaryLoops, ...whole]]) {
+    const rebuilt = engine.rebuildWithoutConstruction(saved, primitives);
+    assert.equal(rebuilt.length, 1);
+    assert.equal(engine.resolveBoundary(rebuilt, ordinary).area, 6000);
+    assert.equal(engine.rebuildWithoutConstruction(rebuilt, primitives), null);
+  }
 });
 
 test("treats a nested circle as a hole and its interior as a separate face", () => {

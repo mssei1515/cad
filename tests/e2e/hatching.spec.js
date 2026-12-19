@@ -110,10 +110,9 @@ test('reported shared-edge rectangles remain two independently fillable regions 
 });
 
 test('blank double click commits selected fill regions once and keeps creation active', async ({ page }) => {
-  const f = await page.evaluate(() => window.__jot2dTest.resetForHatchTest({ constructionBoundary: true }));
+  const f = await page.evaluate(() => window.__jot2dTest.resetForHatchTest());
   const before = await page.evaluate(() => window.__jot2dTest.hatchStateForTest().serialized.hatches.length);
   await page.click('#toolHatch');
-  await page.locator('#commandPanel [data-setting=includeConstruction]').check();
   await page.mouse.click(f.client.x, f.client.y);
   await expect(page.locator('#commandPanel [data-action=finish]')).toBeEnabled();
   const box = await page.locator('#canvas').boundingBox();
@@ -164,15 +163,17 @@ for (const type of ['pattern', 'circularPattern', 'sketchProjection']) {
   });
 }
 
-test('construction boundary toggle enables regions and survives finish, undo and reload', async ({ page }) => {
+test('construction geometry cannot close a fill and neither command offers a boundary toggle', async ({ page }) => {
   const fixture = await page.evaluate(() => window.__jot2dTest.resetForHatchTest({ constructionBoundary: true }));
   await page.click('#toolHatch');
   const setting = page.locator('#commandPanel [data-setting="includeConstruction"]');
-  await expect(setting).not.toBeChecked();
+  await expect(setting).toHaveCount(0);
   await page.mouse.click(fixture.client.x, fixture.client.y);
   await expect(page.locator('#commandPanel [data-action="finish"]')).toBeDisabled();
-  await setting.check();
-  await page.mouse.click(fixture.client.x, fixture.client.y);
+  await page.keyboard.press('Escape');
+  const closed = await page.evaluate(() => window.__jot2dTest.resetForHatchTest());
+  await page.click('#toolHatch');
+  await page.mouse.click(closed.client.x, closed.client.y);
   await page.locator('#commandPanel [data-action="finish"]').click();
   expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).direct[0].valid).toBe(true);
   await page.keyboard.press('Escape'); await page.keyboard.press('Control+z');
@@ -184,7 +185,7 @@ test('construction boundary toggle enables regions and survives finish, undo and
   const center = await page.evaluate(() => window.__jot2dTest.worldClientPositionForTest({ x: 60, y: 40 }));
   await page.mouse.click(center.x, center.y);
   await page.locator('[data-property-action="hatch-repair"]').click();
-  await expect(setting).not.toBeChecked();
+  await expect(setting).toHaveCount(0);
   await expect(page.locator('#commandPanel [role="option"]')).toHaveCount(1);
   await page.keyboard.press('Enter');
   expect((await page.evaluate(() => window.__jot2dTest.hatchStateForTest())).serialized.hatches).toEqual(saved.hatches);

@@ -49,7 +49,7 @@
       }
       for (const hatch of definition.hatches || []) {
         if (!enabled.has(String(hatch.sketchId)) || hatch.appearance?.visible === false) continue;
-        const resolved = resolveHatchBoundaryLoops(hatch.boundaryLoops, hatchPrimitivesForScope(definition, hatch.sketchId, { includeConstruction: true }));
+        const resolved = resolveHatchBoundaryLoops(hatch.boundaryLoops, hatchPrimitivesForScope(definition, hatch.sketchId));
         if (resolved.ok) for (const loop of resolved.loops) points.push(...loop.points);
         else if (hatch.seed) points.push(hatch.seed);
       }

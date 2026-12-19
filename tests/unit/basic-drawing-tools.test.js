@@ -570,7 +570,7 @@ function hatchAuthoringFixture({allocateFailure}={}) {
   selection:{set(key,items){state.selected={key,items};f.events.push('selection');}},recordHistory:label=>state.history.push(label)});
  f.sandbox.window.Appearance={DEFAULT_HATCH_APPEARANCE:{spacing:5}};
  for(const file of ['src/editing/geometry_ids.js','src/editing/document_ids.js','src/commands/hatch_command.js'])vm.runInNewContext(fs.readFileSync(file,'utf8'),f.sandbox);
- const documentIds=f.sandbox.window.DocumentIds.create(),query={hatchFaceAt(pointer,options){read();assert.equal(options.includeConstruction,false);state.faceReads.push(pointer);return {ok:true,boundaryLoops:[{role:'outer',spans:[]}],resolved:{area:12}};},forget(item){state.forgotten=item;}};
+ const documentIds=f.sandbox.window.DocumentIds.create(),query={hatchFaceAt(pointer){read();assert.equal(arguments.length,1);state.faceReads.push(pointer);return {ok:true,boundaryLoops:[{role:'outer',spans:[]}],resolved:{area:12}};},forget(item){state.forgotten=item;}};
  const ids=allocateFailure?{allocate(){throw allocateFailure;},peek:documentIds.peek}:documentIds;
  f.events.length=0;
  const hatch=f.feature.createHatch({hatchGeometryQuery:query,readMode:()=>read(state.mode),lastPointer:()=>read(state.pointer),documentIds:ids,
@@ -1284,7 +1284,7 @@ function hatchOwnersFixture(composed, probe = {}) {
   owners.documentWorkspace.documentIds=documentIds;
   owners.sessions.pointer={readLastPointer:function(){'use strict';assert.equal(this,undefined);ready();events.push('pointer');return state.pointer;}};
   const preview=owners.sessions.preview;preview.setPointer=function(value){assert.equal(this,preview);ready();preview.pointer=value;};
-  owners.readServices.hatches={hatchFaceAt(pointer,options){'use strict';assert.equal(this,undefined);ready();events.push(['face',pointer,options.includeConstruction]);
+  owners.readServices.hatches={hatchFaceAt(pointer){'use strict';assert.equal(this,undefined);ready();events.push(['face',pointer]);
    if(state.queryFailure)throw state.error;return {ok:true,boundaryLoops:[{role:'outer',spans:[]}],resolved:{area:12}};},forget(item){ready();state.forgotten=item;}};
   ports.recordHistory=label=>{ready();state.history.push(label);};
   ports.clearSelection=()=>{ready();owners.interaction.selection.clear();events.push('clear');};

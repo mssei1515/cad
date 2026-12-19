@@ -46,6 +46,7 @@
       }
       const loadedHatches = normalizeHatches(rawLoadedHatches, loadedAnnotationFallback);
       if (sourceVersion >= 13 && loadedHatches.length !== rawLoadedHatches.length) throw new Error(applicationText("塗りつぶしの形式が正しくありません", "Invalid fill data"));
+      if (loadedHatches.length) window.HatchData.rebuildConstructionBoundaries(loadedHatches, [...lineById.values(), ...primitiveById.values()]);
       if (sourceVersion >= 18) {
         const invalidImageOwner = rawLoadedReferenceImages.find((image) => image?.sketchId === ROOT_SKETCH_ID || !loadedSketchIds.has(String(image?.sketchId || "")));
         if (invalidImageOwner) throw new Error(`${applicationText("参照画像", "Reference image")} ${invalidImageOwner?.id || "?"}: ${applicationText("所属Sketchが正しくありません", "invalid owning sketch")}`);

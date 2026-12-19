@@ -47,12 +47,12 @@
     const { hatchAppearanceForDisplay } = window.HatchData;
     const feature = createFeature({ document, documentModel, currentScope: workspace.current, canvasSelection: interaction.selection,
       readServices, sketchContext, hatchAppearanceForDisplay, operations: { ...operations, lifecycle: interaction.lifecycle } });
-    function createEditingForWorkspace({ editingScope, viewport, checkpoint, parameters, projection, projectionEditing,
+    function createEditingForWorkspace({ editingScope, viewport, checkpoint, parameters, projection,
       annotationFeature, isGeometryMode, toggleSketchVisibility, recordHistory, escapeHtml }) {
       const { createEditing } = feature;
       const editor = createEditing({ appearanceScope: () => editingScope.current, viewport, checkpoint, parameterStabilization: parameters,
         guardSketchProjectionShapeEdit: projection.guardSketchProjectionShapeEdit,
-        synchronizeSketchProjectionMetadata: projectionEditing.synchronizeSketchProjectionMetadata, materializeAnchor: annotationFeature.materialize,
+        synchronizeSketchProjectionMetadata: projection.synchronizeConstructionMetadata, materializeAnchor: annotationFeature.materialize,
         isGeometryMode, toggleSketchVisibility, guardSelectionEdit: interaction.access.guardSelectionEdit,
         applicationSettings: presentation.settings, escapeHtml, invalidateBlockProjectionCache: readServices.projections.invalidateBlockProjectionCache,
         recordHistory, updateUI: presentation.updateUI, updatePropertiesUI: presentation.updatePropertiesUI, draw: presentation.draw });

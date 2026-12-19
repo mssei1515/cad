@@ -90,7 +90,16 @@
     function synchronizeSketchProjectionMetadata() {
       if (constructionMetadata === undefined) throw new ReferenceError("Cannot access 'synchronizeSketchProjectionMetadata' before initialization");
       const { synchronize } = constructionMetadata;
-      return synchronize();
+      const changed = synchronize();
+      const { current } = documentWorkspace.workspace;
+      const { hatches } = current();
+      if (hatches?.length) {
+        const { allGeometryLines, allGeometryCircles, allGeometryArcs, allGeometrySplines } = readServices.reads;
+        window.HatchData.rebuildConstructionBoundaries(hatches, [
+          ...allGeometryLines(), ...allGeometryCircles(), ...allGeometryArcs(), ...allGeometrySplines(),
+        ]);
+      }
+      return changed;
     }
     return Object.freeze({ ...feature, queries, createModelEditing, createDragInputs, createModelEditingForConstruction,
       synchronizeConstructionMetadata: synchronizeSketchProjectionMetadata });

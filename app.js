@@ -397,7 +397,7 @@
 
   const { appearanceUI } = createPropertiesForEditing({
     editingScope: editingScopeBinding, viewport, checkpoint: editingCheckpoint, parameters: parameterStabilization,
-    projection: sketchProjectionFeature, projectionEditing: sketchProjectionEditing, annotationFeature,
+    projection: sketchProjectionFeature, annotationFeature,
     isGeometryMode, toggleSketchVisibility, recordHistory, escapeHtml,
   }, () => ({
     analysis: constraintAnalysis, selectionHighlight, layout: blockLayout, feedback: authoringFeedback, parameterEditor,
