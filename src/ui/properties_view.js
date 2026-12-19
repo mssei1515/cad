@@ -27,7 +27,12 @@
       prepareAffixInputs(panel);
       localizeApplicationUI(panel);
       if (target.readOnly) {
-        panel.insertAdjacentHTML("afterbegin", `<p class="properties-read-only">${target.locked ? applicationText("ロック中：編集するには所属スケッチのロックを解除してください", "Locked: unlock the owning sketch to edit") : applicationText("閲覧専用：スケッチツリーで所属スケッチの「編集」を選んでください", "Read only: choose Edit for the owning sketch")}</p>`);
+        const message = target.locked
+          ? applicationText("ロック中：編集するには所属スケッチのロックを解除してください", "Locked: unlock the owning sketch to edit")
+          : target.drawingSketchLabel === null && target.kind !== "sketch"
+            ? applicationText("閲覧専用：図面上の対象をダブルクリックすると所属スケッチを編集できます", "Read only: double-click an object on the canvas to edit its sketch")
+            : applicationText("閲覧専用：スケッチツリーで所属スケッチの「編集」を選んでください", "Read only: choose Edit for the owning sketch");
+        panel.insertAdjacentHTML("afterbegin", `<p class="properties-read-only">${message}</p>`);
         for (const control of panel.querySelectorAll("input, select, textarea, button")) control.disabled = true;
       }
       if (target.kind === "sketch" && target.active) {

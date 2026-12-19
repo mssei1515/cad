@@ -61,18 +61,22 @@
       capturePointer, setHint, applicationText, updateGeometrySelectionUI, draw,
     });
 
-    function beginOverviewDrag(event, pointer, hit) {
-      if (!sceneQueries?.isOverview?.()) return false;
+    function overviewIdentity(hit, target) {
+      if (hit || target?.kind !== "arc-endpoint") return hit;
+      // 円弧の端点は本体より少し広い範囲でドラッグを開始できる。
+      const arc = target.item.arc;
+      return { kind: "arc", item: arc, sketchId: arc.sketchId };
+    }
+    function beginOverviewSelection(event, pointer, hit, inspect) {
       const target = sceneQueries.geometry.overviewDragTarget(pointer, hit);
-      if (!target && !hit) return false;
-      clearSelection();
+      const selected = overviewIdentity(hit, target);
+      if (!selected) return false;
+      inspect(event, selected);
       if (target) {
         const plan = buildDragSession(target.kind, target.item, pointer);
         if (plan) geometryDrag.begin(event, plan);
         else setHint(applicationText("固定またはロックされた図形は動かせません", "Fixed or locked geometry cannot be moved"));
       }
-      updateGeometrySelectionUI();
-      draw();
       return true;
     }
 
@@ -84,17 +88,26 @@
         selectionRectangle, annotationDrag, referenceImageInteraction, dimensionDrag, geometryDrag, pointerHover,
         getMode: readMode, getPendingCommand: readPending, getPendingConstraintCommand: readPendingConstraint,
         updateHatchPreview, updateFilletRadiusPlacement, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
-        press: { ...press, beginOverviewDrag, activation: { ...press.activation, selection: canvasSelection },
+        press: { ...press, isOverview: sceneQueries?.isOverview,
+          beginOverviewSelection: (event, point, hit) => beginOverviewSelection(event, point, hit, press.selectInactive),
+          activation: { ...press.activation, selection: canvasSelection },
           worldPoint: viewport.canvasPoint, screenPoint: viewport.canvasScreenPoint, inputs } });
     }
     function bindPointerForEditing(pointer, { canvasNavigation, drawingPreview, recordHistory, referenceImageInteraction, pointerHover,
       hatch, fillet, offset, spline, splineEditing, blockPlacement, annotationInput, dimensionValues, dimensions,
-      identity, expressions, discardMoves, enterBlock, query, closeContextMenu, blankGesture,
+      identity, expressions, discardMoves, enterBlock, activateSketch, query, closeContextMenu, blankGesture,
       updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement }) {
       return bindPointer(pointer, { canvasNavigation, drawingPreview, recordHistory, referenceImageInteraction, pointerHover,
         updateHatchPreview: hatch.updateHatchPreview, updateFilletRadiusPlacement: fillet.update, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
         press: { discardMove: () => discardMoves({ discard: true }), selectInactive: identity.selectInactive, prepareSelection: identity.prepareSelection,
           activation: { finalizeSpline: spline.doubleClick, submitOffset: offset.submit, startAnnotationEdit: annotationInput.start,
+            editOverviewTarget(point, hit) {
+              const selected = hit || overviewIdentity(hit, sceneQueries.geometry.overviewDragTarget(point, hit));
+              if (!selected) return false;
+              activateSketch(selected.sketchId);
+              if (!sceneQueries.isOverview()) identity.selectIdentity(selected);
+              return true;
+            },
             startHatchBoundaryRepair: hatch.startHatchBoundaryRepair,
             startDimensionEdit: hit => dimensionValues.startEdit(hit), startDistanceValue: point => dimensions.startDistanceValueInput(point), submitDistance: dimensionValues.submit,
             constraintDoubleClick: (hitP, hitL, point) => dimensions.targetDoubleClick(hitP, hitL, point), enterBlock, beginSplineEdit: splineEditing.begin },

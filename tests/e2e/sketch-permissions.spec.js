@@ -237,6 +237,78 @@ async function dragWorld(page, x, y, dx, dy) {
   await page.mouse.up();
 }
 
+test('overview inspects a line, clears on blank click, and opens only the double-clicked owner and line', async ({ page }) => {
+  await setup(page, fixture());
+  await page.click('#finishSketchBtn');
+  const before = await state(page);
+  const panel = page.locator('#propertiesPanel');
+  const selected = () => page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest());
+  const p = await selectLine(page);
+  await expect(panel.locator('.properties-sketch-ownership')).toContainText('Source (S1)');
+  await expect(panel.locator('.properties-read-only')).toContainText('ダブルクリック');
+  await expect(panel.locator('[data-property="construction"]')).toBeDisabled();
+  expect((await selected()).lines).toEqual([]);
+  await page.keyboard.press('Delete');
+  expect(await state(page)).toEqual(before);
+  const blank = await position(page, 0, 40);
+  await page.mouse.click(blank.x, blank.y);
+  await expect(panel.locator('.properties-read-only')).toHaveCount(0);
+  await page.mouse.dblclick(p.x, p.y);
+  expect((await state(page)).activeSketchId).toBe('S1');
+  expect((await selected()).lines).toEqual(['L1']);
+  await expect(panel.locator('[data-property="construction"]')).toBeEnabled();
+});
+
+test('overview rectangle inspects multiple owners without editing or dragging them as a group', async ({ page }) => {
+  await setup(page, fixture());
+  await page.evaluate(() => window.__jot2dTest.focusWorldForTest({ x: 0, y: 30 }, 3));
+  await page.click('#finishSketchBtn');
+  const before = await state(page);
+  const panel = page.locator('#propertiesPanel');
+  await dragWorld(page, -75, -12, 150, 22);
+  await expect(panel.locator('[data-property="construction"]')).toBeDisabled();
+  await page.keyboard.down('Shift');
+  await dragWorld(page, -75, 43, 150, 29);
+  await page.keyboard.up('Shift');
+  await expect(panel.locator('.property-heading')).toContainText('2 個');
+  await dragWorld(page, -75, -12, 150, 84);
+  await expect(panel.locator('.property-heading')).toContainText('3 個');
+  for (const name of ['Source (S1)', 'Destination (S2)']) await expect(panel.locator('.properties-sketch-ownership')).toContainText(name);
+  await expect(panel.locator('.properties-read-only')).toBeVisible();
+  await expect(panel.locator('input:enabled, select:enabled, button:enabled')).toHaveCount(0);
+  await page.keyboard.press('Delete');
+  expect(await state(page)).toEqual(before);
+  await dragWorld(page, 12, -10, -24, 80);
+  await expect(panel.locator('.property-heading')).toContainText('3 個');
+  await dragWorld(page, 0, 60, 0, 8);
+  const moved = await state(page);
+  expect(moved.points.slice(0, 2)).toEqual(before.points.slice(0, 2));
+  expect(moved.points.slice(2)).not.toEqual(before.points.slice(2));
+  await dragWorld(page, -75, -12, 150, 94);
+  const p = await position(page, 0, 0);
+  await page.mouse.dblclick(p.x, p.y);
+  expect((await state(page)).activeSketchId).toBe('S1');
+  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).lines).toEqual(['L1']);
+  await expect(panel.locator('[data-property="construction"]')).toBeEnabled();
+});
+
+test('overview rectangle skips hidden sketches and double-click preserves locks', async ({ page }) => {
+  const data = fixture('S2', true);
+  await setup(page, data);
+  await page.click('#finishSketchBtn');
+  await page.locator('.sketchVisibilityBtn[data-id="S2"]').click();
+  await page.evaluate(() => window.__jot2dTest.focusWorldForTest({ x: 0, y: 30 }, 3));
+  await dragWorld(page, -75, -12, 150, 84);
+  await expect(page.locator('#propertiesPanel .property-heading')).toContainText('2 個');
+  await expect(page.locator('.properties-sketch-ownership')).not.toContainText('Destination');
+  const p = await position(page, 0, 0);
+  await page.mouse.dblclick(p.x, p.y);
+  expect((await state(page)).activeSketchId).toBe('S1');
+  await expect(page.locator('#propertiesPanel [data-property="construction"]')).toBeDisabled();
+  await page.keyboard.press('Delete');
+  expect((await state(page)).lines).toHaveLength(2);
+});
+
 test('finish sketch restores full opacity without changing the dim preference or granting edit access', async ({ page }) => {
   const data = fixture();
   data.lines[0].appearance = { color: '#ff0000', lineWidth: 4 };

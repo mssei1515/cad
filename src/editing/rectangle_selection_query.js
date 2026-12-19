@@ -21,8 +21,10 @@
       for (const hatch of bundle.hatches || []) box = mergeBounds(box, resolvedLoopBounds(resolvedHatchBoundary(hatch)));
       return box;
     }
-    function read(rect, crossing) {
+    function read(rect, crossing, { overview = false } = {}) {
       const model = currentScope();
+      const selectable = overview ? isVisibleSketchElement : selectableSketchElement;
+      const inScope = item => overview || item.sketchId === activeSketchId();
       const nextPoints = [];
       const nextLines = [];
       const nextCircles = [];
@@ -34,37 +36,37 @@
       const nextHatches = [];
       const nextReferenceImages = [];
       for (const p of model.points) {
-        if (!selectableSketchElement(p)) continue;
+        if (!selectable(p)) continue;
         if (!isExplicitPoint(p) && !isReferencePoint(p)) continue;
         if (pointInRect(p, rect)) addUnique(nextPoints, p);
       }
       for (const line of model.lines) {
-        if (!selectableSketchElement(line)) continue;
+        if (!selectable(line)) continue;
         const selected = lineSelected(line, rect, crossing);
         if (selected) addUnique(nextLines, line);
       }
       for (const circle of model.circles) {
         if (!isVisibleSketchElement(circle)) continue;
-        if (!selectableSketchElement(circle)) continue;
+        if (!selectable(circle)) continue;
         const box = primitiveBBox(circle);
         const selected = boxSelected(box, rect, crossing);
         if (selected) addUnique(nextCircles, circle);
       }
       for (const arc of model.arcs) {
         if (!isVisibleSketchElement(arc)) continue;
-        if (!selectableSketchElement(arc)) continue;
+        if (!selectable(arc)) continue;
         const samples = arcSamplePoints(arc);
         const selected = samplesSelected(samples, rect, crossing);
         if (selected) addUnique(nextArcs, arc);
       }
       for (const spline of model.splines) {
-        if (!isVisibleSketchElement(spline) || !selectableSketchElement(spline)) continue;
+        if (!isVisibleSketchElement(spline) || !selectable(spline)) continue;
         const samples = window.SplineGeometry.flatten(spline.curve(), { tolerance: Math.max(0.1, 0.75 / viewScale()) }).map((entry) => entry.point);
         const selected = samplesSelected(samples, rect, crossing);
         if (selected) addUnique(nextSplines, spline);
       }
       for (const instance of model.blockInstances) {
-        if (!isEditableSketchId(instance.sketchId) || !isVisibleSketchId(instance.sketchId)) continue;
+        if ((!overview && !isEditableSketchId(instance.sketchId)) || !isVisibleSketchId(instance.sketchId)) continue;
         const bundle = blockProjectionBundle(instance);
         const box = bundleBounds(bundle);
         if (!box) continue;
@@ -72,7 +74,7 @@
         if (selected) addUnique(nextBlocks, instance);
       }
       for (const instance of model.geometryInstances || []) {
-        if (instance.sketchId !== activeSketchId() || !isVisibleSketchId(instance.sketchId)) continue;
+        if (!inScope(instance) || !isVisibleSketchId(instance.sketchId)) continue;
         const bundle = geometryInstanceBundle(instance);
         const visible = { ...bundle,
           points: bundle.points.filter(isVisibleSketchElement), lines: bundle.lines.filter(isVisibleSketchElement),
@@ -84,28 +86,28 @@
         if (box && boxSelected(box, rect, crossing)) addUnique(nextInstances, instance);
       }
       for (const annotation of model.annotations) {
-        if (annotation.sketchId !== activeSketchId() || !isVisibleValue(annotation.visible) || !isVisibleSketchId(annotation.sketchId)) continue;
+        if (!inScope(annotation) || !isVisibleValue(annotation.visible) || !isVisibleSketchId(annotation.sketchId)) continue;
         const box = annotationBounds(annotation);
         if (!box) continue;
         const selected = boxSelected(box, rect, crossing);
         if (selected) addUnique(nextAnnotations, annotation);
       }
       for (const hatch of model.hatches) {
-        if (hatch.sketchId !== activeSketchId() || !isVisibleValue(hatchAppearanceForDisplay(hatch).visible) || !isVisibleSketchId(hatch.sketchId)) continue;
+        if (!inScope(hatch) || !isVisibleValue(hatchAppearanceForDisplay(hatch).visible) || !isVisibleSketchId(hatch.sketchId)) continue;
         const box = resolvedLoopBounds(resolvedHatchBoundary(hatch));
         if (!box) continue;
         const selected = boxSelected(box, rect, crossing);
         if (selected) addUnique(nextHatches, hatch);
       }
       for (const image of model.referenceImages) {
-        if (image.sketchId !== activeSketchId() || !isVisibleValue(image.visible) || !isVisibleSketchId(image.sketchId)) continue;
+        if (!inScope(image) || !isVisibleValue(image.visible) || !isVisibleSketchId(image.sketchId)) continue;
         const box = referenceImageBounds(image);
         const selected = boxSelected(box, rect, crossing);
         if (selected) addUnique(nextReferenceImages, image);
       }
   
       const dimensions = (model.constraints || []).filter(constraint => {
-        const box = dimensionSelectionBounds(constraint);
+        const box = overview ? dimensionSelectionBounds(constraint, { includeInactive: true }) : dimensionSelectionBounds(constraint);
         return box && (boxSelected(box, rect, crossing));
       });
       return { points: nextPoints, lines: nextLines, circles: nextCircles, arcs: nextArcs, splines: nextSplines, blockInstances: nextBlocks, geometryInstances: nextInstances, annotations: nextAnnotations, hatches: nextHatches, referenceImages: nextReferenceImages, dimensionConstraints: dimensions };

@@ -2,6 +2,9 @@
 (function () {
   "use strict";
   const { Point, Line, Circle, Arc, Spline } = window.GeometrySolver;
+  const rectangleCategories = { points: "point", lines: "line", circles: "circle", arcs: "arc", splines: "spline",
+    blockInstances: "block", geometryInstances: "instance", annotations: "annotation", hatches: "hatch",
+    referenceImages: "image", dimensionConstraints: "constraint" };
 
   function create() {
     const state = {
@@ -37,11 +40,15 @@
     }
     function clearTreeSelection() { state.sketchId = null; state.inspection = null; }
     function inspectionContains(item) {
-      return Boolean(item && state.inspection?.targets.some(target => target.item === item));
+      if (!item || !state.inspection) return false;
+      return state.inspection.items?.has(item) ?? state.inspection.targets.some(target => target.item === item);
     }
-    function selectInspection({ item, category, kind }, sketchId, additive = false) {
-      const target = { item, category, kind: kind || (["point", "line", "circle", "arc", "spline"].includes(category)
+    function inspectionTarget({ item, category, kind }) {
+      return { item, category, kind: kind || (["point", "line", "circle", "arc", "spline"].includes(category)
         ? "geometry" : ({ image: "referenceImage", instance: "geometryInstance" }[category] || category)) };
+    }
+    function selectInspection(entry, sketchId, additive = false) {
+      const target = inspectionTarget(entry);
       const previous = state.inspection;
       if (additive && ((previous && previous.sketchId !== sketchId) || selectedElementCount() > 0 || state.constraint)) return false;
       const targets = additive && previous?.sketchId === sketchId && target.category !== "constraint"
@@ -94,7 +101,7 @@
 
     function applyRectangle(candidates, additive = false) {
       clearTreeSelection();
-      for (const field of ["points", "lines", "circles", "arcs", "splines", "blockInstances", "geometryInstances", "annotations", "hatches", "referenceImages", "dimensionConstraints"]) {
+      for (const field of Object.keys(rectangleCategories)) {
         const next = additive ? [...state[field]] : [];
         for (const item of candidates[field] || []) if (item && !next.includes(item)) next.push(item);
         state[field] = next;
@@ -102,6 +109,22 @@
       state.arcEndpoint = null;
       state.arcEndpointPair = null;
       state.constraint = null;
+    }
+
+    function inspectRectangle(candidates, additive = false) {
+      const targets = additive && state.inspection ? [...state.inspection.targets] : [];
+      const items = new Set(targets.map(target => target.item));
+      for (const [field, category] of Object.entries(rectangleCategories)) {
+        for (const item of candidates[field] || []) {
+          if (!item || items.has(item)) continue;
+          items.add(item);
+          targets.push(inspectionTarget({ item, category }));
+        }
+      }
+      clear();
+      if (!targets.length) return;
+      const sketchId = targets[0].item.sketchId;
+      state.inspection = { sketchId: targets.every(target => target.item.sketchId === sketchId) ? sketchId : null, targets, items };
     }
 
     function selectedGeometryItems() {
@@ -404,7 +427,7 @@
     // Read views retain geometry identity. Mutations go through this instance's API.
     const api = {
       toggleDimensionConstraint: item => { if (!item) return; clearTreeSelection(); state.constraint = null; const index = state.dimensionConstraints.indexOf(item); if (index < 0) state.dimensionConstraints.push(item); else state.dimensionConstraints.splice(index, 1); },
-      inspectionContains, selectInspection, selectedDragPoints, selectedElementCount, set, clear, append, removeAt, toggleById, applyRectangle, applyClipboard, discardDeletedGeometry, discardDeletedConstraints,
+      inspectionContains, selectInspection, inspectRectangle, selectedDragPoints, selectedElementCount, set, clear, append, removeAt, toggleById, applyRectangle, applyClipboard, discardDeletedGeometry, discardDeletedConstraints,
       selectedGeometryItems, appearanceSelectionTarget, setGeometrySelection, applyOffsetSelection, applyConstraintTargets, currentConstraintTargets,
       hasPrimaryCanvasSelection, effectiveSelectedConstraint, selectedPrimitives,
       togglePointSelection, toggleLineSelection, toggleCircleSelection, toggleArcSelection,
@@ -423,7 +446,10 @@
         ...canvasSelection.dimensionConstraints, canvasSelection.constraint, canvasSelection.arcEndpoint?.arc].filter(Boolean);
     }
 
-    function selectionSketchId() { return selectionItems()[0]?.sketchId || canvasSelection.inspection?.sketchId || null; }
+    function selectionSketchId() {
+      if (canvasSelection.inspection?.sketchId === null) return null;
+      return selectionItems()[0]?.sketchId || canvasSelection.inspection?.sketchId || null;
+    }
     return Object.freeze({ selectionItems, selectionSketchId });
   }
   window.CanvasSelection = Object.freeze({ create, createScopeQuery });

@@ -11,6 +11,24 @@ for (const file of ["src/geometry/geometry_kernel.js", "src/geometry/spline_geom
 const { Point, Line, Circle, Arc } = sandbox.window.GeometrySolver;
 const create = sandbox.window.CanvasSelection.create;
 
+test('overview rectangle keeps mixed owners in inspection only and deduplicates additions', () => {
+  const selection = create();
+  const scope = sandbox.window.CanvasSelection.createScopeQuery({ canvasSelection: selection, selectedGeometryItems: selection.selectedGeometryItems });
+  const line = { id: 'L1', sketchId: 'S1' }, dimension = { sketchId: 'S1' }, image = { id: 'IMG1', sketchId: 'S2' };
+  selection.append('lines', line);
+  selection.inspectRectangle({ lines: [line], dimensionConstraints: [dimension] });
+  assert.equal(scope.selectionSketchId(), 'S1');
+  assert.equal(selection.selectedElementCount(), 0);
+  assert.equal(selection.sketchTreeObjectSelected('constraint', { constraint: dimension }), true);
+  selection.inspectRectangle({ lines: [line], referenceImages: [image] }, true);
+  assert.equal(scope.selectionSketchId(), null);
+  assert.equal(selection.selectedElementCount(), 0);
+  assert.equal(selection.inspectionContains(image), true);
+  assert.deepEqual(Array.from(selection.inspection.targets, target => target.kind), ['geometry', 'constraint', 'referenceImage']);
+  selection.inspectRectangle({});
+  assert.equal(selection.hasSelection(), false);
+});
+
 test('Tree inspection selection matches category and identity or stable ID without changing inspection state', () => {
  const selection = create(), item = { id: 'H1' }, point = { id: 'P1' }, constraint = { id: 'K1' };
  const inspection = { targets: [{ category: 'hatch', item }, { category: 'constraint', item: point }, { category: 'constraint', item: constraint }] };
