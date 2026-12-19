@@ -2212,7 +2212,7 @@ test("application language defaults to Japanese and persists the full UI selecti
   await expect(page.locator('#sketchConstructionPropertyVisible option')).toHaveText(["Default (Visible)", "Visible", "Hidden"]);
   await expect(page.locator('#sketchConstructionPropertyLineType option')).toHaveText(["Default (Dash-dot)", "Solid", "Dashed", "Dash-dot", "Dash-dot-dot", "Dotted"]);
   await expect(page.locator('#sketchDimensionVisible option')).toHaveText(["Default (Visible)", "Visible", "Hidden"]);
-  await expect(page.locator("#sketchDimensionColor")).toHaveAttribute("placeholder", "Default (#64748b)");
+  await expect(page.locator("#sketchDimensionColor")).toHaveAttribute("placeholder", "Default (#000000)");
   await expect(page.locator("#sketchDimensionPrefix")).toHaveAttribute("placeholder", "Default (Empty)");
   await openParameterDialog(page);
   expect(await page.locator("#parametersDialog thead th").allTextContents()).toEqual([
@@ -2308,11 +2308,11 @@ test("Document owns appearance defaults while only non-root Sketches expose comp
   const initialDefaults = await page.evaluate(() => window.__jot2dTest.serializedModelForTest());
   expect(initialDefaults.defaultAppearance).toEqual({ visible: true, color: "#111827", lineType: "solid", lineWidth: 2 });
   expect(initialDefaults.defaultConstructionAppearance).toEqual({
-    visible: true, color: "#64748b", lineType: "dashdot", lineWidth: 1, endpointOverhang: true, endpointMarkers: true,
+    visible: true, color: "#000000", lineType: "dashdot", lineWidth: 1, endpointOverhang: true, endpointMarkers: false,
   });
   expect(initialDefaults.defaultDimensionAppearance).toEqual({
     visible: true,
-    color: "#64748b",
+    color: "#000000",
     lineWidth: 1.2,
     precision: null,
     prefix: "",
@@ -2329,6 +2329,9 @@ test("Document owns appearance defaults while only non-root Sketches expose comp
 
   await openDocumentSettings(page);
   await expect(page.locator("#documentSettingsDialog h3")).toHaveText(["一般外観", "補助線外観", "共通端末記号（寸法・引出線）", "注記の外観", "寸法外観"]);
+  await expect(page.locator("#documentConstructionPropertyColor")).toHaveValue("#000000");
+  await expect(page.locator("#documentConstructionPropertyEndpointMarkers")).toHaveValue("false");
+  await expect(page.locator("#documentDimensionColor")).toHaveValue("#000000");
   await page.locator("#documentPropertyColor").fill("#2563eb");
   await page.locator("#documentPropertyColor").blur();
   await page.locator("#documentConstructionPropertyColor").fill("#dc2626");
@@ -2346,7 +2349,7 @@ test("Document owns appearance defaults while only non-root Sketches expose comp
   }));
   expect((await page.evaluate(() => window.__jot2dTest.appearanceStateForTest("line", "L1"))).effective.color).toBe("#2563eb");
   await page.click("#undoBtn");
-  expect((await page.evaluate(() => window.__jot2dTest.serializedModelForTest())).defaultDimensionAppearance.color).toBe("#64748b");
+  expect((await page.evaluate(() => window.__jot2dTest.serializedModelForTest())).defaultDimensionAppearance.color).toBe("#000000");
   await page.click("#redoBtn");
   expect((await page.evaluate(() => window.__jot2dTest.serializedModelForTest())).defaultDimensionAppearance.color).toBe("#0e7490");
 
@@ -3461,13 +3464,13 @@ test("unified canvas exposes dimensions from every visible sketch", async ({ pag
   const hiddenSketchFixture = await page.evaluate(() => window.__jot2dTest.serializedModelForTest());
   hiddenSketchFixture.sketches.find(sketch => sketch.id === "S2").appearance.visible = false;
   await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data, "hidden-sketch.jot2d"), hiddenSketchFixture);
-  expect(await page.evaluate(() => window.__jot2dTest.drawnDimensionColorsForTest())).toEqual(["#64748b"]);
+  expect(await page.evaluate(() => window.__jot2dTest.drawnDimensionColorsForTest())).toEqual(["#000000"]);
   await page.locator("#constraintStatusViewBtn").click();
-  expect(await page.evaluate(() => window.__jot2dTest.drawnDimensionColorsForTest())).toEqual(["#64748b"]);
+  expect(await page.evaluate(() => window.__jot2dTest.drawnDimensionColorsForTest())).toEqual(["#000000"]);
   await page.locator(".app-menu > summary").nth(2).click();
   await page.locator("#viewShowHiddenElementsInput").check();
   await page.locator(".app-menu > summary").nth(2).click();
-  expect(new Set(await page.evaluate(() => window.__jot2dTest.drawnDimensionColorsForTest()))).toEqual(new Set(["#64748b", "#cbd5e1"]));
+  expect(new Set(await page.evaluate(() => window.__jot2dTest.drawnDimensionColorsForTest()))).toEqual(new Set(["#000000", "#cbd5e1"]));
   await page.locator("#constraintStatusViewBtn").click();
 });
 
