@@ -1358,7 +1358,7 @@ test("workspace integrates background-blurred compact Object groups into Sketch 
     };
   });
   expect(sketchTree).toEqual({
-    rowHeight: 19,
+    rowHeight: 26,
     rowDisplay: "grid",
     gutterDisplay: "grid",
     segmentCount: 2,

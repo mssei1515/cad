@@ -106,7 +106,28 @@
       return true;
     }
 
-    return Object.freeze({ createSketch, activate: setActiveSketch, rename: renameSketch, toggleLock, toggleVisibility: toggleSketchVisibility });
+    function reorder(id, targetId, after) {
+      const source = sketchById(id), target = sketchById(targetId);
+      if (!source || !target || source === target || isRootSketch(source) || source.parentSketchId !== target.parentSketchId) return false;
+      const siblings = childSketchesOf(source.parentSketchId);
+      const from = siblings.indexOf(source);
+      const to = siblings.indexOf(target) + Number(after) - Number(from < siblings.indexOf(target));
+      if (from === to) return false;
+      siblings.splice(from, 1);
+      siblings.splice(to, 0, source);
+      // Replace only sibling slots. Descendants stay attached by parentSketchId.
+      const { sketches } = currentScope();
+      let index = 0;
+      sketches.forEach((item, slot) => {
+        if (item.parentSketchId === source.parentSketchId) sketches[slot] = siblings[index++];
+      });
+      updateUI();
+      draw();
+      recordHistory(applicationText("スケッチの並べ替え", "Reorder sketches"));
+      return true;
+    }
+
+    return Object.freeze({ createSketch, activate: setActiveSketch, rename: renameSketch, reorder, toggleLock, toggleVisibility: toggleSketchVisibility });
   }
   // Editing permission stays in SketchContext; this boundary handles refusal feedback and cleanup.
   function createEditAccess({ activeSketchId, canEditSketch, sketchById, selectionItems, elementSketchId,

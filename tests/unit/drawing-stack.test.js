@@ -3,7 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
-const sandbox = { window: {} }; vm.createContext(sandbox);
+const sandbox = { window: { Appearance: {} } }; vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../../src/document/sketch_hierarchy.js"), "utf8"), sandbox);
 for (const file of ["src/geometry/geometry_kernel.js", "src/geometry/spline_geometry.js", "src/solver/constraint_solver.js", "src/document/drawing_order.js", "src/rendering/drawing_stack.js"]) vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../..", file), "utf8"), sandbox, { filename: file });
 const { Line, Point } = sandbox.window.GeometrySolver;
 const line = (id, sketchId, drawingOrder) => Object.assign(new Line(id, new Point(id + "a", 0, 0), new Point(id + "b", 10, 0)), { sketchId, drawingOrder });
@@ -52,4 +53,11 @@ test("hidden hatch appearance is excluded and equal owner order retains hatch-fi
   model.lines.push(line("L1", "S1", 0));
   const { stack } = create(model);
   assert.deepEqual(Array.from(stack.drawingStackEntries(), entry => entry.item.id), ["visible", "L1"]);
+});
+test("sibling subtrees paint bottom up, with descendants above parents even when created later", () => {
+  const model = scope();
+  model.sketches = ["A", "B", "C", "D", "E", "F"].map((id, i) => ({ id, parentSketchId: [null, null, "A", "B", "A", "C"][i] }));
+  model.lines = model.sketches.map(({ id }) => line(id, id, 0));
+  const { stack } = create(model);
+  assert.deepEqual(Array.from(stack.drawingStackEntries(), e => e.item.id), ["B", "D", "A", "E", "C", "F"]);
 });

@@ -35,7 +35,7 @@
       currentScope: viewScope, ensureSketchState, isRootSketch, activeSketchId, applicationText, escapeHtml,
       objects, selectedSketchId: () => canvasSelection.sketchId, moveState: () => moveCommand.state(),
       sketchHasSolveError, referenceConstraintErrorCountForSketch, constraintDuplicateCountForSketch,
-      actions: { finish,
+      actions: { finish, reorder: controllerOptions.reorderSketch,
         click: event => controller.click(event), doubleClick: event => controller.doubleClick(event),
         keyDown: event => controller.keyDown(event), pointerOver: event => controller.pointerOver(event), pointerOut: event => controller.pointerOut(event),
         leave: () => controller.leave() },

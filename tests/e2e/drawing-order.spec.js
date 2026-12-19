@@ -16,6 +16,22 @@ async function canvasPixel(page, client) {
   }, client);
 }
 
+test("moving a sibling above an opaque hatch reveals its line in overview", async ({ page }) => {
+  const { centerClient, boundaryClient } = await page.evaluate(() => window.__jot2dTest.resetForDrawingOrderTest());
+  await page.locator("#finishSketchBtn").click();
+  // The S2 line crosses the S1 fill at (60, 65), with center at y=40 and boundary at y=0.
+  const point = { x: centerClient.x, y: boundaryClient.y + (centerClient.y - boundaryClient.y) * 65 / 40 };
+  const hidden = await canvasPixel(page, point);
+  expect(hidden[2]).toBeGreaterThan(hidden[0]);
+  await page.locator('[data-paper-id="S1"] > .sketch-grip').dragTo(page.locator('.sketch-item[data-id="S2"]'), {
+    targetPosition: { x: 85, y: 22 },
+  });
+  await page.mouse.move(1, 1);
+  expect(await canvasPixel(page, point)).not.toEqual(hidden);
+  await page.keyboard.press("Control+z");
+  expect(await canvasPixel(page, point)).toEqual(hidden);
+});
+
 test("reorders lines, hatches, blocks, and derived instances only within the active Sketch", async ({ page }) => {
   const fixture = await page.evaluate(() => window.__jot2dTest.resetForDrawingOrderTest());
   let state = await page.evaluate(() => window.__jot2dTest.drawingOrderStateForTest());

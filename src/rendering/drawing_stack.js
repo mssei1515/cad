@@ -26,7 +26,9 @@
       append("circle", allGeometryCircles(), isVisibleSketchElement);
       append("arc", allGeometryArcs(), isVisibleSketchElement);
       append("spline", allGeometrySplines(), isVisibleSketchElement);
-      const sketchIndex = new Map(model.sketches.map((sketch, index) => [String(sketch.id), index]));
+      // Paint parents first and visit sibling subtrees from the bottom of the tree up.
+      const backToFront = window.SketchHierarchy.orderedSketches([...model.sketches].reverse());
+      const sketchIndex = new Map(backToFront.map((sketch, index) => [String(sketch.id), index]));
       const activeId = String(activeSketchId());
       for (const entry of entries) {
         const sketchId = String(entry.owner.sketchId);
