@@ -121,7 +121,36 @@
         geometryInstanceTypeLabel: feedback.geometryInstanceTypeLabel, hatchPatternTypeLabel: feedback.hatchPatternTypeLabel,
       } });
     }
-    return Object.freeze({ reset, editing: Object.freeze({ ...editing, createDeletionForEditing, createTreeForEditing, createTreeForPresentation }) });
+    function withDrawingSketch(tool, start) {
+      if (!sketches.isOverview()) return start();
+      return chooseDrawingSketch(tool, start);
+    }
+    async function chooseDrawingSketch(tool, start) {
+      const root = sketches.activeSketch();
+      const items = sketches.sketchTreeRows().filter(({ sketch }) => !sketches.isRootSketch(sketch))
+        .map(({ sketch, depth }) => ({
+          value: sketch.id, label: sketch.name, depth: Math.max(0, depth - 1), disabled: sketch.locked,
+          detail: sketch.locked ? applicationText("ロック中", "Locked")
+            : sketch.visible === false ? applicationText("選択時に表示", "Will be shown") : "",
+        }));
+      const target = await presentation.requestChoice({
+        title: applicationText("作図先を選択", "Choose a drawing sketch"),
+        message: applicationText(`スケッチを選ぶと「${tool}」を開始します。`, `Choose a sketch to start ${tool}.`),
+        items, choices: [{ value: true, label: applicationText("＋ 新規スケッチ", "+ New sketch") }],
+        cancelLabel: applicationText("キャンセル", "Cancel"),
+      });
+      // 選択中に図面やブロックの編集範囲が切り替わった場合は、元の操作を再開しない。
+      if (target === null || sketches.activeSketch() !== root) return;
+      if (target === true) {
+        editing.command.createSketch();
+      } else {
+        const sketch = sketches.sketchById(target);
+        if (!sketch || sketch.locked || sketches.isRootSketch(sketch)) return;
+        editing.command.activate(target);
+      }
+      if (access.canCreateInActiveSketch()) return start();
+    }
+    return Object.freeze({ reset, editing: Object.freeze({ ...editing, withDrawingSketch, createDeletionForEditing, createTreeForEditing, createTreeForPresentation }) });
   }
   // Keep navigation references with their factories; publish only successful constructions.
   function prepareNavigation() {

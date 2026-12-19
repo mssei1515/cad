@@ -71,13 +71,17 @@
     }
     return Object.freeze({ update });
   }
-  function createBinding({ document, drawOperationLifecycle, startCenterlineCommand, startCircleCenterCrossCommand, startSketchProjectionCommand, startGeometryInstanceCommand, constructionCommand, filletCommand, startBlockCreation, offsetCommand, beginSplineCreation, startHatchCreation }) {
+  function drawingHandler(button, handler, withDrawingSketch) {
+    if (!withDrawingSketch) return handler;
+    return event => withDrawingSketch(button.getAttribute("aria-label") || button.title, () => handler.call(button, event));
+  }
+  function createBinding({ document, withDrawingSketch, drawOperationLifecycle, startCenterlineCommand, startCircleCenterCrossCommand, startSketchProjectionCommand, startGeometryInstanceCommand, constructionCommand, filletCommand, startBlockCreation, offsetCommand, beginSplineCreation, startHatchCreation }) {
     let bound = false;
     const removers = [];
     function listen(id, readHandler, optional = false) {
       const button = document.getElementById(id);
       if (optional && button == null) return;
-      const handler = readHandler();
+      const handler = id === "toolSelect" ? readHandler() : drawingHandler(button, readHandler(), withDrawingSketch);
       button.addEventListener("click", handler);
       removers.push(() => button.removeEventListener("click", handler));
     }
@@ -119,7 +123,7 @@
   }
 
   // Bind editing controls independently of drawing-tool registration.
-  function createEditingBinding({ document, undo, redo, toggleVisibility, isGeometryMode, deleteSelection, updateUI, draw, annotation }) {
+  function createEditingBinding({ document, withDrawingSketch, undo, redo, toggleVisibility, isGeometryMode, deleteSelection, updateUI, draw, annotation }) {
     let bound = false;
     const removers = [];
     function bind() {
@@ -138,9 +142,10 @@
         }],
         ["annotationTextBtn", () => annotation.start()],
       ];
-      for (const [id, handler] of handlers) {
+      for (const [id, action] of handlers) {
         const button = document.getElementById(id);
         if (!button) continue;
+        const handler = id === "annotationTextBtn" ? drawingHandler(button, action, withDrawingSketch) : action;
         button.addEventListener("click", handler);
         removers.push(() => button.removeEventListener("click", handler));
       }

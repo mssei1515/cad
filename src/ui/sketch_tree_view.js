@@ -173,6 +173,17 @@
       const target = model.sketches.find(sketch => sketch.id === activeSketchId());
       const overview = isRootSketch(target);
       const moving = moveState();
+      const status = document.getElementById("drawingSketchStatus");
+      if (status) {
+        const state = overview ? "overview" : target?.locked ? "locked" : "editing";
+        const label = overview ? applicationText("作図先なし", "No drawing sketch")
+          : `${target?.locked ? applicationText("ロック中", "Locked") : applicationText("作図先", "Drawing in")}　${target?.name || "—"}`;
+        if (status.dataset.state !== state) status.dataset.state = state;
+        if (status.textContent !== label) {
+          status.textContent = label;
+          status.title = label;
+        }
+      }
       if (activeLabel) {
         activeLabel.textContent = overview ? applicationText("全体表示", "Overview")
           : `${applicationText("編集中", "Editing")}: ${target?.name || "—"}${target?.locked ? applicationText("（ロック中）", " (locked)") : ""}`;
