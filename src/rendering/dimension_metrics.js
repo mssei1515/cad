@@ -22,9 +22,9 @@
       };
     }
 
-    function dimensionTextWidth(label, appearance = DEFAULT_DIMENSION_APPEARANCE, expressionMark = false) {
+    function dimensionTextWidth(label, appearance = DEFAULT_DIMENSION_APPEARANCE, expressionMark = false, cacheOwner = null) {
       const resolved = normalizeDimensionAppearance(appearance, { partial: false });
-      return dimensionTextWidthFromResolved(label, resolved, null, expressionMark);
+      return dimensionTextWidthFromResolved(label, resolved, cacheOwner, expressionMark);
     }
 
     function dimensionTextWidthFromResolved(label, resolved, cacheOwner = null, expressionMark = false) {

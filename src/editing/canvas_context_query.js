@@ -24,7 +24,7 @@
     const acceptsSketch = selectionScope?.sketch || isEditableSketchId;
     const acceptsElement = selectionScope?.element || isEditableSketchElement;
     const { blockProjectionBundle, geometryInstanceBundle } = projections;
-    const { targetFromConstraint, defaultDimensionForTarget, effectiveDimensionAppearance, dimensionLayout } = dimensions;
+    const { targetFromConstraint, defaultDimensionForTarget, effectiveDimensionAppearance, dimensionLayout, hitAngleDimension } = dimensions;
     const { canvasContextAnnotationHit } = annotations;
     const { resolvedHatchBoundary, hatchAppearanceForDisplay, hatchContainsSelectablePoint } = hatches;
     function canvasContextBlockHitDistance(instance, pointer) {
@@ -159,9 +159,15 @@
         const target = targetFromConstraint(constraint);
         if (!target) return;
         const dimension = constraint.dimension || defaultDimensionForTarget(target);
-        if (!isVisibleValue(effectiveDimensionAppearance(dimension, constraintSketchId(constraint)).visible)) return;
-        const layout = dimensionLayout(target, dimension);
+        const appearance = effectiveDimensionAppearance(dimension, constraintSketchId(constraint));
+        if (!isVisibleValue(appearance.visible)) return;
+        const layout = dimensionLayout(target, dimension, appearance);
         if (!layout) return;
+        if (target.kind === "angle") {
+          const hit = hitAngleDimension(pointer.x, pointer.y, constraint, target, dimension, layout, appearance);
+          if (hit) push({ kind: "dimension", item: constraint, hit: { constraint, target, dimension, part: hit.part } }, hit.distance, index);
+          return;
+        }
         const labelDistance = hypot2(pointer.x - layout.text.x, pointer.y - layout.text.y);
         const lineDistance = distancePointToSegmentPoints(pointer.x, pointer.y, layout.hitA, layout.hitB);
         const labelHit = labelDistance <= dimensionThreshold * 2.2;

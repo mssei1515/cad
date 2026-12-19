@@ -36,6 +36,7 @@ test('radius labels anchor at the pointer and angle labels tolerate unresolved p
   assert.deepEqual([radius.constraint.dimension.x, radius.constraint.dimension.y, radius.constraint.dimension.labelX], [4, 6, 4]);
   const angle = fixture('angle', 'label'); angle.begin(); angle.state.angleResult = null; angle.command.update({ x: 4, y: 6 }); assert.equal(angle.constraint.dimension, undefined);
   angle.state.angleResult = { radial: 9 }; angle.command.update({ x: 4, y: 6 }); assert.equal(angle.constraint.dimension.display.text, 'kept');
+  assert.equal(angle.events.includes('sync'), false);
   angle.events.length = 0; angle.command.finish({ pointerId: 3 }); assert.equal(angle.events.includes('ui'), true); assert.equal(angle.events.includes('input'), false);
 });
 test('parallel group drag preserves selection and commits one history entry', () => {

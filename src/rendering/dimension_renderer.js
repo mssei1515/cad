@@ -4,7 +4,7 @@
   const { DEFAULT_DIMENSION_APPEARANCE } = window.Appearance;
   const { DIMENSION_EXPRESSION_MARK_WIDTH_FACTOR, DIMENSION_EXPRESSION_MARK_GAP_FACTOR } = window.DimensionMetrics;
   function create({ ctx, viewport, metrics, canvasThemeColor, onExpressionMark }) {
-    const { dimensionStrokeWidth, dimensionMillimetersToWorld, dimensionTextDrawingMetrics } = metrics;
+    const { dimensionStrokeWidth, dimensionTextDrawingMetrics } = metrics;
     const drawDimensionTerminator = window.TerminatorRenderer.create({ ctx, viewport, metrics }).draw;
     function drawLinear({ layout, renderPlan, arcExtension, appearance, label, preview = false, highlighted = false, editState = null, colorOverride = null, expressionMark = false }) {
       const { points, text, textAngle } = layout;
@@ -58,7 +58,7 @@
       ctx.restore();
     }
 
-    function drawAngle({ layout, extensions, outside, arcExtension, appearance, label, preview = false, highlighted = false, editState = null, colorOverride = null, expressionMark = false }) {
+    function drawAngle({ layout, extensions, outside, arcStart, arcEnd, wingSweep, appearance, label, preview = false, highlighted = false, editState = null, colorOverride = null, expressionMark = false }) {
       const { vertex, radius, start, end, signed, text, textAngle } = layout;
       ctx.save();
       const color = canvasThemeColor(preview || highlighted ? "#2563eb" : colorOverride || appearance.color);
@@ -76,13 +76,21 @@
       ctx.stroke();
       const sweepDirection = signed < 0 ? -1 : 1;
       ctx.beginPath();
-      ctx.arc(vertex.x, vertex.y, radius, start - sweepDirection * arcExtension, end + sweepDirection * arcExtension, signed < 0);
+      if (outside) {
+        // 矢羽の間だけ弦を通し、矢印の後ろから再び円弧に沿わせる。
+        ctx.arc(vertex.x, vertex.y, radius, arcStart, start - wingSweep, signed < 0);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.arc(vertex.x, vertex.y, radius, start, end, signed < 0);
+        ctx.lineTo(vertex.x + Math.cos(end + wingSweep) * radius, vertex.y + Math.sin(end + wingSweep) * radius);
+        ctx.arc(vertex.x, vertex.y, radius, end + wingSweep, arcEnd, signed < 0);
+      } else {
+        ctx.arc(vertex.x, vertex.y, radius, arcStart, arcEnd, signed < 0);
+      }
       ctx.stroke();
       ctx.setLineDash([]);
-      const firstDirection = { x: Math.cos(start + (signed < 0 ? -Math.PI / 2 : Math.PI / 2)), y: Math.sin(start + (signed < 0 ? -Math.PI / 2 : Math.PI / 2)) };
-      const secondDirection = { x: Math.cos(end + (signed < 0 ? Math.PI / 2 : -Math.PI / 2)), y: Math.sin(end + (signed < 0 ? Math.PI / 2 : -Math.PI / 2)) };
-      drawDimensionTerminator(p1, outside ? { x: -firstDirection.x, y: -firstDirection.y } : firstDirection, appearance);
-      drawDimensionTerminator(p2, outside ? { x: -secondDirection.x, y: -secondDirection.y } : secondDirection, appearance);
+      const turn = sweepDirection * (outside ? -1 : 1) * Math.PI / 2 - wingSweep / 2;
+      drawDimensionTerminator(p1, { x: Math.cos(start + turn), y: Math.sin(start + turn) }, appearance);
+      drawDimensionTerminator(p2, { x: Math.cos(end - turn), y: Math.sin(end - turn) }, appearance);
       drawDimensionLabel(label, text, textAngle, editState, appearance, expressionMark);
       ctx.restore();
     }

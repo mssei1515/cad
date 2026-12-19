@@ -423,33 +423,23 @@
         y: afterRadiusMoveBasis.arcPoint.y - afterTranslationBasis.arcPoint.y,
       };
       let repeatedlyDraggedDimension = movedDimension;
-      const dragOffsets = angleDimensionLabelOffsets(target, repeatedlyDraggedDimension);
-      let repeatedDragOffsetError = 0;
-      let repeatedDragRadialPointerError = 0;
-      for (let index = 0; index < 8; index++) {
+      let repeatedDragRadiusError = 0;
+      let repeatedDragPositionError = 0;
+      for (const degrees of [20, 70, -15, 110, 90, 0, -30, 120]) {
         const currentLayout = angleDimensionLayout(target, repeatedlyDraggedDimension);
+        const angle = degrees * Math.PI / 180;
+        const { vertex, radius } = afterRadiusMove;
         const pointer = {
-          x: currentLayout.text.x + (index % 2 === 0 ? 13 : -9),
-          y: currentLayout.text.y + (index % 3 === 0 ? 8 : -6),
+          x: vertex.x + Math.cos(angle) * (radius + 12),
+          y: vertex.y + Math.sin(angle) * (radius + 12),
         };
         repeatedlyDraggedDimension = angleDimensionFromLabelPoint(
-          target,
-          pointer,
-          angleDimensionLabelOffsets(target, repeatedlyDraggedDimension),
+          target, pointer, repeatedlyDraggedDimension, currentLayout.text,
         );
-        const nextOffsets = angleDimensionLabelOffsets(target, repeatedlyDraggedDimension);
         const nextLayout = angleDimensionLayout(target, repeatedlyDraggedDimension);
-        const nextBasis = angleDimensionLabelBasis(target, repeatedlyDraggedDimension);
-        repeatedDragOffsetError = Math.max(
-          repeatedDragOffsetError,
-          hypot2(nextOffsets.radial - dragOffsets.radial, nextOffsets.tangent - dragOffsets.tangent),
-        );
-        repeatedDragRadialPointerError = Math.max(
-          repeatedDragRadialPointerError,
-          Math.abs(
-            (nextLayout.text.x - pointer.x) * nextBasis.radial.x +
-            (nextLayout.text.y - pointer.y) * nextBasis.radial.y,
-          ),
+        repeatedDragRadiusError = Math.max(repeatedDragRadiusError, Math.abs(nextLayout.radius - radius));
+        repeatedDragPositionError = Math.max(repeatedDragPositionError,
+          hypot2(nextLayout.text.x - vertex.x - radius * Math.cos(angle), nextLayout.text.y - vertex.y - radius * Math.sin(angle)),
         );
       }
       const serialized = serializeDimension(repeatedlyDraggedDimension, target);
@@ -460,8 +450,9 @@
         labelTranslationError,
         arcTranslationError,
         radiusFollowError: hypot2(labelRadiusDelta.x - arcRadiusDelta.x, labelRadiusDelta.y - arcRadiusDelta.y),
-        repeatedDragOffsetError,
-        repeatedDragRadialPointerError,
+        repeatedDragRadiusError,
+        repeatedDragPositionError,
+        serializedArcLength: serialized.labelOffsetU,
         serializedRelativeOffsets: Number.isFinite(serialized.angleLabelOffsetR) && Number.isFinite(serialized.angleLabelOffsetT),
         serializedPlacementVersion: serialized.angleLabelPlacementVersion,
         serializedLegacyCoordinates: Object.hasOwn(serialized, "labelX") || Object.hasOwn(serialized, "labelY"),

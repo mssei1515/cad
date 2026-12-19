@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { Line, Circle, Arc, hypot2 } = window.GeometrySolver;
-  const { lineUnit, lineNormal, circlePointAtAngle, projectPointToLine, projectPointToSegmentPoint, distancePointToSegmentPoints, lineIntersection } = window.GeometryKernel;
+  const { lineUnit, lineNormal, circlePointAtAngle, projectPointToLine, projectPointToSegmentPoint, distancePointToSegmentPoints, lineIntersection, normalizeAngleSigned } = window.GeometryKernel;
   const { angleDimensionAngles } = window.DimensionQueries;
   function create({ viewport }) {
     function targetDirection(target) {
@@ -252,17 +252,7 @@
 
     function dimensionWithLabelAt(target, dimension, labelPoint) {
       if (!target || !dimension || !labelPoint) return dimension;
-      if (target.kind === "angle") {
-        const next = { ...dimension };
-        const basis = angleDimensionLabelBasis(target, next);
-        if (!basis) return next;
-        const dx = labelPoint.x - basis.arcPoint.x;
-        const dy = labelPoint.y - basis.arcPoint.y;
-        return setAngleDimensionLabelOffsets(next, {
-          radial: dx * basis.radial.x + dy * basis.radial.y,
-          tangent: dx * basis.tangent.x + dy * basis.tangent.y,
-        });
-      }
+      if (target.kind === "angle") return angleDimensionFromLabelPoint(target, labelPoint, dimension) || dimension;
       const anchor = dimensionAnchor(target, dimension);
       const basisTarget = { ...target, dimensionAxis: storedDimensionAxis(target, dimension) };
       const radial = target.kind === "radius" || target.kind === "diameter" || target.kind === "radius-difference" || (target.kind === "offset-distance" && !(target.source instanceof Line));
@@ -275,23 +265,25 @@
       return { ...dimension, labelOffsetU: labelProjection - midpointProjection };
     }
 
-    function angleDimensionFromLabelPoint(target, labelPoint, labelOffsets = null) {
-      if (target?.kind !== "angle" || !labelPoint) return null;
-      const offsets = labelOffsets || { radial: 14 / viewport.scale, tangent: 0 };
-      const vertex = (target.intervalCenter || lineIntersection(target.line1, target.line2));
-      if (!vertex) return null;
-      const angles = angleDimensionAngles(target, labelPoint);
-      const radial = { x: Math.cos(angles.mid), y: Math.sin(angles.mid) };
-      const projectedLabelRadius =
-        (labelPoint.x - vertex.x) * radial.x +
-        (labelPoint.y - vertex.y) * radial.y;
-      const radius = Math.max(14 / viewport.scale, projectedLabelRadius - offsets.radial);
-      const anchor = {
-        x: vertex.x + radial.x * radius,
-        y: vertex.y + radial.y * radius,
-      };
-      const dimension = dimensionFromAnchor(target, anchor, { allowPointAxis: false });
-      return setAngleDimensionLabelOffsets(dimension, offsets);
+    function angleDimensionFromLabelPoint(target, labelPoint, dimension, startPointer = null) {
+      if (!labelPoint) return null;
+      const basis = angleDimensionLabelBasis(target, dimension);
+      if (!basis) return null;
+      const { vertex, radial, radius } = basis;
+      const direction = point => Math.atan2(point.y - vertex.y, point.x - vertex.x);
+      if (hypot2(labelPoint.x - vertex.x, labelPoint.y - vertex.y) < 1e-12) return null;
+      const storedRadius = dimension.angleRadius > 0 ? dimension.angleRadius : radius;
+      let rotation = direction(labelPoint) - Math.atan2(radial.y, radial.x);
+      if (startPointer) {
+        // 文字の端をつかんでも、つかんだ位置からの回転量だけを反映する。
+        const offsets = angleDimensionLabelOffsets(target, dimension);
+        const legacyRotation = offsets ? Math.atan2(offsets.tangent, radius + offsets.radial) : 0;
+        rotation = (dimension.labelOffsetU || 0) / storedRadius + legacyRotation
+          + direction(labelPoint) - direction(startPointer);
+      }
+      const delta = normalizeAngleSigned(rotation);
+      const labelOffsetU = Math.abs(delta) < 1e-12 ? 0 : delta * storedRadius;
+      return setAngleDimensionLabelOffsets({ ...dimension, labelOffsetU }, { radial: 0, tangent: 0 });
     }
 
     function applyDefaultCircleDimensionLabelOffset(target, dimension) {
@@ -377,6 +369,7 @@
           const previousDimension = dimension;
           const previousAnchor = dimensionAnchor(target, previousDimension);
           dimension = dimensionFromAnchor(target, previousAnchor, { allowPointAxis: false });
+          dimension.labelOffsetU = previousDimension.labelOffsetU || 0;
           setAngleDimensionLabelOffsets(dimension, angleDimensionLabelOffsets(target, previousDimension));
         }
       } else if (!Number.isFinite(dimension.offsetU) || !Number.isFinite(dimension.offsetN)) {

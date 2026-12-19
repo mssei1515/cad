@@ -251,7 +251,9 @@
       const anchor = dimensionAnchor(target, dimension);
       const radius = Math.max(14 / viewport.scale, hypot2(anchor.x - vertex.x, anchor.y - vertex.y));
       const { start, end, signed, mid } = angleDimensionAngles(target, anchor, dimension);
-      const radial = { x: Math.cos(mid), y: Math.sin(mid) };
+      // labelOffsetU は円弧の中点からの符号付き弧長。表示上の最小半径で位置を変えない。
+      const labelRotation = (dimension.labelOffsetU || 0) / (dimension.angleRadius > 0 ? dimension.angleRadius : radius);
+      const radial = { x: Math.cos(mid + labelRotation), y: Math.sin(mid + labelRotation) };
       const tangent = { x: -radial.y, y: radial.x };
       const arcPoint = { x: vertex.x + radial.x * radius, y: vertex.y + radial.y * radius };
       const labelOffsets = angleDimensionLabelOffsets(target, dimension);
@@ -265,6 +267,7 @@
         start,
         end,
         signed,
+        labelRotation,
         textAngle: jisDimensionTextAngle(tangent),
         text: {
           x: arcPoint.x + radial.x * labelOffsetR + tangent.x * labelOffsetT,
