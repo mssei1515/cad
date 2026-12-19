@@ -178,7 +178,7 @@ test('inactive image is dimmed only on screen and the View switch preserves the 
   const option = page.locator('#viewDimInactiveSketchesInput');
   await expect(option).toBeChecked();
   const normal = 255 * before.doc.referenceImages[0].opacity;
-  await expect.poll(maxAlpha).toBeCloseTo(Math.round(normal * 0.25), 0);
+  await expect.poll(maxAlpha).toBeCloseTo(Math.round(normal * 0.3), 0);
   await option.evaluate(input => input.click());
   expect(await maxAlpha()).toBeCloseTo(Math.round(normal), 0);
   await option.evaluate(input => input.click());

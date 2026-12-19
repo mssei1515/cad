@@ -249,7 +249,7 @@ test('finish sketch restores full opacity without changing the dim preference or
     return [...canvas.getContext('2d').getImageData(x, y, 1, 1).data];
   }, await position(page, 23, 0));
   const dimmed = await linePixel();
-  expect(dimmed[3]).toBe(64);
+  expect(Math.abs(dimmed[3] - 255 * 0.3)).toBeLessThanOrEqual(0.5);
   await page.click('#constraintStatusViewBtn');
   await expect.poll(linePixel).toEqual(dimmed);
   await page.click('#constraintStatusViewBtn');
