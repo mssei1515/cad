@@ -523,6 +523,20 @@ test("fill pixels stay identical during selection, continuous creation, hover an
   const rim = async () => (await canvasInkAround(page, {
     x: boundaryClient.x, y: boundaryClient.y + Math.sign(client.y - boundaryClient.y) * 1.5,
   }, 1)).center;
+  const selectionBand = () => page.evaluate(({ client, boundaryClient }) => {
+    const canvas = document.getElementById("canvas");
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio;
+    const x = Math.floor((boundaryClient.x - rect.left - 24) * dpr);
+    const y = Math.floor((boundaryClient.y - rect.top + Math.sign(client.y - boundaryClient.y) * 4) * dpr);
+    const row = canvas.getContext("2d").getImageData(x, y, Math.round(48 * dpr), 1).data;
+    let blue = 0, gaps = 0;
+    for (let i = 0; i < row.length; i += 4) {
+      if (row[i] === 37 && row[i + 1] === 99 && row[i + 2] === 235) blue++;
+      if (row[i + 3] <= 128) gaps++;
+    }
+    return { blue: blue / dpr, gaps: gaps / dpr };
+  }, { client, boundaryClient });
   const box = await page.locator("#canvas").boundingBox();
   const blank = { x: box.x + 25, y: box.y + box.height - 25 };
   await page.click("#toolHatch");
@@ -534,7 +548,10 @@ test("fill pixels stay identical during selection, continuous creation, hover an
   expect(draft[3]).toBeGreaterThanOrEqual(127);
   expect(draft[3]).toBeLessThanOrEqual(128);
   await page.keyboard.press("Enter");
-  await expect.poll(rim).toEqual([37, 99, 235, 255]);
+  expect(await rim()).not.toEqual([37, 99, 235, 255]);
+  const band = await selectionBand();
+  expect(band.blue).toBeGreaterThanOrEqual(24);
+  expect(band.gaps).toBeGreaterThanOrEqual(10);
   expect(await pixel()).toEqual(draft);
   await page.mouse.move(client.x + 8, client.y);
   await expect.poll(pixel).toEqual(draft);

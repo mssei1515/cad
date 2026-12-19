@@ -6,10 +6,10 @@ const test = require("node:test");
 const sandbox = { window: {} }; vm.createContext(sandbox);
 for (const file of ["src/geometry/geometry_kernel.js", "src/geometry/hatch_region.js", "src/document/appearance.js", "src/rendering/hatch_renderer.js"]) vm.runInContext(fs.readFileSync(path.resolve(__dirname, "../..", file), "utf8"), sandbox, { filename: file });
 const loop = (x1, y1, x2, y2) => ({ points: [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }] });
-const resolved = { ok: true, loops: [loop(0, 0, 20, 20), loop(5, 5, 10, 10)] };
+const resolved = { ok: true, loops: [loop(0, 0, 20, 20), { ...loop(5, 5, 10, 10), role: "hole" }] };
 function harness(scale = sandbox.window.Appearance.CSS_PX_PER_MM, bounds = { x1: 0, y1: 0, x2: 20, y2: 20 }, isVisibleValue) {
   const calls = [], ctx = {}, viewport = { scale };
-  for (const name of ["save", "restore", "beginPath", "moveTo", "lineTo", "closePath", "clip", "fill", "stroke"]) ctx[name] = (...args) => calls.push([name, ...args]);
+  for (const name of ["save", "restore", "beginPath", "moveTo", "lineTo", "closePath", "clip", "fill", "stroke", "setLineDash"]) ctx[name] = (...args) => calls.push([name, ...args]);
   const renderer = sandbox.window.HatchRenderer.create({ isVisibleValue, viewport, visibleWorldBounds: () => bounds, canvasThemeColor: color => `theme:${color}` });
   const appearance = { ...sandbox.window.Appearance.DEFAULT_HATCH_APPEARANCE, patternType: "parallel", angle: 0, spacing: 2 };
   return { calls, ctx, viewport, appearance, draw: (region = resolved, style = appearance, origin = { x: 0, y: 0 }, state) => renderer.drawResolvedHatchContent(ctx, region, style, origin, state) };
@@ -31,17 +31,43 @@ test("selection and hover only outline the fill and holes, leaving color, opacit
     assert.deepEqual(h.calls.find(call => call[0] === "clip"), ["clip", "evenodd"]);
     assert.deepEqual(paints, [
       patternType === "solid" ? ["evenodd", "theme:#953422", 0.2] : ["stroke", "theme:#953422", 0.5, 0.5],
-      ["stroke", selected ? "theme:#2563eb" : "theme:#0ea5e9", 0.5, selected ? 2.5 : 2],
+      ["stroke", selected ? "theme:#2563eb" : "theme:#0ea5e9", 0.5, selected ? 1.25 : 2],
     ]);
     assert.equal(h.calls.filter(call => call[0] === "closePath").length, patternType === "solid" ? 6 : 4);
     assert.equal(h.calls.at(-1)[0], "restore");
   }
+});
+test("selection dashes stay on the fill side of outer and hole loops at different zooms and windings", () => {
+  for (const scale of [2, 4]) for (const reverse of [true, false]) {
+    const h = harness(scale);
+    const region = structuredClone(resolved);
+    if (reverse) for (const contour of region.loops) contour.points.reverse();
+    const before = structuredClone(region);
+    h.draw(region, h.appearance, undefined, { selected: true, focused: true });
+    const inset = 4 / scale;
+    const moves = patternSegments(h).filter(call => call[0] === "moveTo");
+    assert.deepEqual(moves, [
+      ["moveTo", inset, reverse ? 20 - inset : inset],
+      ["moveTo", 5 - inset, reverse ? 10 + inset : 5 - inset],
+    ]);
+    assert.deepEqual(Array.from(h.calls.find(call => call[0] === "setLineDash")[1]), [8 / scale, 4 / scale]);
+    assert.equal(h.ctx.lineWidth, 3.5 / scale);
+    assert.deepEqual(region, before);
+  }
+});
+test("a thin ring limits its inset independently of a disconnected face", () => {
+  const h = harness(1);
+  const region = { ok: true, loops: [loop(0, 0, 30, 30), { ...loop(6, 6, 24, 24), role: "hole" }, loop(40, 0, 80, 40)] };
+  h.draw(region, h.appearance, undefined, { selected: true });
+  const moves = patternSegments(h).filter(call => call[0] === "moveTo");
+  assert.deepEqual(moves, [["moveTo", 2, 2], ["moveTo", 4, 4], ["moveTo", 44, 4]]);
 });
 test("a candidate outlines the region without adding ink to its interior", () => {
   const h = harness();
   h.draw(resolved, { ...h.appearance, patternType: "solid" }, undefined, { hovered: true, outlineOnly: true });
   assert.equal(h.calls.filter(call => call[0] === "fill").length, 0);
   assert.equal(h.calls.filter(call => call[0] === "stroke").length, 1);
+  assert.equal(h.calls.some(call => call[0] === "setLineDash"), false);
   assert.equal(h.ctx.strokeStyle, "theme:#0ea5e9");
 });
 function patternSegments(h) {

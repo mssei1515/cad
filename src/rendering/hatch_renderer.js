@@ -19,6 +19,53 @@
     }
   }
 
+  // Work on the sampled loops only. A hole needs the opposite offset to an
+  // outer loop, regardless of the winding after a mirror transformation.
+  function traceSelectionPath(resolved, ctx, scale) {
+    ctx.beginPath();
+    const loops = resolved.loops;
+    for (let index = 0; index < loops.length;) {
+      let area = 0, perimeter = 0;
+      const contours = [];
+      do {
+        const { points, role } = loops[index++];
+        if (!points?.length) continue;
+        const origin = points[0];
+        let twiceArea = 0;
+        const edges = [];
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i], q = points[(i + 1) % points.length];
+          const dx = q.x - p.x, dy = q.y - p.y;
+          const length = Math.hypot(dx, dy);
+          if (!length) continue;
+          twiceArea += (p.x - origin.x) * dy - (p.y - origin.y) * dx;
+          perimeter += length;
+          edges.push({ p, nx: -dy / length, ny: dx / length });
+        }
+        const side = role === "hole" ? -1 : 1;
+        area += side * Math.abs(twiceArea) / 2;
+        if (edges.length >= 3) contours.push({ edges, direction: side * Math.sign(twiceArea) });
+      } while (index < loops.length && loops[index].role === "hole");
+
+      // For a thin strip or ring, twice the area / perimeter approximates its width.
+      const width = perimeter ? 2 * Math.max(0, area) / perimeter : 0;
+      const inset = Math.min(4 / scale, width / 3);
+      for (const { edges, direction } of contours) {
+        let prev = edges.at(-1);
+        for (const edge of edges) {
+          const nx = prev.nx + edge.nx, ny = prev.ny + edge.ny;
+          // Intersect the two offset edges, limiting spikes at acute corners.
+          const factor = direction * inset / Math.max(0.5, 1 + prev.nx * edge.nx + prev.ny * edge.ny);
+          const x = edge.p.x + nx * factor, y = edge.p.y + ny * factor;
+          if (edge === edges[0]) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+          prev = edge;
+        }
+        ctx.closePath();
+      }
+    }
+  }
+
   function create({ viewport, visibleWorldBounds, canvasThemeColor, isVisibleValue = visible => visible !== false }) {
     function drawResolvedHatchContent(targetContext, resolved, appearance, origin, { selected = false, hovered = false, preview = false, outlineOnly = false, focused = false, alpha = 1 } = {}) {
       if (!resolved?.ok || !resolved.loops?.length || !isVisibleValue(appearance.visible)) return;
@@ -50,9 +97,15 @@
         // The even-odd clip keeps the inner rim out of holes and adjacent faces.
         targetContext.globalAlpha = alpha;
         targetContext.strokeStyle = canvasThemeColor(selected ? "#2563eb" : "#0ea5e9");
-        targetContext.lineWidth = (focused ? 7 : selected ? 5 : 4) / viewport.scale;
+        targetContext.lineWidth = (selected ? (focused ? 3.5 : 2.5) : 4) / viewport.scale;
         targetContext.lineJoin = "round";
-        traceResolvedHatchPath(resolved, targetContext);
+        if (selected) {
+          targetContext.lineCap = "butt";
+          targetContext.setLineDash([8 / viewport.scale, 4 / viewport.scale]);
+          traceSelectionPath(resolved, targetContext, viewport.scale);
+        } else {
+          traceResolvedHatchPath(resolved, targetContext);
+        }
         targetContext.stroke();
       }
       targetContext.restore();
