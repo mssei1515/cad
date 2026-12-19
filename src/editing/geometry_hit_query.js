@@ -286,19 +286,22 @@
     function hitAngleDimension(x, y, constraint, target, dimension, layout, appearance) {
       const label = dimensionLabelForConstraint(constraint, target, dimension, appearance);
       const mark = dimensionUsesExpression(constraint);
-      const { vertex, radius, text, textAngle, start, end } = layout;
-      const { arcStart, arcEnd, wingSweep } = angleDimensionArc(layout, label, appearance, dimension, mark);
+      const { vertex, radius, text, textAngle } = layout;
+      const { arcs } = angleDimensionArc(layout, label, appearance, dimension, mark);
       const dx = x - vertex.x, dy = y - vertex.y;
       const angle = Math.atan2(dy, dx);
       const pointAt = a => ({ x: vertex.x + radius * Math.cos(a), y: vertex.y + radius * Math.sin(a) });
       const distanceAt = a => hypot2(dx - radius * Math.cos(a), dy - radius * Math.sin(a));
       const arcDistance = (a, b) => angleOnSignedSweep(angle, a, b)
         ? Math.abs(hypot2(dx, dy) - radius) : Math.min(distanceAt(a), distanceAt(b));
-      const lineDistance = wingSweep ? Math.min(
-        arcDistance(arcStart, start - wingSweep), arcDistance(start, end), arcDistance(end + wingSweep, arcEnd),
-        distancePointToSegmentPoints(x, y, layout.hitA, pointAt(start - wingSweep)),
-        distancePointToSegmentPoints(x, y, layout.hitB, pointAt(end + wingSweep)),
-      ) : arcDistance(arcStart, arcEnd);
+      let lineDistance = Infinity;
+      for (const [index, [from, to]] of arcs.entries()) {
+        lineDistance = Math.min(lineDistance, arcDistance(from, to));
+        if (index > 0) {
+          const previous = arcs[index - 1][1];
+          lineDistance = Math.min(lineDistance, distancePointToSegmentPoints(x, y, pointAt(previous), pointAt(from)));
+        }
+      }
       // 文字と円弧が近くても、実際に押した側をつかめるよう両方への距離を比べる。
       const u = (x - text.x) * Math.cos(textAngle) + (y - text.y) * Math.sin(textAngle);
       const v = (y - text.y) * Math.cos(textAngle) - (x - text.x) * Math.sin(textAngle);
