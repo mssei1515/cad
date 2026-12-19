@@ -490,6 +490,45 @@ test("invalid boundaries remain as repairable hatch objects", async ({ page }) =
   expect(state.mode).toBe("select");
 });
 
+test("fill pixels stay identical during selection, continuous creation, hover and boundary repair", async ({ page }) => {
+  const { client, boundaryClient } = await page.evaluate(() => window.__jot2dTest.resetForHatchTest());
+  const pixel = async () => (await canvasInkAround(page, client, 1)).center;
+  const rim = async () => (await canvasInkAround(page, {
+    x: boundaryClient.x, y: boundaryClient.y + Math.sign(client.y - boundaryClient.y) * 1.5,
+  }, 1)).center;
+  const box = await page.locator("#canvas").boundingBox();
+  const blank = { x: box.x + 25, y: box.y + box.height - 25 };
+  await page.click("#toolHatch");
+  await page.mouse.move(client.x, client.y);
+  await expect.poll(rim).toEqual([14, 165, 233, 255]);
+  expect((await pixel())[3]).toBe(0);
+  await page.mouse.click(client.x, client.y);
+  const draft = await pixel();
+  expect(draft[3]).toBeGreaterThanOrEqual(127);
+  expect(draft[3]).toBeLessThanOrEqual(128);
+  await page.keyboard.press("Enter");
+  await expect.poll(rim).toEqual([37, 99, 235, 255]);
+  expect(await pixel()).toEqual(draft);
+  await page.mouse.move(client.x + 8, client.y);
+  await expect.poll(pixel).toEqual(draft);
+  await page.keyboard.press("Escape");
+  const color = page.locator('#propertiesPanel [data-hatch-property="color"]');
+  await color.fill("#ba421b");
+  await color.press("Tab");
+  const selected = await pixel();
+  expect(selected[0]).toBeGreaterThan(180);
+  expect(selected[2]).toBeLessThan(30);
+  await page.mouse.click(blank.x, blank.y);
+  expect(await pixel()).toEqual(selected);
+  await page.mouse.move(client.x, client.y);
+  await expect.poll(rim).toEqual([14, 165, 233, 255]);
+  await expect.poll(pixel).toEqual(selected);
+  await page.mouse.click(client.x, client.y);
+  await page.click('[data-property-action="hatch-repair"]');
+  await page.mouse.move(client.x, client.y);
+  await expect.poll(pixel).toEqual(selected);
+});
+
 test("supports parallel, cross, and solid fill appearances", async ({ page }) => {
   const fixture = await page.evaluate(() => window.__jot2dTest.resetForHatchTest());
   await page.locator("#toolHatch").click();

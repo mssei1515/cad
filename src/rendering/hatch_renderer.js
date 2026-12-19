@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { CSS_PX_PER_MM: HATCH_SCREEN_PX_PER_MM, DEFAULT_HATCH_APPEARANCE } = window.Appearance;
-  const { resolvedLoopBounds } = window.HatchRegionEngine;
+  const { resolvedLoopBounds, containsPoint } = window.HatchRegionEngine;
   function intersectBounds(a, b) {
     if (!a || !b) return null;
     const result = { x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1), x2: Math.min(a.x2, b.x2), y2: Math.min(a.y2, b.y2) };
@@ -20,7 +20,7 @@
   }
 
   function create({ viewport, visibleWorldBounds, canvasThemeColor, isVisibleValue = visible => visible !== false }) {
-    function drawResolvedHatchContent(targetContext, resolved, appearance, origin, { selected = false, hovered = false, preview = false, alpha = 1 } = {}) {
+    function drawResolvedHatchContent(targetContext, resolved, appearance, origin, { selected = false, hovered = false, preview = false, outlineOnly = false, focused = false, alpha = 1 } = {}) {
       if (!resolved?.ok || !resolved.loops?.length || !isVisibleValue(appearance.visible)) return;
       const bounds = intersectBounds(resolvedLoopBounds(resolved), visibleWorldBounds());
       if (!bounds) return;
@@ -33,15 +33,32 @@
         targetContext.fill("evenodd");
       }
       targetContext.globalAlpha = alpha;
-      const emphasisColor = canvasThemeColor(selected ? "#2563eb" : hovered || preview ? "#0ea5e9" : appearance.color);
-      if (appearance.patternType === "solid") {
-        targetContext.globalAlpha = alpha * Math.max(0, Math.min(1, Number(appearance.opacity)));
-        targetContext.fillStyle = emphasisColor;
-        traceResolvedHatchPath(resolved, targetContext);
-        targetContext.fill("evenodd");
-        targetContext.restore();
-        return;
+      if (!outlineOnly) {
+        const color = canvasThemeColor(preview ? "#0ea5e9" : appearance.color);
+        if (appearance.patternType === "solid") {
+          targetContext.globalAlpha = alpha * Math.max(0, Math.min(1, Number(appearance.opacity)));
+          targetContext.fillStyle = color;
+          traceResolvedHatchPath(resolved, targetContext);
+          targetContext.fill("evenodd");
+        } else {
+          targetContext.strokeStyle = color;
+          targetContext.lineWidth = appearance.lineWidth / viewport.scale;
+          drawPattern(targetContext, appearance, origin, bounds);
+        }
       }
+      if (selected || hovered) {
+        // The even-odd clip keeps the inner rim out of holes and adjacent faces.
+        targetContext.globalAlpha = alpha;
+        targetContext.strokeStyle = canvasThemeColor(selected ? "#2563eb" : "#0ea5e9");
+        targetContext.lineWidth = (focused ? 7 : selected ? 5 : 4) / viewport.scale;
+        targetContext.lineJoin = "round";
+        traceResolvedHatchPath(resolved, targetContext);
+        targetContext.stroke();
+      }
+      targetContext.restore();
+    }
+
+    function drawPattern(targetContext, appearance, origin, bounds) {
       const spacing = Math.max(0.25, Number(appearance.spacing) || DEFAULT_HATCH_APPEARANCE.spacing) * HATCH_SCREEN_PX_PER_MM / viewport.scale;
       const corners = [
         { x: bounds.x1, y: bounds.y1 }, { x: bounds.x2, y: bounds.y1 },
@@ -63,14 +80,11 @@
           targetContext.lineTo(base.x + direction.x * maxAlong, base.y + direction.y * maxAlong);
         }
       };
-      targetContext.strokeStyle = emphasisColor;
-      targetContext.lineWidth = (selected || hovered ? Math.max(1.5, appearance.lineWidth) : appearance.lineWidth) / viewport.scale;
       targetContext.beginPath();
       const angle = Number(appearance.angle) * Math.PI / 180;
       appendLineFamily(angle);
       if (appearance.patternType === "cross") appendLineFamily(angle + Math.PI / 2);
       targetContext.stroke();
-      targetContext.restore();
     }
 
     return Object.freeze({ drawResolvedHatchContent });
@@ -79,9 +93,9 @@
   function createLayer({ ctx, drawResolvedHatchContent, hatchBoundaryGeometryItems, boundaryPainters, allHatches,
     isVisibleSketchId, hatchAppearanceForDisplay, isConstraintOperandSelected, canvasSelection, activeSketchId,
     readHover, resolvedHatchBoundary, hatchPatternOrigin, isExporting, sketchAlpha, readMode, readCommand }) {
-    function drawResolvedHatch(resolved, appearance, origin = { x: 0, y: 0 }, { hatch = null, selected = false, hovered = false, preview = false, alpha = 1 } = {}) {
-      drawResolvedHatchContent(ctx, resolved, appearance, origin, { selected, hovered, preview, alpha });
-      if (!preview && hatch) drawHatchBoundaryOverlay(hatch);
+    function drawResolvedHatch(resolved, appearance, origin = { x: 0, y: 0 }, { hatch = null, ...state } = {}) {
+      drawResolvedHatchContent(ctx, resolved, appearance, origin, state);
+      if (!state.preview && hatch) drawHatchBoundaryOverlay(hatch);
     }
 
     function drawHatchBoundaryOverlay(hatch) {
@@ -101,12 +115,17 @@
         drawResolvedHatch(resolvedHatchBoundary(hatch), appearance, hatchPatternOrigin(hatch), { hatch, selected: !isExporting() && selected, hovered: !isExporting() && hovered, alpha: sketchAlpha(hatch) });
       }
       if (!isExporting() && includePreview && ["hatch", "hatch-repair"].includes(readMode())) {
-        for (const region of readCommand().regions) {
-          drawResolvedHatch(region.resolved, DEFAULT_HATCH_APPEARANCE, { x: 0, y: 0 }, { preview: true, selected: region.selected });
+        const { regions, preview, repairTarget } = readCommand();
+        const appearance = repairTarget ? hatchAppearanceForDisplay(repairTarget) : DEFAULT_HATCH_APPEARANCE;
+        const origin = repairTarget ? hatchPatternOrigin(repairTarget) : { x: 0, y: 0 };
+        for (const region of regions) {
+          drawResolvedHatch(region.resolved, appearance, origin, { selected: true, focused: region.selected });
         }
-      }
-      if (!isExporting() && includePreview && ["hatch", "hatch-repair"].includes(readMode()) && readCommand().preview?.result?.ok) {
-        drawResolvedHatch({ ...readCommand().preview.result.resolved, ok: true }, DEFAULT_HATCH_APPEARANCE, { x: 0, y: 0 }, { preview: true });
+        // Never paint another translucent fill over a draft or the just-created hatch.
+        if (preview?.result?.ok && !regions.some(region => containsPoint(region.resolved, preview.pointer))
+          && !canvasSelection.hatches.some(hatch => hatch !== repairTarget && containsPoint(resolvedHatchBoundary(hatch), preview.pointer))) {
+          drawResolvedHatch(preview.result.resolved, DEFAULT_HATCH_APPEARANCE, origin, { hovered: true, outlineOnly: true });
+        }
       }
     }
 
