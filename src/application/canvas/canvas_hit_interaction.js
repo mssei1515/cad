@@ -28,6 +28,7 @@
         isActiveSketchConstraint, isVisibleSketchId, constraintSketchId, targetFromConstraint,
         defaultDimensionForTarget: dimensions.placement.defaultDimensionForTarget, isVisibleValue, effectiveDimensionAppearance,
         dimensionLayout: (...args) => dimensions.layout(...args), dimensionLabelForConstraint,
+        angleDimensionArc: (...args) => window.DimensionPresentation.angleDimensionArc(...args, dimensions.metrics),
         dimensionTextDrawingMetrics: dimensions.metrics.dimensionTextDrawingMetrics, dimensionTextWidth: dimensions.metrics.dimensionTextWidth,
         dimensionUsesExpression, pointInExpandedBox });
       const instances = window.GeometryHitQuery.createInstances({ currentScope, viewportScale, hitSketchAllowed,
@@ -77,7 +78,7 @@
             isVisibleSketchElement, activeSketchId, isActiveSketchConstraint, constraintSketchId },
           projections: { blockProjectionBundle, geometryInstanceBundle: geometryReads.geometryInstanceBundle },
           dimensions: { targetFromConstraint, defaultDimensionForTarget: dimensions.placement.defaultDimensionForTarget,
-            effectiveDimensionAppearance, dimensionLayout: (...args) => dimensions.layout(...args) },
+            effectiveDimensionAppearance, dimensionLayout: (...args) => dimensions.layout(...args), hitAngleDimension: dimensionQueries.hitAngleDimension },
           annotations: { canvasContextAnnotationHit }, hatches: { resolvedHatchBoundary, hatchAppearanceForDisplay, hatchContainsSelectablePoint },
         });
       }

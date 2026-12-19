@@ -1,6 +1,24 @@
 /* Dimension display traversal and selection bounds; editing remains with commands. */
 (() => {
   "use strict";
+  function angleDimensionArc(layout, label, appearance, dimension, expressionMark, metrics,
+    shaftFactor = window.DimensionLayout.DIMENSION_OUTSIDE_SHAFT_LENGTH_FACTOR) {
+    const { start, end, signed, radius, labelRotation = 0 } = layout;
+    const direction = signed < 0 ? -1 : 1;
+    const outside = metrics.shouldPlaceDimensionTerminatorsOutside(Math.abs(signed) * radius, label, appearance, dimension, expressionMark);
+    const shaft = outside ? metrics.dimensionMillimetersToWorld(appearance.terminatorSize * shaftFactor, appearance) / Math.max(radius, 1e-12) : 0;
+    // 矢印長を弦とする中心角。矢羽が寸法円の直径を超えても軸線の範囲内に収める。
+    const wingSweep = outside ? direction * Math.min(shaft, 2 * Math.asin(Math.min(1, shaft / (2 * shaftFactor)))) : 0;
+    // 矢印の位置と反転判定は計測区間のまま、文字の端がはみ出す側だけ延長する。
+    const offset = direction * labelRotation;
+    const halfWidth = offset ? metrics.dimensionTextWidth(label, appearance, expressionMark, dimension) / 2 : 0;
+    const reach = Math.abs(offset) + Math.atan2(halfWidth, radius) - Math.abs(signed) / 2;
+    return {
+      outside, wingSweep,
+      arcStart: start - direction * (offset < 0 ? Math.max(shaft, reach) : shaft),
+      arcEnd: end + direction * (offset > 0 ? Math.max(shaft, reach) : shaft),
+    };
+  }
   function createSelectionBounds({ isActiveSketchConstraint, isVisibleSketchId, constraintSketchId,
     targetFromConstraint, defaultDimensionForTarget, effectiveDimensionAppearance, isVisibleValue, dimensionLayout,
     dimensionTextDrawingMetrics, dimensionLabelForConstraint, dimensionTextWidth, dimensionUsesExpression, layouts, metrics }) {
@@ -15,10 +33,19 @@
       if (!layout) return null;
       const textMetrics = dimensionTextDrawingMetrics(appearance);
       const label = dimensionLabelForConstraint(constraint, target, dimension, appearance);
-      const width = dimensionTextWidth(label, appearance, !forExport && dimensionUsesExpression(constraint));
+      const mark = !forExport && dimensionUsesExpression(constraint);
+      const width = dimensionTextWidth(label, appearance, mark, dimension);
       const top = -textMetrics.gap - textMetrics.height * (1 + (String(label).split(/\r\n|\r|\n/).length - 1) * 1.2);
       const angle = Number(layout.textAngle) || 0;
       const points = [layout.hitA, layout.hitB, ...[-width / 2, width / 2].flatMap(x => [top, -textMetrics.gap].map(y => ({ x: layout.text.x + x * Math.cos(angle) - y * Math.sin(angle), y: layout.text.y + x * Math.sin(angle) + y * Math.cos(angle) })))].filter(Boolean);
+      if (target.kind === "angle") {
+        const { arcStart, arcEnd } = angleDimensionArc(layout, label, appearance, dimension, mark, metrics);
+        if (forExport) {
+          for (const segment of layouts.angleDimensionExtensionSegments(layout, appearance)) points.push(segment.start, segment.end);
+        }
+        const arc = window.GeometryBounds.arcBounds(layout.vertex, layout.radius, arcStart, arcEnd);
+        return window.GeometryBounds.mergeBounds(boundsOf(points), arc);
+      }
       if (forExport) return exportBounds(points, layout, target, dimension, label, appearance);
       return boundsOf(points);
     }
@@ -28,20 +55,11 @@
     // The selection hit box intentionally omits extensions. PNG needs their full span.
     function exportBounds(points, layout, target, dimension, label, appearance) {
       const { arcBounds, mergeBounds } = window.GeometryBounds;
-      let arc = null;
-      if (target.kind === "angle") {
-        for (const segment of layouts.angleDimensionExtensionSegments(layout, appearance)) points.push(segment.start, segment.end);
-        const outside = metrics.shouldPlaceDimensionTerminatorsOutside(Math.abs(layout.signed) * layout.radius, label, appearance, dimension, false);
-        const extra = outside ? Math.sign(layout.signed) * metrics.dimensionMillimetersToWorld(
-          appearance.terminatorSize * window.DimensionLayout.DIMENSION_OUTSIDE_SHAFT_LENGTH_FACTOR, appearance) / layout.radius : 0;
-        arc = arcBounds(layout.vertex, layout.radius, layout.start - extra, layout.start + layout.signed + extra);
-      } else {
-        for (const point of layout.points) if (point.showExtension !== false) points.push(point.extensionStart, point.extensionEnd);
-        const plan = layouts.linearDimensionRenderPlan(target, layout, label, appearance, dimension, false);
-        for (const shaft of plan.shafts) points.push(shaft.start, shaft.end);
-        const extension = layouts.arcRadiusDimensionExtensionSegment(target, layout, appearance);
-        if (extension) arc = arcBounds(extension.center, extension.radius, extension.startAngle, extension.endAngle);
-      }
+      for (const point of layout.points) if (point.showExtension !== false) points.push(point.extensionStart, point.extensionEnd);
+      const plan = layouts.linearDimensionRenderPlan(target, layout, label, appearance, dimension, false);
+      for (const shaft of plan.shafts) points.push(shaft.start, shaft.end);
+      const extension = layouts.arcRadiusDimensionExtensionSegment(target, layout, appearance);
+      const arc = extension && arcBounds(extension.center, extension.radius, extension.startAngle, extension.endAngle);
       return mergeBounds(boundsOf(points), arc);
     }
     return Object.freeze({ read });
@@ -81,7 +99,6 @@
   }
   function createPainter({ renderer, layouts, metrics, dimensionLayout, effectiveDimensionAppearance, activeSketchId, outsideShaftLengthFactor }) {
     const { linearDimensionRenderPlan, arcRadiusDimensionExtensionSegment, angleDimensionLayout, angleDimensionExtensionSegments } = layouts;
-    const { shouldPlaceDimensionTerminatorsOutside, dimensionMillimetersToWorld } = metrics;
     function drawDimension(target, dimension, label, preview = false, highlighted = false, editState = null, colorOverride = null, sketchId = activeSketchId(), expressionMark = false, resolvedAppearance) {
       if (!target || !dimension) return;
       if (target.kind === "angle") return drawAngleDimension(target, dimension, label, preview, highlighted, editState, colorOverride, sketchId, expressionMark, resolvedAppearance);
@@ -98,9 +115,8 @@
       if (!layout) return;
       const appearance = resolvedAppearance || effectiveDimensionAppearance(dimension, sketchId);
       const extensions = angleDimensionExtensionSegments(layout, appearance);
-      const outside = shouldPlaceDimensionTerminatorsOutside(Math.abs(layout.signed) * layout.radius, label, appearance, dimension, expressionMark);
-      const arcExtension = outside ? dimensionMillimetersToWorld(appearance.terminatorSize * outsideShaftLengthFactor, appearance) / Math.max(layout.radius, 1e-12) : 0;
-      renderer.drawAngle({ layout, extensions, outside, arcExtension, appearance, label, preview, highlighted, editState, colorOverride, expressionMark });
+      const arc = angleDimensionArc(layout, label, appearance, dimension, expressionMark, metrics, outsideShaftLengthFactor);
+      renderer.drawAngle({ layout, extensions, ...arc, appearance, label, preview, highlighted, editState, colorOverride, expressionMark });
     }
     return Object.freeze({ drawDimension, drawAngleDimension });
   }
@@ -123,5 +139,5 @@
     }
     return Object.freeze({ label: dimensionLabelForConstraint });
   }
-  window.DimensionPresentation = Object.freeze({ createSelectionBounds, createLayer, createPainter, createLabel });
+  window.DimensionPresentation = Object.freeze({ createSelectionBounds, createLayer, createPainter, createLabel, angleDimensionArc });
 })();

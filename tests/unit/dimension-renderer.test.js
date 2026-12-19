@@ -48,8 +48,19 @@ test("angle painter preserves signed sweeps and outside arc extension", () => {
   for (const signed of [1, -1]) {
     const h = harness(); const layout = { vertex: { x: 1, y: 2 }, radius: 30, start: 0, end: signed, signed, text: { x: 15, y: 20 }, textAngle: 0.4 };
     const extensions = [{ start: { x: 1, y: 2 }, end: { x: 31, y: 2 } }, { start: { x: 1, y: 2 }, end: { x: 11, y: 22 } }];
-    h.renderer.drawAngle({ layout, extensions, outside: true, arcExtension: 0.2, appearance: { ...h.input.appearance, terminatorType: "filledArrow" }, label: "60°" });
-    assert.deepEqual(h.calls.find(c => c[0] === "arc"), ["arc", 1, 2, 30, -Math.sign(signed) * 0.2, signed + Math.sign(signed) * 0.2, signed < 0]);
+    const arcStart = -signed * 0.4, arcEnd = signed * 1.4;
+    const size = h.input.appearance.terminatorSize * sandbox.window.Appearance.CSS_PX_PER_MM / 2;
+    const wingSweep = signed * 2 * Math.asin(size / (2 * layout.radius));
+    h.renderer.drawAngle({ layout, extensions, outside: true, arcStart, arcEnd, wingSweep, appearance: { ...h.input.appearance, terminatorType: "filledArrow" }, label: "60°" });
+    const arcs = h.calls.filter(c => c[0] === "arc");
+    assert.deepEqual(arcs[1], ["arc", 1, 2, 30, 0, signed, signed < 0]);
+    assert.equal(arcs[0][4], arcStart); assert.equal(arcs[2][5], arcEnd);
+    const wings = h.calls.filter(c => c[0] === "lineTo").slice(-4);
+    for (const [index, angle] of [arcs[0][5], arcs[2][4]].entries()) {
+      const [a, b] = wings.slice(2 * index, 2 * index + 2);
+      assert.ok(Math.abs((a[1] + b[1]) / 2 - (1 + 30 * Math.cos(angle))) < 1e-9);
+      assert.ok(Math.abs((a[2] + b[2]) / 2 - (2 + 30 * Math.sin(angle))) < 1e-9);
+    }
     assert.equal(h.calls.filter(c => c[0] === "closePath").length, 2);
     assert.deepEqual(h.calls.find(c => c[0] === "rotate"), ["rotate", 0.4]);
   }

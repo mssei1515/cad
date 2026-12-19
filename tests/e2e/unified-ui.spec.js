@@ -4165,8 +4165,9 @@ test("angle dimension labels follow geometry and dimension-line movement", async
   expect(result.labelTranslationError).toBeLessThan(1e-8);
   expect(result.arcTranslationError).toBeLessThan(1e-8);
   expect(result.radiusFollowError).toBeLessThan(1e-8);
-  expect(result.repeatedDragOffsetError).toBeLessThan(1e-8);
-  expect(result.repeatedDragRadialPointerError).toBeLessThan(1e-8);
+  expect(result.repeatedDragRadiusError).toBeLessThan(1e-8);
+  expect(result.repeatedDragPositionError).toBeLessThan(1e-8);
+  expect(result.serializedArcLength).toBeGreaterThan(0);
   expect(result.serializedRelativeOffsets).toBe(true);
   expect(result.serializedPlacementVersion).toBe(2);
   expect(result.serializedLegacyCoordinates).toBe(false);

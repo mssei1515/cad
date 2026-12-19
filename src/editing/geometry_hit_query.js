@@ -282,7 +282,34 @@
   }
   function createDimensions({ currentScope, viewportScale, isActiveSketchConstraint, isVisibleSketchId,
     constraintSketchId, targetFromConstraint, defaultDimensionForTarget, isVisibleValue, effectiveDimensionAppearance,
-    dimensionLayout, dimensionLabelForConstraint, dimensionTextDrawingMetrics, dimensionTextWidth, dimensionUsesExpression, pointInExpandedBox }) {
+    dimensionLayout, dimensionLabelForConstraint, dimensionTextDrawingMetrics, dimensionTextWidth, dimensionUsesExpression, pointInExpandedBox, angleDimensionArc }) {
+    function hitAngleDimension(x, y, constraint, target, dimension, layout, appearance) {
+      const label = dimensionLabelForConstraint(constraint, target, dimension, appearance);
+      const mark = dimensionUsesExpression(constraint);
+      const { vertex, radius, text, textAngle, start, end } = layout;
+      const { arcStart, arcEnd, wingSweep } = angleDimensionArc(layout, label, appearance, dimension, mark);
+      const dx = x - vertex.x, dy = y - vertex.y;
+      const angle = Math.atan2(dy, dx);
+      const pointAt = a => ({ x: vertex.x + radius * Math.cos(a), y: vertex.y + radius * Math.sin(a) });
+      const distanceAt = a => hypot2(dx - radius * Math.cos(a), dy - radius * Math.sin(a));
+      const arcDistance = (a, b) => angleOnSignedSweep(angle, a, b)
+        ? Math.abs(hypot2(dx, dy) - radius) : Math.min(distanceAt(a), distanceAt(b));
+      const lineDistance = wingSweep ? Math.min(
+        arcDistance(arcStart, start - wingSweep), arcDistance(start, end), arcDistance(end + wingSweep, arcEnd),
+        distancePointToSegmentPoints(x, y, layout.hitA, pointAt(start - wingSweep)),
+        distancePointToSegmentPoints(x, y, layout.hitB, pointAt(end + wingSweep)),
+      ) : arcDistance(arcStart, arcEnd);
+      // 文字と円弧が近くても、実際に押した側をつかめるよう両方への距離を比べる。
+      const u = (x - text.x) * Math.cos(textAngle) + (y - text.y) * Math.sin(textAngle);
+      const v = (y - text.y) * Math.cos(textAngle) - (x - text.x) * Math.sin(textAngle);
+      const { gap, height } = dimensionTextDrawingMetrics(appearance);
+      const top = -gap - height * (1 + (String(label).split(/\r\n|\r|\n/).length - 1) * 1.2);
+      const halfWidth = dimensionTextWidth(label, appearance, mark, dimension) / 2;
+      const labelDistance = hypot2(Math.max(0, Math.abs(u) - halfWidth), Math.max(0, top - v, v + gap));
+      if (labelDistance <= lineDistance && labelDistance <= 6 / viewportScale()) return { part: "label", distance: labelDistance };
+      if (lineDistance <= 12 / viewportScale()) return { part: "line", distance: lineDistance };
+      return null;
+    }
     function hitDimension(x, y, { activeOnly = true, excludeSketchId } = {}) {
       const threshold = 12 / viewportScale();
       for (let i = currentScope().constraints.length - 1; i >= 0; i--) {
@@ -293,10 +320,15 @@
         const target = targetFromConstraint(constraint);
         if (!target) continue;
         const dimension = constraint.dimension || defaultDimensionForTarget(target);
-        if (!isVisibleValue(effectiveDimensionAppearance(dimension, constraintSketchId(constraint)).visible)) continue;
-        const layout = dimensionLayout(target, dimension);
-        if (!layout) continue;
         const appearance = effectiveDimensionAppearance(dimension, constraintSketchId(constraint));
+        if (!isVisibleValue(appearance.visible)) continue;
+        const layout = dimensionLayout(target, dimension, appearance);
+        if (!layout) continue;
+        if (target.kind === "angle") {
+          const hit = hitAngleDimension(x, y, constraint, target, dimension, layout, appearance);
+          if (hit) return { constraint, target, dimension, part: hit.part };
+          continue;
+        }
         let scaledLabelHit = false;
         const label = dimensionLabelForConstraint(constraint, target, dimension, appearance);
         if (dimension.display?.valueOverride || appearance.fixedDisplaySize === false || /[\r\n]/.test(label)) {
@@ -316,7 +348,7 @@
       }
       return null;
     }
-    return Object.freeze({ hitDimension });
+    return Object.freeze({ hitDimension, hitAngleDimension });
   }
   function createRegions({ currentScope, allHatches, isVisibleSketchId, isVisibleValue, hatchAppearanceForDisplay,
     activeSketchId, drawingOrderOwner, resolvedHatchBoundary, hatchContainsSelectablePoint, referenceImageWorldToLocal }) {

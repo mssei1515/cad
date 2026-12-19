@@ -22,6 +22,7 @@
         part: hit.part || "line",
         startPointer: pointer,
         startAnchor: anchor,
+        startDimension: hit.dimension,
         startLabelOffsetU: Number(hit.dimension?.labelOffsetU) || 0,
         startDisplay: hit.dimension?.display ? { ...hit.dimension.display } : null,
         startAngleLabelOffsets:
@@ -33,7 +34,7 @@
         moved: false,
       };
       beginPointer(e.pointerId);
-      setHint("寸法線を移動中");
+      setHint(hit.target.kind === "angle" && hit.part === "label" ? "寸法文字を移動中" : "寸法線を移動中");
     }
 
     function preserveDimensionDragDisplay(session, dimension) {
@@ -60,12 +61,12 @@
           const nextDimension = angleDimensionFromLabelPoint(
             dimensionDragSession.target,
             p,
-            dimensionDragSession.startAngleLabelOffsets,
+            dimensionDragSession.startDimension,
+            dimensionDragSession.startPointer,
           );
           if (!nextDimension) return;
           preserveDimensionDragDisplay(dimensionDragSession, nextDimension);
           dimensionDragSession.constraint.dimension = nextDimension;
-          syncAngleConstraintFromDimension(dimensionDragSession.constraint, dimensionDragSession.target, nextDimension);
           draw();
           return;
         }
@@ -98,6 +99,8 @@
       nextDimension.labelOffsetU = dimensionDragSession.startLabelOffsetU;
       preserveDimensionDragDisplay(dimensionDragSession, nextDimension);
       if (dimensionDragSession.target.kind === "angle") {
+        const oldRadius = dimensionDragSession.startDimension.angleRadius;
+        if (oldRadius > 0 && nextDimension.angleRadius > 0) nextDimension.labelOffsetU *= nextDimension.angleRadius / oldRadius;
         setAngleDimensionLabelOffsets(nextDimension, dimensionDragSession.startAngleLabelOffsets);
       }
       dimensionDragSession.constraint.dimension = nextDimension;
@@ -115,11 +118,12 @@
         continueCommandClick(event, session.commandHits || {});
         return true;
       }
-      setHint("寸法線の位置を更新しました");
+      const angleLabel = session.target.kind === "angle" && session.part === "label";
+      setHint(angleLabel ? "寸法文字の位置を更新しました" : "寸法線の位置を更新しました");
       if (session.target.kind === "angle") updateUI();
       else { updateGeometrySelectionUI(); syncDimensionValueInput(); }
       draw();
-      recordHistory("寸法線移動");
+      recordHistory(angleLabel ? "寸法文字移動" : "寸法線移動");
       return true;
     }
     return Object.freeze({ begin: beginDimensionDrag, update, finish,

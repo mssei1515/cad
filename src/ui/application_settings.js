@@ -102,6 +102,7 @@
     ["画面移動中: マウススクロールボタンを押しながらドラッグ", "Panning: drag while holding the middle mouse button."],
     ["オフセットする線、円、円弧をクリックしてください", "Click the line, circle, or arc to offset."], ["オフセットする側と距離の目安をクリックしてください", "Click the offset side and an approximate distance."],
     ["画面移動を終了しました", "Panning finished."], ["注記の位置を更新しました", "Annotation position updated."], ["寸法線の位置を更新しました", "Dimension-line position updated."],
+    ["寸法文字を移動中", "Moving dimension text"], ["寸法文字の位置を更新しました", "Dimension text position updated."],
     ["矩形選択を更新しました", "Rectangle selection updated."], ["図形を選択しました", "Geometry selected."], ["線の作図をキャンセルしました", "Line creation canceled."],
     ["選択を解除しました", "Selection cleared."], ["表示中の図形全体が見えるように調整しました", "Fitted all visible geometry."], ["表示中の図形がありません", "There is no visible geometry."],
     ["ブロック配置をキャンセルしました", "Block placement canceled."], ["選択図形を補助作図にしました", "Selected geometry changed to construction geometry."],
