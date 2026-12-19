@@ -1,7 +1,7 @@
 /* Shared command presentation. Commands retain ownership of drafts and validation. */
 (() => {
   "use strict";
-  function create({ document, host, readState, onAction, onSetting, onSelect, onRemove, getTime = Date.now }) {
+  function create({ document, host, readState, onAction, onSetting, onSelect, onRemove, pickColor, getTime = Date.now }) {
     const panel = document.createElement("section");
     panel.id = "commandPanel";
     panel.className = "command-panel";
@@ -82,8 +82,9 @@
         }
         const settingGroups = new Map();
         for (const setting of state.settings || []) {
-          const label = node(setting.type === "radio-grid" ? "div" : "label", null, "command-panel-setting");
-          const text = node("span");
+          const palette = setting.type === "palette";
+          const label = node(setting.type === "radio-grid" || palette ? "div" : "label", null, "command-panel-setting");
+          const text = node(palette ? "label" : "span");
           label.append(text);
           const input = node(setting.type === "radio-grid" ? "div" : setting.type === "textarea" ? "textarea" : setting.type === "select" ? "select" : "input");
           if (setting.type === "radio-grid") {
@@ -95,9 +96,26 @@
           }
           else if (setting.type === "textarea") input.rows = 3;
           else if (setting.type === "select") { for (const option of setting.options || []) { const element = node("option", option.label); element.value = option.value; input.append(element); } }
-          else input.type = setting.type || "number";
+          else input.type = palette ? "text" : setting.type || "number";
           input.dataset.setting = setting.key;
-          label.append(input);
+          let picker, swatch;
+          if (palette) {
+            input.id = "commandPanelColor-" + setting.key;
+            text.htmlFor = input.id;
+            input.pattern = "#[0-9a-fA-F]{6}";
+            input.maxLength = 7;
+            input.required = true;
+            const control = node("div", null, "property-color-control");
+            picker = node("button", null, "property-color-picker");
+            picker.type = "button";
+            picker.dataset.paletteSetting = setting.key;
+            picker.setAttribute("aria-haspopup", "dialog");
+            swatch = node("span", null, "property-color-picker-swatch");
+            swatch.setAttribute("aria-hidden", "true");
+            picker.append(swatch);
+            control.append(input, picker);
+            label.append(control);
+          } else label.append(input);
           let container = panel;
           if (setting.group) {
             if (!settingGroups.has(setting.group)) {
@@ -106,7 +124,7 @@
             container = settingGroups.get(setting.group);
           }
           container.append(label);
-          view.settings.push({ input, text, label });
+          view.settings.push({ input, text, label, picker, swatch });
         }
         panel.append(view.message);
         const actions = node("div", null, "command-panel-actions");
@@ -148,7 +166,7 @@
         });
       });
       (state.settings || []).forEach((setting, index) => {
-        const { input, text, label } = view.settings[index];
+        const { input, text, label, picker, swatch } = view.settings[index];
         label.hidden = Boolean(setting.hidden);
         input.dataset.live = String(Boolean(setting.live));
         input.readOnly = Boolean(setting.readOnly);
@@ -158,6 +176,12 @@
         if (setting.type === "radio-grid") [...input.querySelectorAll('input')].forEach(radio => { radio.checked = radio.value === setting.value; radio.parentElement.querySelector('span').textContent = setting.options.find(option => option.value === radio.value).label; });
         text.textContent = setting.label;
         input.setAttribute("aria-label", setting.label);
+        if (picker) {
+          picker.setAttribute("aria-label", setting.paletteLabel);
+          picker.dataset.currentColor = setting.value;
+          swatch.setAttribute("style", "--swatch-color:" + setting.value);
+          input.defaultValue = setting.value;
+        }
         // Keep the live input node and unsent text through selection/preview updates.
         if (input.type === "checkbox") input.checked = Boolean(setting.value);
         else if (document.activeElement !== input) input.value = String(setting.value ?? "");
@@ -174,6 +198,13 @@
       canvasClick = null;
       const row = event.target.closest("[data-input]");
       if (row) { onSelect?.(row.dataset.input, row.dataset.inputItem == null ? null : Number(row.dataset.inputItem)); return; }
+      const picker = event.target.closest("button[data-palette-setting]");
+      if (picker) {
+        pickColor(picker.dataset.currentColor, color => {
+          if (panel.contains(picker)) onSetting(picker.dataset.paletteSetting, color);
+        });
+        return;
+      }
       const button = event.target.closest("button[data-action]");
       if (button && !button.disabled) onAction(button.dataset.action);
     });
@@ -184,6 +215,7 @@
     panel.addEventListener("change", event => {
       canvasClick = null;
       const input = event.target;
+      if (input.pattern && !input.validity.valid) { input.value = input.defaultValue; return; }
       if (input.dataset.setting) onSetting(input.dataset.setting, input.type === "checkbox" ? input.checked : input.value);
     });
     panel.addEventListener("keydown", event => {
@@ -219,6 +251,7 @@
       }
       if (event.isComposing) return;
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onAction("cancel"); }
+      if (event.key === "Enter" && event.target.dataset.paletteSetting) { event.stopPropagation(); return; }
       if (event.key === "Enter" && event.target.tagName === "TEXTAREA") { event.stopPropagation(); return; }
       if (event.key === "Enter") {
         event.preventDefault(); event.stopPropagation();
@@ -228,6 +261,7 @@
         }
         if (event.target.dataset.setting) {
           const input = event.target;
+          if (input.pattern && !input.reportValidity()) return;
           onSetting(input.dataset.setting, input.type === "checkbox" ? input.checked : input.value);
         }
         const finish = readState()?.actions?.find(action => action.id === "finish");
@@ -247,7 +281,7 @@
       onSetting: (key, value) => pngExportCommand.active ? pngExportCommand.onSetting(key, value) : currentPanel().onSetting(key, value),
     });
   }
-  function createFeature({ document, host, readMode, sketchContext, projectionCommand, geometryCommand, sourceCommand,
+  function createFeature({ document, host, pickColor, readMode, sketchContext, projectionCommand, geometryCommand, sourceCommand,
     resolveGeometryRef, geometryRefForItem, applicationText, formatDisplayNumber, finishProjection, finishSourceEdit,
     exitDrawMode, changeFreeProperty, hatchCommand, annotationCommand, effectiveAnnotationStyle, pngExportCommand,
     updateUI, updatePropertiesUI, setHint, draw }) {
@@ -271,7 +305,7 @@
     const annotationPanel = window.AnnotationCommandPanel.create({ command: annotationCommand, applicationText,
       effectiveStyle: item => effectiveAnnotationStyle({ ...item, sketchId: activeSketchId() }),
     });
-    const commandPanel = create({ document, host,
+    const commandPanel = create({ document, host, pickColor,
       ...createRouting({ readMode, isAnnotationActive: () => annotationCommand.active, derivedPanel, hatchPanel, annotationPanel, pngExportCommand }),
     });
     return Object.freeze({ derivedPanel, commandPanel });

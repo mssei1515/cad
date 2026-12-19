@@ -36,7 +36,7 @@
       documentAppearanceEditor.start();
       appearancePalette.bind();
     }
-    return Object.freeze({ controls: appearanceControls, openPalette: openAppearanceColorPalette, start });
+    return Object.freeze({ controls: appearanceControls, openPalette: openAppearanceColorPalette, pickColor: appearancePalette.pickColor, start });
   }
   window.AppearanceUI = Object.freeze({ create });
 })();

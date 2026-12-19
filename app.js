@@ -624,7 +624,7 @@
   presentation.createCommandPanelsForEditing({
     host: canvas.parentElement, documentWorkspace, readServices: geometryReadServices, lifecycle: drawOperationLifecycle,
     projectionCommand: sketchProjectionCommand, geometryCommand: geometryInstanceCommand, sourceCommand: instanceSourceCommand,
-    changeFreeProperty: changeFreeInstanceProperty, hatchCommand, annotationCommand, pngExportCommand,
+    changeFreeProperty: changeFreeInstanceProperty, hatchCommand, annotationCommand, pngExportCommand, pickColor: appearanceUI.pickColor,
   });
 
   createDocumentEditingReset({

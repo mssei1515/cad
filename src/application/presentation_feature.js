@@ -190,19 +190,19 @@
     }
     function readCommandPanel() { return commandPanels ? commandPanels.commandPanel : null; }
     function readDerivedPanel() { return commandPanels ? commandPanels.derivedPanel : null; }
-    function createCommandPanels({ host, readMode, sketchContext, projectionCommand, geometryCommand, sourceCommand,
+    function createCommandPanels({ host, pickColor, readMode, sketchContext, projectionCommand, geometryCommand, sourceCommand,
       resolveGeometryRef, geometryRefForItem, applicationText, formatDisplayNumber, finishProjection, finishSourceEdit,
       exitDrawMode, changeFreeProperty, hatchCommand, annotationCommand, effectiveAnnotationStyle, pngExportCommand,
       updateUI, updatePropertiesUI, setHint, draw }) {
-      commandPanels = window.CommandPanel.createFeature({ document, host, readMode, sketchContext, projectionCommand, geometryCommand, sourceCommand,
+      commandPanels = window.CommandPanel.createFeature({ document, host, pickColor, readMode, sketchContext, projectionCommand, geometryCommand, sourceCommand,
         resolveGeometryRef, geometryRefForItem, applicationText, formatDisplayNumber, finishProjection, finishSourceEdit,
         exitDrawMode, changeFreeProperty, hatchCommand, annotationCommand, effectiveAnnotationStyle, pngExportCommand,
         updateUI, updatePropertiesUI, setHint, draw });
       return commandPanels;
     }
-    function createCommandPanelsForEditing({ host, documentWorkspace, readServices, lifecycle,
+    function createCommandPanelsForEditing({ host, pickColor, documentWorkspace, readServices, lifecycle,
       projectionCommand, geometryCommand, sourceCommand, changeFreeProperty, hatchCommand, annotationCommand, pngExportCommand }) {
-      return createCommandPanels({ host, readMode: lifecycle.readMode, sketchContext: documentWorkspace.sketches,
+      return createCommandPanels({ host, pickColor, readMode: lifecycle.readMode, sketchContext: documentWorkspace.sketches,
         projectionCommand, geometryCommand, sourceCommand, resolveGeometryRef: readServices.reads.resolveGeometryRef,
         geometryRefForItem: window.GeometryObjects.geometryRefForItem, applicationText: settings.applicationText,
         formatDisplayNumber: window.NumberDisplay.formatDisplayNumber, finishProjection: projectionCommand.commit,
