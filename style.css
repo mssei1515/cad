@@ -440,6 +440,7 @@ button.property-color-swatch:hover:not(:disabled), button.property-color-swatch:
 .settings-dialog h3 { margin-top: 0; }
 .choice-dialog { width: min(580px, calc(100vw - 40px)); }
 .choice-dialog form > section { min-height: 0; }
+.choice-dialog form > section:has(+ footer > button:only-child) p { max-height: 55vh; overflow-y: auto; overflow-wrap: anywhere; }
 .choice-dialog form > section p { margin: 0; white-space: pre-line; line-height: 1.6; }
 .choice-dialog form > footer { gap: 8px; flex-wrap: wrap; }
 .block-definitions-dialog { width: min(720px, calc(100vw - 40px)); }

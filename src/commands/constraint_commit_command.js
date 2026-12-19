@@ -22,7 +22,7 @@
     targetFromConstraint, measuredConstraintTargetValue, startDistanceResolution, distanceConstraintFromTarget,
     clearSelection, refreshConstraintAnalysis, updateUI, draw, setHint, log,
     recordHistory, applicationText, isReferenceSourceSketchId, descendantSketchIds, wouldCreateReferenceCycle,
-    sketchName, now, recordPerformance = () => {}, resolveSelection, canvasSelection, currentScope, forgetConstraint }) {
+    sketchName, now, recordPerformance = () => {}, resolveSelection, canvasSelection, currentScope, forgetConstraint, reportConstraintFailure }) {
     let lastPerformance = null;
     function addConstraintIfMissing(constraint, matches, options = {}) {
       if (!constraint) return false;
@@ -93,6 +93,7 @@
         updateUI();
         draw();
         log(duplicateMsg);
+        reportConstraintFailure?.({ attempts: [constraint], solved, duplicate: duplicate?.redundant, collapse });
         return;
       }
 
@@ -111,6 +112,7 @@
       performanceTrace.totalMs = now() - performanceTrace.startedAt;
       lastPerformance = performanceTrace;
       recordPerformance(performanceTrace);
+      if (solved.dependent?.success === false) reportConstraintFailure?.({ attempts: [constraint], solved, dependentOnly: true });
       return true;
     }
 
@@ -161,6 +163,7 @@
         updateUI();
         draw();
         log(duplicateMsg);
+        reportConstraintFailure?.({ attempts: [constraint], solved, duplicate: duplicate?.redundant, collapse });
         return false;
       }
       clearSelection();
@@ -171,6 +174,7 @@
       setHint(applicationText(`参照拘束を追加しました: ${sketchName(referenceSketchId)} を参照`, `Reference constraint added: referencing ${sketchName(referenceSketchId)}`));
       log(`参照拘束を追加しました: ${type}\n自動solve: success=${result.success}, error=${result.errorNorm.toExponential(3)}`);
       recordHistory(`参照拘束追加: ${type}`);
+      if (solved.dependent?.success === false) reportConstraintFailure?.({ attempts: [constraint], solved, dependentOnly: true });
       return true;
     }
 

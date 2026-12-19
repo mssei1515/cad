@@ -26,6 +26,54 @@
       return value;
     }
 
+    function relatedAlert({ attempts, fixedTargets, direct, indirect, sketchName, failedSketchId,
+      duplicate, collapse, editing, dependentOnly, input }) {
+      const t = applicationText;
+      function label(c) {
+        // Constructor names embed the initial dimension, which may have changed since creation.
+        const raw = String(c.name || "").replace(/^参照 /, "").replace(/ = .+$/, "");
+        let text = localizedConstraintName(raw.replace(/^角度間隔/, t("角度間隔", "Angular interval"))
+          .replace(/^Arc endpoint fixed/, t("円弧端点固定", "Arc endpoint fixed")));
+        if (c.reference) text = t("参照 ", "Reference ") + sketchName(c.referenceSketchId) + " / " + text;
+        if (c.parameterName) text = c.parameterName + "  " + text;
+        if (Number.isFinite(c.target) && window.DimensionQueries.isDimensionConstraint(c)) {
+          const angle = c instanceof window.GeometrySolver.LineAngleConstraint || c instanceof window.GeometrySolver.InstanceAngleIntervalConstraint;
+          const value = angle ? c.target * 180 / Math.PI : c.target;
+          text += " = " + Number(value.toPrecision(9)) + (angle ? "°" : " mm");
+        }
+        return text;
+      }
+      const title = dependentOnly ? t("依存スケッチの拘束を解けません", "Dependent constraints could not be solved")
+        : editing ? t("寸法を変更できません", "Cannot change the dimension")
+        : duplicate ? t("拘束が重複しています", "Duplicate constraint")
+        : t("拘束を追加できません", "Cannot add the constraint");
+      const rows = [t("対象スケッチ　", "Sketch  ") + sketchName(failedSketchId)];
+      if (dependentOnly) rows.push(t("参照元の変更は維持されています。", "The source sketch change was kept."));
+      if (collapse) rows.push(t(`線 ${collapse.line.id} が短くなりすぎます。`, `Line ${collapse.line.id} would become too short.`));
+      rows.push("", editing ? t("変更対象の寸法", "Requested dimensions") : t("追加対象の拘束", "Requested constraints"));
+      for (const c of attempts) {
+        const owner = c.sketchId && c.sketchId !== failedSketchId ? sketchName(c.sketchId) + " / " : "";
+        rows.push("• " + owner + label(c));
+      }
+      if (input != null) rows.push(t("入力　", "Input  ") + input);
+      for (const item of fixedTargets) rows.push("• " + t("固定 ", "Fixed ") + item.id);
+      function appendGroup(heading, entries) {
+        if (!entries.length) return;
+        rows.push("", heading + " (" + entries.length + ")");
+        for (const { constraint, fixed, sketchId } of entries) {
+          const description = constraint ? label(constraint)
+            : (fixed.fixed ? t("固定 ", "Fixed ") : t("回転固定 ", "Rotation locked ")) + fixed.id;
+          rows.push("• " + (sketchId === failedSketchId ? "" : sketchName(sketchId) + " / ") + description);
+        }
+      }
+      appendGroup(t("直接関連する拘束", "Directly related constraints"), direct);
+      appendGroup(t("間接的に関連する拘束", "Indirectly related constraints"), indirect);
+      rows.push("", direct.length + indirect.length
+        ? t("図形のつながりをもとに抽出した候補です。原因は確定していません。", "These constraints share connected geometry. The cause is not confirmed.")
+        : t("関連する既存の拘束は見つかりませんでした。", "No related existing constraints were found."));
+      return { title, message: rows.join("\n"), choices: [], defaultValue: null, cancelLabel: t("閉じる", "Close") };
+    }
+
     function solveOperationLabel(label) {
       const labels = {
         "点追加": ["点の追加", "Point creation"],
@@ -151,7 +199,7 @@
       return "この拘束では選択できません";
     }
 
-    return Object.freeze({ resultHint, summaryText, constraintStatusBadge, targetHint, invalidTargetHint, localizedConstraintName });
+    return Object.freeze({ resultHint, summaryText, constraintStatusBadge, targetHint, invalidTargetHint, localizedConstraintName, relatedAlert });
   }
   window.ConstraintFeedback = Object.freeze({ create });
 })();

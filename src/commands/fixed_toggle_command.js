@@ -39,7 +39,7 @@
     guardSketchProjectionShapeEdit, applicationText, snapshotModelState, commitNewConstraint,
     ArcEndpointFixedConstraint = modelTypes?.ArcEndpointFixedConstraint, restoreModelState,
     selectedFixedBatchTargets, fixedBatchIsFullyFixed, findLineFixedConstraint, pushModelConstraint,
-    LineFixedConstraint = modelTypes?.LineFixedConstraint, currentScope, solveSketchAndDependents, acceptError, refreshConstraintAnalysis }) {
+    LineFixedConstraint = modelTypes?.LineFixedConstraint, currentScope, solveSketchAndDependents, acceptError, refreshConstraintAnalysis, reportConstraintFailure }) {
     function toggle() {
       if (!guardSelectionEdit("constraint")) return false;
       const projectedSelection = [...canvasSelection.points, ...canvasSelection.lines, ...canvasSelection.circles, ...canvasSelection.arcs, ...canvasSelection.splines].filter((item) => item?.blockProjection);
@@ -104,6 +104,7 @@
         setHint(applicationText("選択対象の固定状態を変更できません。拘束や形状を確認してください", "The selected objects could not be fixed or unfixed. Check the constraints and geometry."), "error");
         updateUI();
         draw();
+        if (nextFixed) reportConstraintFailure?.({ fixedTargets: [...batch.points, ...batch.lines], solved });
         return false;
       }
       refreshConstraintAnalysis();

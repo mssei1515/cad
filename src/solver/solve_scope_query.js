@@ -12,7 +12,7 @@
       adjacency.get(b).add(a);
     }
 
-    function buildConstraintAdjacency() {
+    function buildConstraintAdjacency(withinSketches) {
       const adjacency = new Map();
       for (const p of allGeometryPoints()) {
         if (!adjacency.has(p)) adjacency.set(p, new Set());
@@ -47,6 +47,7 @@
 
       for (const constraint of currentScope().constraints) {
         if (!constraintIsOperational(constraint)) continue;
+        if (withinSketches && (constraint.readOnlyDimension || !withinSketches.has(constraint.sketchId || constraintSketchId(constraint)))) continue;
         const nodes = constraintGraphNodes(constraint);
         for (const node of nodes) {
           if (!adjacency.has(node)) adjacency.set(node, new Set());
@@ -58,8 +59,8 @@
       return adjacency;
     }
 
-    function connectedComponentFromSeeds(seeds) {
-      const adjacency = buildConstraintAdjacency();
+    function connectedComponentFromSeeds(seeds, withinSketches = null) {
+      const adjacency = buildConstraintAdjacency(withinSketches);
       const seen = new Set();
       const queue = [];
       for (const seed of seeds) {
@@ -74,6 +75,7 @@
         // otherwise independent geometry. Stopping here keeps large anchored
         // sketches local during interactive dragging.
         if (node instanceof Point && node.fixed) continue;
+        if (withinSketches && node.sketchId && !withinSketches.has(node.sketchId)) continue;
         for (const next of adjacency.get(node) || []) {
           if (seen.has(next)) continue;
           seen.add(next);
@@ -81,6 +83,47 @@
         }
       }
       return seen;
+    }
+
+    // Read the graph only on failure. A rejected addition may already be absent
+    // from the restored model, so start from its operands, not its array index.
+    function relatedConstraints(attempts, failedSketchId, fixedTargets = []) {
+      const scope = currentScope();
+      const owners = new Set(attempts.map(c => c.sketchId || constraintSketchId(c)));
+      for (const item of fixedTargets) owners.add(elementSketchId(item));
+      const scan = new Set(owners);
+      if (failedSketchId && !owners.has(failedSketchId)) {
+        // A dependent sketch may be several reference steps away.
+        const parents = new Map(scope.sketches.map(s => [s.id, s.parentSketchId]));
+        for (let id = failedSketchId; id && !scan.has(id); id = parents.get(id)) scan.add(id);
+        owners.add(failedSketchId);
+      }
+      const seeds = new Set(fixedTargets);
+      for (const constraint of attempts) {
+        for (const node of constraintGraphNodes(constraint)) seeds.add(node);
+      }
+      const component = connectedComponentFromSeeds(seeds, scan);
+      const direct = [], indirect = [];
+      const excluded = new Set(attempts);
+      for (const constraint of scope.constraints) {
+        if (excluded.has(constraint) || !constraintIsOperational(constraint) || constraint.readOnlyDimension) continue;
+        const sketchId = constraint.sketchId || constraintSketchId(constraint);
+        if (!owners.has(sketchId)) continue;
+        const nodes = constraintGraphNodes(constraint);
+        const shared = nodes.filter(node => component.has(node) && !(node instanceof Point && node.fixed));
+        if (!shared.length) continue;
+        const group = shared.some(node => seeds.has(node)) ? direct : indirect;
+        group.push({ constraint, sketchId });
+      }
+      // Fixed points and instance locks are model flags, not constraint records.
+      for (const item of [...scope.points, ...scope.blockInstances]) {
+        if (!component.has(item) || fixedTargets.includes(item) || !(item.fixed || item.rotationLocked)) continue;
+        const sketchId = elementSketchId(item);
+        if (owners.has(sketchId) || seeds.has(item)) {
+          (seeds.has(item) ? direct : indirect).push({ fixed: item, sketchId });
+        }
+      }
+      return { direct, indirect };
     }
 
     function localSolveVariables(component, sketchId = activeSketchId()) {
@@ -178,7 +221,7 @@
       };
     }
 
-    return Object.freeze({ connectedComponentFromSeeds, localSolveVariables, localSolveConstraints, localSolveLines, sketchSolveVariables, sketchSolveConstraints, sketchSolveLines, localSolveContextFromSeeds });
+    return Object.freeze({ connectedComponentFromSeeds, relatedConstraints, localSolveVariables, localSolveConstraints, localSolveLines, sketchSolveVariables, sketchSolveConstraints, sketchSolveLines, localSolveContextFromSeeds });
   }
   window.SolveScopeQuery = Object.freeze({ create });
 })();

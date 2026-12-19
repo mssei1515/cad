@@ -63,7 +63,7 @@
         geometryInstanceBundlesForScope, blockProjectionBundles, geometryElementKey, geometryInstanceBundle, constraintGraphNodes,
         guardDimensionSymbolDeletion, annotationReferencesRemovedGeometry, clearSketchSolveState: solveState.clearSketchSolveState });
       function createEditingWithTransforms({ checkpoint, serializeModel, addPointSnapConstraints, rebinding, rebind, parameters, acceptError,
-        scopeQuery, solver, solveState, blockLayout, solving, updateBlockUI, refreshConstraintAnalysis }) {
+        scopeQuery, solver, solveState, blockLayout, solving, updateBlockUI, refreshConstraintAnalysis, reportConstraintFailure }) {
         if (rebind === undefined && rebinding !== undefined) {
           const { geometryInstanceBundles } = readServices.reads;
           rebind = () => rebinding.rebuildDocument(editingScope.current, [...blockProjectionBundles(), ...geometryInstanceBundles()]);
@@ -73,7 +73,7 @@
         const { sourceObjects: geometryInstanceSourceObjects } = dragSources;
         const editing = feature.createEditing({ snapshotModelState, restoreModelState, geometryInstanceBundle, geometryInstanceBundlesForScope,
           blockProjectionBundles, serializeModel, addPointSnapConstraints, geometryInstanceSourceObjects, rebind,
-          stabilize: stabilizeActiveParameterNamespace, acceptError });
+          stabilize: stabilizeActiveParameterNamespace, acceptError, reportConstraintFailure });
         const { sketchSolveVariables, sketchSolveConstraints, sketchSolveLines } = scopeQuery;
         const { blockDefinitionById, blockInstanceEnabledSketchSet } = readServices.catalog;
         const { blockWorldPoint, invalidateBlockProjectionCache } = readServices.projections;

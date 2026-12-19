@@ -35,7 +35,7 @@
     sketchHasDimensionConstraint, captureSketchScreenFootprint, snapshotModelState, restoreModelState,
     solvePreparation, withTemporarySolveStepNorm = solvePreparation?.withStepNorm,
     solveStepNormForConstraint = solvePreparation?.stepNorm, stabilizeActiveParameterNamespace,
-    constraintSketchId, acceptError, hideDimensionValueInput, recordHistory, updateUI,
+    constraintSketchId, acceptError, hideDimensionValueInput, recordHistory, updateUI, reportConstraintFailure,
     scaleSketchForFirstDimension, addDistanceConstraintFromTarget, restoreSketchScreenFootprint, targetFromConstraint, isReadOnlyDimension,
     selectEditedConstraint, defaultDimensionForTarget, expressionInputValue, numericDimensionExpression, focusDimensionValueInput, submitSpecialDistance = () => null, commitSpecialProperty = () => null }) {
     function startEdit(hit) {
@@ -100,6 +100,7 @@
         const solved = withTemporarySolveStepNorm(solveStepNormForConstraint(constraint), () => stabilizeActiveParameterNamespace(sketchId || constraintSketchId(constraint)));
         const result = solved.result;
         if (!solved.success || solved.dependent?.success === false || result.errorNorm > acceptError) {
+          reportConstraintFailure?.({ attempts: [constraint], solved, editing: true, input: pendingCommand.buffer });
           restoreModelState(snapshot);
           setHint(`${applicationText("寸法の値 / 数式を更新できません", "Could not update the dimension Value / Expression")}: ${result.reason || applicationText("拘束や形状を確認してください", "Check the constraints and geometry")}`, "error");
           syncDimensionValueInput();
@@ -134,6 +135,7 @@
         else if (property === "constraint-expression") constraint.expression = expressionFromUserInput(value);
         const solved = stabilizeActiveParameterNamespace(constraintSketchId(constraint));
         if (!solved.success || solved.dependent?.success === false || solved.result.errorNorm > acceptError) {
+          if (property === "constraint-expression") reportConstraintFailure?.({ attempts: [constraint], solved, editing: true, input: value });
           throw new Error(solved.result.reason || applicationText("拘束が成立しません", "Constraints could not be satisfied"));
         }
         recordHistory(property === "constraint-parameter-name" ? "寸法Parameter名変更" : "寸法式変更");

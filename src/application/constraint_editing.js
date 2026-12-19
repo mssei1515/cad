@@ -1,6 +1,27 @@
 /* Connect selection capabilities, constraint targeting and dimension placement over shared sessions. */
 (() => {
   "use strict";
+  function createFailureReporter({ scopeQuery, sketches, presentation }) {
+    const { constraintSketchId, sketchName } = sketches;
+    return async function reportConstraintFailure({ attempts = [], fixedTargets = [], solved, ...details }) {
+      if (solved.parameterError || solved.parameterNonConvergent || !(attempts.length || fixedTargets.length)) return;
+      try {
+        const failedSketchId = solved.dependent?.sketchId || solved.sketchId ||
+          (attempts.length ? constraintSketchId(attempts[0]) : fixedTargets[0].sketchId);
+        const related = scopeQuery.relatedConstraints(attempts, failedSketchId, fixedTargets);
+        const alert = presentation.constraintFeedback.relatedAlert({
+          ...details, ...related, attempts, fixedTargets, failedSketchId, sketchName,
+        });
+        // Capture attempted values now, but let rollback and input refresh finish before taking focus.
+        await Promise.resolve();
+        await presentation.requestChoice(alert);
+      } catch (error) {
+        // A diagnostic must never interrupt the failed command's recovery.
+        presentation.log(error.message);
+      }
+    };
+  }
+
   function prepare() {
     let feature;
     function requireFeature(binding) {
@@ -120,12 +141,12 @@
         operandElement, guardSketchProjectionShapeEdit, applicationText, findLineFixedConstraint, findArcEndpointFixedConstraint,
         arcEndpointPoint, currentScope, sameConstraintDisplayElement, deleteElements, commitNewConstraint, solveAndRefresh });
       function createSelection({ blockDefinitionById, updateUI, recordHistory, snapshotModelState, restoreModelState,
-        pushModelConstraint, solveSketchAndDependents, acceptError, refreshConstraintAnalysis }) {
+        pushModelConstraint, solveSketchAndDependents, acceptError, refreshConstraintAnalysis, reportConstraintFailure }) {
         return window.FixedToggleCommand.createSelection({ modelTypes: window.GeometrySolver, guardSelectionEdit, canvasSelection: selection,
           blockDefinitionById, setHint, clearSelection, updateUI, draw, recordHistory, findArcEndpointFixedConstraint, deleteElements,
           log, arcEndpointPoint, guardSketchProjectionShapeEdit, applicationText, snapshotModelState, commitNewConstraint, restoreModelState,
           selectedFixedBatchTargets: () => selectionQuery.fixedBatch(), fixedBatchIsFullyFixed: batch => selectionQuery.fullyFixed(batch),
-          findLineFixedConstraint, pushModelConstraint, currentScope, solveSketchAndDependents, acceptError, refreshConstraintAnalysis });
+          findLineFixedConstraint, pushModelConstraint, currentScope, solveSketchAndDependents, acceptError, refreshConstraintAnalysis, reportConstraintFailure });
       }
       return Object.freeze({ operand, createSelection });
     }
@@ -204,7 +225,7 @@
       addReadOnlyDimensionConstraint, makeConstraintOperand, sameConstraintOperand, applicationText, log,
     });
     function createCommitForWorkspace({ workspace, checkpoint, insertion, redundancy, solving, stabilization, referenceState,
-      solvePreparation, lineCollapseQuery, acceptError, refreshConstraintAnalysis, recordHistory, now }) {
+      solvePreparation, lineCollapseQuery, acceptError, refreshConstraintAnalysis, recordHistory, now, reportConstraintFailure }) {
       const { constraintTargetsAreActive, constraintSketchId, isReferenceSourceSketchId, descendantSketchIds, sketchName } = sketches;
       const { isDimensionConstraint, isReadOnlyDimension, measuredConstraintTargetValue } = window.DimensionQueries;
       return editing.createCommit({
@@ -215,7 +236,7 @@
         isDimensionConstraint, isReadOnlyDimension, stabilizeActiveParameterNamespace: stabilization.stabilize,
         constraintSketchId, lineCollapseQuery, redundantConstraintInfo: redundancy.redundantConstraintInfo, acceptError, measuredConstraintTargetValue,
         refreshConstraintAnalysis, updateUI: presentation.updateUI, recordHistory, isReferenceSourceSketchId, descendantSketchIds,
-        wouldCreateReferenceCycle: referenceState.wouldCreateReferenceCycle, sketchName, now,
+        wouldCreateReferenceCycle: referenceState.wouldCreateReferenceCycle, sketchName, now, reportConstraintFailure,
       });
     }
     function createCommitWithIntentForWorkspace(options) {
@@ -276,10 +297,10 @@
         findArcEndpointFixedConstraint: fixedState.findArcEndpointFixedConstraint, arcEndpointPoint: window.GeometryKernel.arcEndpointPoint,
         currentScope: documentWorkspace.workspace.current, sameConstraintDisplayElement: selectionHighlight.sameConstraintDisplayElement,
         deleteElements, commitNewConstraint, solveAndRefresh });
-      function createSelectionForWorkspace({ checkpoint, insertion, solving, acceptError, refreshConstraintAnalysis, recordHistory }) {
+      function createSelectionForWorkspace({ checkpoint, insertion, solving, acceptError, refreshConstraintAnalysis, recordHistory, reportConstraintFailure }) {
         return result.createSelection({ blockDefinitionById: readServices.catalog.blockDefinitionById,
           updateUI: presentation.updateUI, recordHistory, snapshotModelState: checkpoint.captureValues, restoreModelState: checkpoint.restoreValues,
-          pushModelConstraint: insertion.push, solveSketchAndDependents: solving.solveSketchAndDependents, acceptError, refreshConstraintAnalysis });
+          pushModelConstraint: insertion.push, solveSketchAndDependents: solving.solveSketchAndDependents, acceptError, refreshConstraintAnalysis, reportConstraintFailure });
       }
       return Object.freeze({ ...result, createSelectionForWorkspace });
     }
@@ -320,14 +341,15 @@
       });
       const command = createDimensionValues({ parameters, sketches, interaction, pending, valueInput, checkpoint, presentation,
         annotationFeature, modelQueries, stabilization, viewport, bounds, placement, synchronizedInstanceEditing,
-        solvePreparation, scaleSketchForFirstDimension, acceptError, recordHistory, resetDimensionDrag, addDistanceConstraintFromTarget });
+        solvePreparation, scaleSketchForFirstDimension, acceptError, recordHistory, resetDimensionDrag, addDistanceConstraintFromTarget,
+        reportConstraintFailure: options.reportConstraintFailure });
       return Object.freeze({ command, solvePreparation });
     }
     return Object.freeze({ createForEditing });
   }
   function createDimensionValues({ parameters, sketches, interaction, pending, valueInput, checkpoint, presentation,
     annotationFeature, modelQueries, stabilization, viewport, bounds, placement, synchronizedInstanceEditing,
-    solvePreparation, scaleSketchForFirstDimension, acceptError, recordHistory, resetDimensionDrag, addDistanceConstraintFromTarget }) {
+    solvePreparation, scaleSketchForFirstDimension, acceptError, recordHistory, resetDimensionDrag, addDistanceConstraintFromTarget, reportConstraintFailure }) {
     const { expressionFromUserInput, evaluateEditingExpressionDraft: evaluateDimensionExpressionDraft,
       renameDimension, parameterErrorText, expressionInputValue, numericDimensionExpression } = parameters;
     const { activeSketchId, constraintSketchId } = sketches;
@@ -345,11 +367,11 @@
       setHint, syncDimensionValueInput, draw, activeSketchId, sketchHasDimensionConstraint: modelQueries.sketchHasDimensionConstraint,
       captureSketchScreenFootprint: (sketchId = activeSketchId()) => viewport.captureBoundsFootprint(sketchGeometryBounds(sketchId)),
       snapshotModelState, restoreModelState, solvePreparation, stabilizeActiveParameterNamespace: stabilization.stabilize,
-      constraintSketchId, acceptError, hideDimensionValueInput, recordHistory, updateUI, scaleSketchForFirstDimension,
+      constraintSketchId, acceptError, hideDimensionValueInput, recordHistory, updateUI, scaleSketchForFirstDimension, reportConstraintFailure,
       targetFromConstraint, isReadOnlyDimension, defaultDimensionForTarget: placement.defaultDimensionForTarget,
       expressionInputValue, numericDimensionExpression, focusDimensionValueInput, addDistanceConstraintFromTarget,
       restoreSketchScreenFootprint: (sketchId, footprint) => viewport.restoreBoundsFootprint(sketchGeometryBounds(sketchId), footprint),
     });
   }
-  window.ConstraintEditing = Object.freeze({ prepare, create, createWithFeedback, createWithControls, createForEditing, createForWorkspace, prepareDimensionValues, createDimensionValues });
+  window.ConstraintEditing = Object.freeze({ createFailureReporter, prepare, create, createWithFeedback, createWithControls, createForEditing, createForWorkspace, prepareDimensionValues, createDimensionValues });
 })();
