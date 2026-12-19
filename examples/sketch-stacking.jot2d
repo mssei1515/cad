@@ -1,0 +1,2522 @@
+{
+  "version": 26,
+  "savedAt": "2026-12-19T03:24:05.015Z",
+  "documentName": "重なり順のデモ",
+  "units": {
+    "length": "mm"
+  },
+  "defaultAppearance": {
+    "visible": true,
+    "color": "#111827",
+    "lineType": "solid",
+    "lineWidth": 2
+  },
+  "defaultConstructionAppearance": {
+    "visible": true,
+    "color": "#000000",
+    "lineType": "dashdot",
+    "lineWidth": 1,
+    "endpointOverhang": true,
+    "endpointMarkers": false
+  },
+  "defaultDimensionAppearance": {
+    "visible": true,
+    "color": "#000000",
+    "lineWidth": 1.2,
+    "precision": null,
+    "prefix": "",
+    "suffix": "",
+    "extensionLineOvershoot": 1.5,
+    "extensionLineOriginGap": 1.5,
+    "dimensionTextHeight": 5,
+    "dimensionTextGap": 0
+  },
+  "defaultTerminatorAppearance": {
+    "terminatorType": "arrow",
+    "terminatorSize": 4,
+    "arrowheadAngle": 30
+  },
+  "defaultLeaderAppearance": {
+    "color": "#111827",
+    "textHeight": 5,
+    "fontFamily": "sans-serif",
+    "bold": false,
+    "italic": false,
+    "textAlign": "left",
+    "lineWidth": 1.4,
+    "lineType": "solid",
+    "fixedDisplaySize": true,
+    "rotation": 0,
+    "textGap": 1,
+    "frameVisible": false,
+    "framePaddingX": 0,
+    "framePaddingY": 0,
+    "frameColor": "#111827",
+    "frameLineWidth": 1,
+    "frameLineType": "solid"
+  },
+  "sketches": [
+    {
+      "id": "ROOT",
+      "name": "Root Sketch",
+      "parentSketchId": null,
+      "kind": "root",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    },
+    {
+      "id": "S1",
+      "name": "A　青の親",
+      "parentSketchId": "ROOT",
+      "kind": "sketch",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    },
+    {
+      "id": "S2",
+      "name": "A1　橙の子",
+      "parentSketchId": "S1",
+      "kind": "sketch",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    },
+    {
+      "id": "S3",
+      "name": "A2　緑の子",
+      "parentSketchId": "S1",
+      "kind": "sketch",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    },
+    {
+      "id": "S4",
+      "name": "B　紫の板",
+      "parentSketchId": "ROOT",
+      "kind": "sketch",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    },
+    {
+      "id": "S5",
+      "name": "C　線と塗り",
+      "parentSketchId": "ROOT",
+      "kind": "sketch",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    },
+    {
+      "id": "S6",
+      "name": "見出し",
+      "parentSketchId": "ROOT",
+      "kind": "sketch",
+      "locked": false,
+      "appearance": {},
+      "constructionAppearance": {},
+      "dimensionAppearance": {},
+      "leaderAppearance": {}
+    }
+  ],
+  "activeSketchId": "ROOT",
+  "annotations": [
+    {
+      "id": "AN1",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "01   兄弟 ｜ 上の枝が手前",
+      "parameterEnabled": false,
+      "x": 0,
+      "y": -94,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 5,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN2",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "02   親子 ｜ 子が親より手前",
+      "parameterEnabled": false,
+      "x": 138,
+      "y": -94,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 5,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN3",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "A と B の順番を入れ替える",
+      "parameterEnabled": false,
+      "x": 0,
+      "y": -16,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 4,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN4",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "A1 と A2 の順番を入れ替える",
+      "parameterEnabled": false,
+      "x": 138,
+      "y": -16,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 4,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN5",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "03   枝全体 ｜ 子も一緒に移動",
+      "parameterEnabled": false,
+      "x": 0,
+      "y": 6,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 5,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN6",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "04   同じスケッチ ｜ 線と塗り",
+      "parameterEnabled": false,
+      "x": 138,
+      "y": 6,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 5,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN7",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "B を A より上に移すと、紫が子も覆う",
+      "parameterEnabled": false,
+      "x": 0,
+      "y": 84,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 4,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN8",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "不透明度 100%",
+      "parameterEnabled": false,
+      "x": 150,
+      "y": 70,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 3.6,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN9",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "不透明度 50%",
+      "parameterEnabled": false,
+      "x": 201,
+      "y": 70,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 3.6,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    },
+    {
+      "id": "AN10",
+      "type": "text",
+      "sketchId": "S6",
+      "visible": true,
+      "text": "上の赤線は塗りの奥、下の赤線は手前",
+      "parameterEnabled": false,
+      "x": 138,
+      "y": 84,
+      "rotation": 0,
+      "style": {
+        "color": "#243c58",
+        "textHeight": 4,
+        "prefix": "",
+        "suffix": "",
+        "fontFamily": "sans-serif",
+        "bold": false,
+        "italic": false,
+        "textAlign": "left",
+        "lineWidth": 1.4,
+        "lineType": "solid",
+        "terminatorType": "filledArrow",
+        "arrowheadAngle": 27,
+        "terminatorSize": 2.645833333333333
+      },
+      "anchorPosition": "left-middle"
+    }
+  ],
+  "hatches": [
+    {
+      "id": "H1",
+      "sketchId": "S1",
+      "drawingOrder": 4,
+      "seed": {
+        "x": 37.5,
+        "y": -60
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L1"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L2"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L3"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L4"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#84bafa",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H2",
+      "sketchId": "S4",
+      "drawingOrder": 4,
+      "seed": {
+        "x": 74,
+        "y": -45.5
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L5"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L6"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L7"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L8"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#c0a3ef",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H3",
+      "sketchId": "S1",
+      "drawingOrder": 9,
+      "seed": {
+        "x": 195,
+        "y": -53
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L9"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L10"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L11"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L12"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#84bafa",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H4",
+      "sketchId": "S2",
+      "drawingOrder": 4,
+      "seed": {
+        "x": 177,
+        "y": -59
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L13"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L14"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L15"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L16"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#ffba67",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H5",
+      "sketchId": "S3",
+      "drawingOrder": 4,
+      "seed": {
+        "x": 211.5,
+        "y": -46
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L17"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L18"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L19"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L20"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#68cfb5",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H6",
+      "sketchId": "S1",
+      "drawingOrder": 14,
+      "seed": {
+        "x": 39,
+        "y": 43
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L21"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L22"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L23"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L24"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#84bafa",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H7",
+      "sketchId": "S2",
+      "drawingOrder": 9,
+      "seed": {
+        "x": 34,
+        "y": 32
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L25"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L26"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L27"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L28"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#ffba67",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H8",
+      "sketchId": "S3",
+      "drawingOrder": 9,
+      "seed": {
+        "x": 63,
+        "y": 55.5
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L29"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L30"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L31"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L32"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#68cfb5",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H9",
+      "sketchId": "S4",
+      "drawingOrder": 9,
+      "seed": {
+        "x": 68.5,
+        "y": 44
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L33"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L34"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L35"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L36"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#c0a3ef",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H10",
+      "sketchId": "S5",
+      "drawingOrder": 5,
+      "seed": {
+        "x": 169.5,
+        "y": 42
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L38"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L39"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L40"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L41"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#a9cef8",
+        "lineWidth": 1,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "H11",
+      "sketchId": "S5",
+      "drawingOrder": 10,
+      "seed": {
+        "x": 220.5,
+        "y": 42
+      },
+      "boundaryLoops": [
+        {
+          "role": "outer",
+          "spans": [
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L42"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L43"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L44"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            },
+            {
+              "source": {
+                "kind": "line",
+                "path": [
+                  "L45"
+                ]
+              },
+              "start": {
+                "type": "endpoint",
+                "name": "p1"
+              },
+              "end": {
+                "type": "endpoint",
+                "name": "p2"
+              },
+              "reversed": false,
+              "fullCircle": false,
+              "fullLoop": false
+            }
+          ]
+        }
+      ],
+      "appearance": {
+        "visible": true,
+        "patternType": "solid",
+        "angle": 45,
+        "spacing": 3,
+        "color": "#a9cef8",
+        "lineWidth": 1,
+        "opacity": 0.5
+      }
+    }
+  ],
+  "referenceImages": [],
+  "nextHatchIndex": 12,
+  "parameters": [],
+  "nextDimensionParameterIndex": 1,
+  "blockDefinitions": [],
+  "blockInstances": [],
+  "geometryInstances": [],
+  "points": [
+    {
+      "id": "P1",
+      "x": 4,
+      "y": -42,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P2",
+      "x": 71,
+      "y": -42,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P3",
+      "x": 71,
+      "y": -78,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P4",
+      "x": 4,
+      "y": -78,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P5",
+      "x": 40,
+      "y": -28,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S4",
+      "appearance": {}
+    },
+    {
+      "id": "P6",
+      "x": 108,
+      "y": -28,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S4",
+      "appearance": {}
+    },
+    {
+      "id": "P7",
+      "x": 108,
+      "y": -63,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S4",
+      "appearance": {}
+    },
+    {
+      "id": "P8",
+      "x": 40,
+      "y": -63,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S4",
+      "appearance": {}
+    },
+    {
+      "id": "P9",
+      "x": 142,
+      "y": -28,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P10",
+      "x": 248,
+      "y": -28,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P11",
+      "x": 248,
+      "y": -78,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P12",
+      "x": 142,
+      "y": -78,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P13",
+      "x": 151,
+      "y": -46,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S2",
+      "appearance": {}
+    },
+    {
+      "id": "P14",
+      "x": 203,
+      "y": -46,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S2",
+      "appearance": {}
+    },
+    {
+      "id": "P15",
+      "x": 203,
+      "y": -72,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S2",
+      "appearance": {}
+    },
+    {
+      "id": "P16",
+      "x": 151,
+      "y": -72,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S2",
+      "appearance": {}
+    },
+    {
+      "id": "P17",
+      "x": 185,
+      "y": -34,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S3",
+      "appearance": {}
+    },
+    {
+      "id": "P18",
+      "x": 238,
+      "y": -34,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S3",
+      "appearance": {}
+    },
+    {
+      "id": "P19",
+      "x": 238,
+      "y": -58,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S3",
+      "appearance": {}
+    },
+    {
+      "id": "P20",
+      "x": 185,
+      "y": -58,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S3",
+      "appearance": {}
+    },
+    {
+      "id": "P21",
+      "x": 4,
+      "y": 63,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P22",
+      "x": 74,
+      "y": 63,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P23",
+      "x": 74,
+      "y": 23,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P24",
+      "x": 4,
+      "y": 23,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S1",
+      "appearance": {}
+    },
+    {
+      "id": "P25",
+      "x": 14,
+      "y": 49,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S2",
+      "appearance": {}
+    },
+    {
+      "id": "P26",
+      "x": 54,
+      "y": 49,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S2",
+      "appearance": {}
+    },
+    {
+      "id": "P27",
+      "x": 54,
+      "y": 15,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S2",
+      "appearance": {}
+    },
+    {
+      "id": "P28",
+      "x": 14,
+      "y": 15,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S2",
+      "appearance": {}
+    },
+    {
+      "id": "P29",
+      "x": 42,
+      "y": 72,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S3",
+      "appearance": {}
+    },
+    {
+      "id": "P30",
+      "x": 84,
+      "y": 72,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S3",
+      "appearance": {}
+    },
+    {
+      "id": "P31",
+      "x": 84,
+      "y": 39,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S3",
+      "appearance": {}
+    },
+    {
+      "id": "P32",
+      "x": 42,
+      "y": 39,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S3",
+      "appearance": {}
+    },
+    {
+      "id": "P33",
+      "x": 29,
+      "y": 57,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S4",
+      "appearance": {}
+    },
+    {
+      "id": "P34",
+      "x": 108,
+      "y": 57,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S4",
+      "appearance": {}
+    },
+    {
+      "id": "P35",
+      "x": 108,
+      "y": 31,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S4",
+      "appearance": {}
+    },
+    {
+      "id": "P36",
+      "x": 29,
+      "y": 31,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S4",
+      "appearance": {}
+    },
+    {
+      "id": "P37",
+      "x": 140,
+      "y": 34,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P38",
+      "x": 250,
+      "y": 34,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P39",
+      "x": 150,
+      "y": 63,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P40",
+      "x": 189,
+      "y": 63,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P41",
+      "x": 189,
+      "y": 21,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P42",
+      "x": 150,
+      "y": 21,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P43",
+      "x": 201,
+      "y": 63,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P44",
+      "x": 240,
+      "y": 63,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P45",
+      "x": 240,
+      "y": 21,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P46",
+      "x": 201,
+      "y": 21,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P47",
+      "x": 140,
+      "y": 51,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    },
+    {
+      "id": "P48",
+      "x": 250,
+      "y": 51,
+      "fixed": false,
+      "kind": "endpoint",
+      "sketchId": "S5",
+      "appearance": {}
+    }
+  ],
+  "lines": [
+    {
+      "id": "L1",
+      "p1": "P1",
+      "p2": "P2",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 0,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L2",
+      "p1": "P2",
+      "p2": "P3",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 1,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L3",
+      "p1": "P3",
+      "p2": "P4",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 2,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L4",
+      "p1": "P4",
+      "p2": "P1",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 3,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L5",
+      "p1": "P5",
+      "p2": "P6",
+      "construction": false,
+      "sketchId": "S4",
+      "drawingOrder": 0,
+      "appearance": {
+        "color": "#6842a2",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L6",
+      "p1": "P6",
+      "p2": "P7",
+      "construction": false,
+      "sketchId": "S4",
+      "drawingOrder": 1,
+      "appearance": {
+        "color": "#6842a2",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L7",
+      "p1": "P7",
+      "p2": "P8",
+      "construction": false,
+      "sketchId": "S4",
+      "drawingOrder": 2,
+      "appearance": {
+        "color": "#6842a2",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L8",
+      "p1": "P8",
+      "p2": "P5",
+      "construction": false,
+      "sketchId": "S4",
+      "drawingOrder": 3,
+      "appearance": {
+        "color": "#6842a2",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L9",
+      "p1": "P9",
+      "p2": "P10",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 5,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L10",
+      "p1": "P10",
+      "p2": "P11",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 6,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L11",
+      "p1": "P11",
+      "p2": "P12",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 7,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L12",
+      "p1": "P12",
+      "p2": "P9",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 8,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L13",
+      "p1": "P13",
+      "p2": "P14",
+      "construction": false,
+      "sketchId": "S2",
+      "drawingOrder": 0,
+      "appearance": {
+        "color": "#a34b0a",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L14",
+      "p1": "P14",
+      "p2": "P15",
+      "construction": false,
+      "sketchId": "S2",
+      "drawingOrder": 1,
+      "appearance": {
+        "color": "#a34b0a",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L15",
+      "p1": "P15",
+      "p2": "P16",
+      "construction": false,
+      "sketchId": "S2",
+      "drawingOrder": 2,
+      "appearance": {
+        "color": "#a34b0a",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L16",
+      "p1": "P16",
+      "p2": "P13",
+      "construction": false,
+      "sketchId": "S2",
+      "drawingOrder": 3,
+      "appearance": {
+        "color": "#a34b0a",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L17",
+      "p1": "P17",
+      "p2": "P18",
+      "construction": false,
+      "sketchId": "S3",
+      "drawingOrder": 0,
+      "appearance": {
+        "color": "#116b60",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L18",
+      "p1": "P18",
+      "p2": "P19",
+      "construction": false,
+      "sketchId": "S3",
+      "drawingOrder": 1,
+      "appearance": {
+        "color": "#116b60",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L19",
+      "p1": "P19",
+      "p2": "P20",
+      "construction": false,
+      "sketchId": "S3",
+      "drawingOrder": 2,
+      "appearance": {
+        "color": "#116b60",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L20",
+      "p1": "P20",
+      "p2": "P17",
+      "construction": false,
+      "sketchId": "S3",
+      "drawingOrder": 3,
+      "appearance": {
+        "color": "#116b60",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L21",
+      "p1": "P21",
+      "p2": "P22",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 10,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L22",
+      "p1": "P22",
+      "p2": "P23",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 11,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L23",
+      "p1": "P23",
+      "p2": "P24",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 12,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L24",
+      "p1": "P24",
+      "p2": "P21",
+      "construction": false,
+      "sketchId": "S1",
+      "drawingOrder": 13,
+      "appearance": {
+        "color": "#24558f",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L25",
+      "p1": "P25",
+      "p2": "P26",
+      "construction": false,
+      "sketchId": "S2",
+      "drawingOrder": 5,
+      "appearance": {
+        "color": "#a34b0a",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L26",
+      "p1": "P26",
+      "p2": "P27",
+      "construction": false,
+      "sketchId": "S2",
+      "drawingOrder": 6,
+      "appearance": {
+        "color": "#a34b0a",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L27",
+      "p1": "P27",
+      "p2": "P28",
+      "construction": false,
+      "sketchId": "S2",
+      "drawingOrder": 7,
+      "appearance": {
+        "color": "#a34b0a",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L28",
+      "p1": "P28",
+      "p2": "P25",
+      "construction": false,
+      "sketchId": "S2",
+      "drawingOrder": 8,
+      "appearance": {
+        "color": "#a34b0a",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L29",
+      "p1": "P29",
+      "p2": "P30",
+      "construction": false,
+      "sketchId": "S3",
+      "drawingOrder": 5,
+      "appearance": {
+        "color": "#116b60",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L30",
+      "p1": "P30",
+      "p2": "P31",
+      "construction": false,
+      "sketchId": "S3",
+      "drawingOrder": 6,
+      "appearance": {
+        "color": "#116b60",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L31",
+      "p1": "P31",
+      "p2": "P32",
+      "construction": false,
+      "sketchId": "S3",
+      "drawingOrder": 7,
+      "appearance": {
+        "color": "#116b60",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L32",
+      "p1": "P32",
+      "p2": "P29",
+      "construction": false,
+      "sketchId": "S3",
+      "drawingOrder": 8,
+      "appearance": {
+        "color": "#116b60",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L33",
+      "p1": "P33",
+      "p2": "P34",
+      "construction": false,
+      "sketchId": "S4",
+      "drawingOrder": 5,
+      "appearance": {
+        "color": "#6842a2",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L34",
+      "p1": "P34",
+      "p2": "P35",
+      "construction": false,
+      "sketchId": "S4",
+      "drawingOrder": 6,
+      "appearance": {
+        "color": "#6842a2",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L35",
+      "p1": "P35",
+      "p2": "P36",
+      "construction": false,
+      "sketchId": "S4",
+      "drawingOrder": 7,
+      "appearance": {
+        "color": "#6842a2",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L36",
+      "p1": "P36",
+      "p2": "P33",
+      "construction": false,
+      "sketchId": "S4",
+      "drawingOrder": 8,
+      "appearance": {
+        "color": "#6842a2",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L37",
+      "p1": "P37",
+      "p2": "P38",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 0,
+      "appearance": {
+        "color": "#ce3745",
+        "lineWidth": 4
+      }
+    },
+    {
+      "id": "L38",
+      "p1": "P39",
+      "p2": "P40",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 1,
+      "appearance": {
+        "color": "#254e7c",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L39",
+      "p1": "P40",
+      "p2": "P41",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 2,
+      "appearance": {
+        "color": "#254e7c",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L40",
+      "p1": "P41",
+      "p2": "P42",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 3,
+      "appearance": {
+        "color": "#254e7c",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L41",
+      "p1": "P42",
+      "p2": "P39",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 4,
+      "appearance": {
+        "color": "#254e7c",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L42",
+      "p1": "P43",
+      "p2": "P44",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 6,
+      "appearance": {
+        "color": "#254e7c",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L43",
+      "p1": "P44",
+      "p2": "P45",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 7,
+      "appearance": {
+        "color": "#254e7c",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L44",
+      "p1": "P45",
+      "p2": "P46",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 8,
+      "appearance": {
+        "color": "#254e7c",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L45",
+      "p1": "P46",
+      "p2": "P43",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 9,
+      "appearance": {
+        "color": "#254e7c",
+        "lineWidth": 2
+      }
+    },
+    {
+      "id": "L46",
+      "p1": "P47",
+      "p2": "P48",
+      "construction": false,
+      "sketchId": "S5",
+      "drawingOrder": 11,
+      "appearance": {
+        "color": "#ce3745",
+        "lineWidth": 4
+      }
+    }
+  ],
+  "circles": [],
+  "arcs": [],
+  "splines": [],
+  "constraints": []
+}
