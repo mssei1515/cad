@@ -1,6 +1,17 @@
 /* Sketch tree DOM, expansion state and resizing; editing actions are delegated. */
 (() => {
   "use strict";
+  // Keep each paper's color stable across renames, sibling moves and reloads.
+  function paperHue(id) {
+    const suffix = String(id).match(/^S(\d+)$/);
+    let seed = suffix ? Number(suffix[1]) : 0;
+    if (!suffix || !Number.isSafeInteger(seed)) {
+      seed = 0;
+      for (const char of String(id)) seed = (seed * 31 + char.codePointAt(0)) >>> 0;
+    }
+    return Math.round((seed * 137.508 + 68) % 360);
+  }
+
   function create({ document, sketchOverlay, sketchOverlayResizeHandle, getScopeKey,
     currentScope, ensureSketchState, isRootSketch, activeSketchId, applicationText, escapeHtml,
     objects, selectedSketchId = () => null, sketchHasSolveError, referenceConstraintErrorCountForSketch,
@@ -204,7 +215,7 @@
         const isSelected = sketch.id === selectedSketchId();
         const isRoot = isRootSketch(sketch);
         if (!isRoot) {
-          html.push(`<div class="sketch-paper" data-paper-id="${escapeHtml(sketch.id)}" style="--paper-depth:${depth}">`);
+          html.push(`<div class="sketch-paper" data-paper-id="${escapeHtml(sketch.id)}" style="--paper-depth:${depth};--paper-hue:${paperHue(sketch.id)}">`);
           if (!moving && children.get(sketch.parentSketchId)?.length > 1) {
             const label = applicationText("ドラッグまたは上下キーで兄弟を並べ替え", "Drag or use arrow keys to reorder siblings");
             html.push(`<button type="button" draggable="true" class="sketch-grip" title="${label}" aria-label="${escapeHtml(sketch.name)} ${label}"></button>`);

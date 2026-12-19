@@ -224,7 +224,7 @@ button:disabled { opacity: .45; cursor: default; }
 .sketch-item.solve-error, .item.reference-error { box-shadow: inset 3px 0 var(--danger); }
 .sketchActivateBtn { min-width: 0; display: flex; align-items: center; gap: 3px; padding: 1px 4px 1px 0; border: 0; border-radius: 0; background: transparent; color: var(--tree-primary-text); font-size: 12px; text-align: left; overflow: hidden; white-space: nowrap; }
 .sketchActivateBtn:hover:not(:disabled) { background: transparent; }
-.sketch-row-icon { width: 13px; height: 13px; flex: 0 0 13px; fill: none; stroke: #2563eb; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sketch-row-icon { width: 13px; height: 13px; flex: 0 0 13px; fill: none; stroke: var(--paper-color, var(--accent)); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .sketch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sketch-badges { white-space: nowrap; }
 .sketch-tree-gutter { --tree-cell: 18px; --tree-line-x: 8px; --tree-mid-y: 9px; --tree-line-color: #64748b; --tree-line-width: 1px; display: grid; grid-auto-flow: column; grid-auto-columns: var(--tree-cell); align-self: stretch; width: calc(var(--tree-segment-count, 1) * var(--tree-cell)); min-width: 0; margin-right: 0; overflow: visible; }
@@ -309,8 +309,9 @@ button:disabled { opacity: .45; cursor: default; }
 .sketch-overlay-resize-handle:hover::after, .sketch-overlay-resize-handle:focus-visible::after, .sketch-overlay.resizing .sketch-overlay-resize-handle::after { width: 2px; background: #60a5fa; }
 .sketch-list { max-height: calc(min(70vh, 680px) - 30px); overflow: auto; }
 .sketch-overlay .sketch-item { min-height: 19px; background: transparent; }
-.sketch-paper { position: relative; isolation: isolate; margin: 2px 3px 2px 0; display: flow-root; --paper-x: calc(var(--paper-depth) * 18px); --paper-row: 21px; }
-.sketch-paper::before { content: ""; position: absolute; inset: 0 0 0 var(--paper-x); z-index: -1; background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 4px; box-shadow: 1px 2px 3px #00173524; }
+.sketch-paper { position: relative; isolation: isolate; margin: 2px 3px 2px 0; display: flow-root; --paper-x: calc(var(--paper-depth) * 18px); --paper-row: 21px; --paper-color: oklch(53% 0.13 var(--paper-hue)); }
+html[data-theme="dark"] .sketch-paper { --paper-color: oklch(76% 0.12 var(--paper-hue)); }
+.sketch-paper::before { content: ""; position: absolute; inset: 0 0 0 var(--paper-x); z-index: -1; background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--border); border-left: 2px solid color-mix(in srgb, var(--paper-color) 55%, var(--panel)); border-radius: 4px; box-shadow: 1px 2px 3px #00173524; }
 .sketch-paper > .sketch-item { min-height: var(--paper-row); margin: 0 1px 0 calc(var(--paper-x) + 3px); border-radius: 0 3px 3px 0; }
 .sketch-paper > .sketch-item .sketch-tree-gutter { width: 15px; }
 .sketch-paper > .sketch-grip { position: absolute; z-index: 1; left: calc(var(--paper-x) + 3px); top: 1px; height: calc(var(--paper-row) - 2px); width: 15px; padding: 0; border: none; background: transparent; cursor: grab; color: var(--text-subtle); }
