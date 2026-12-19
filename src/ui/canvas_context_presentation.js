@@ -75,7 +75,8 @@
 
     return canvasContextCandidatePresentation;
   }
-  function createItems({ readMode, sketchProjectionCommand, applicationText, document, canCreateInActiveSketch, visibleGeometryBounds, pendingCommandSession, constraintTargetSession, splineEditing, isReadOnlyDimension, selectedDimensionLineGroup, blockDefinitionScopeError, blockDefinitionEditError, canvasContextFixState, selectedConstructionTogglePrimitives, canvasSelection, selectedGeometryItems, drawingOrderCommandState, hasCopyableCanvasSelection, hasSelection }) {
+  function createItems({ readMode, sketchProjectionCommand, applicationText, document, canCreateInActiveSketch, visibleGeometryBounds, isOverview = () => false,
+    pendingCommandSession, constraintTargetSession, splineEditing, isReadOnlyDimension, selectedDimensionLineGroup, blockDefinitionScopeError, blockDefinitionEditError, canvasContextFixState, selectedConstructionTogglePrimitives, canvasSelection, selectedGeometryItems, drawingOrderCommandState, hasCopyableCanvasSelection, hasSelection }) {
     function copyPngItem() {
       return { action: "copy-png", label: applicationText("PNGとしてコピー", "Copy as PNG"), disabled: !hasSelection() };
     }
@@ -91,6 +92,8 @@
           { action: "redo", label: applicationText("やり直す", "Redo"), shortcut: "Ctrl+Y", disabled: Boolean(document.getElementById("redoBtn")?.disabled) },
         ]);
       } else if (target.kind === "blank") {
+        // Overview has no editable hit candidates. Keep the existing inspection selection.
+        if (isOverview() && canvasSelection.inspection?.targets.length) groups.push([copyPngItem()]);
         groups.push([{ action: "paste", label: applicationText("貼り付け", "Paste"), shortcut: "Ctrl+V", disabled: !canCreateInActiveSketch() }]);
         groups.push([
           { action: "undo", label: applicationText("元に戻す", "Undo"), shortcut: "Ctrl+Z", disabled: Boolean(document.getElementById("undoBtn")?.disabled) },
