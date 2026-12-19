@@ -70,6 +70,15 @@ test('overlay priority is inspection then single selection then hover, without f
   h.state.hover.referenceImage = { sketchId: 'other' }; h.layer.drawOverlays(); assert.equal(h.calls.at(-1)[1], null);
 });
 
+test('inspected images across sketches each receive an outline and share one calibration overlay', () => {
+  const h = layerFixture(), images = [{ sketchId: 'S1' }, { sketchId: 'S2' }];
+  h.selection.inspection = { targets: images.map(item => ({ kind: 'referenceImage', item })) };
+  for (const image of images) h.inspected.add(image);
+  h.state.calibration = [{ x: 1, y: 2 }];
+  h.layer.drawOverlays();
+  assert.deepEqual(h.calls.map(call => call.slice(1)), [[images[0], true, null], [images[1], true, h.state.calibration]]);
+});
+
 test('calibration markers remain available without an eligible overlay and use current interaction data', () => {
   const h = layerFixture(); h.state.calibration = [{ x: 1, y: 2 }];
   h.layer.drawOverlays(); assert.equal(h.calls[0][1], null); assert.equal(h.calls[0][3], h.state.calibration);

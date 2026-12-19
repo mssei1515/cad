@@ -90,8 +90,9 @@
       const items = target.kind === "multiple" ? target.items.map(entry => entry.item) : [target.item];
       const locked = items.some(item => sketchById(target.kind === "sketch" ? item?.id : item?.sketchId)?.locked);
       const ownerId = target.kind === "sketch" ? target.item?.id : items[0]?.sketchId;
+      const ownerIds = canvasSelection.inspection?.sketchId === null ? [...new Set(items.map(item => item.sketchId))] : [ownerId];
       return { ...target, readOnly: target.readOnly || locked || Boolean(ownerId && ownerId !== activeSketchId()), locked,
-        owningSketchLabel: ownerId ? `${sketchName(ownerId)} (${ownerId})` : null,
+        owningSketchLabel: ownerIds.filter(Boolean).map(id => `${sketchName(id)} (${id})`).join(", ") || null,
         drawingSketchLabel: isRootSketch(sketchById(activeSketchId())) ? null : `${sketchName(activeSketchId())} (${activeSketchId()})` };
     }
 

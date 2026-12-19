@@ -453,7 +453,7 @@
   }), {
     recordHistory,
     updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
-    expressions: expressionInputController, enterBlock: enterBlockDefinitionEdit,
+    expressions: expressionInputController, enterBlock: enterBlockDefinitionEdit, activateSketch: sketchEditing.command.activate,
     closeContextMenu: closeCanvasContextMenu, hitAnnotationTarget,
     readKeyboardOwners: () => ({
       window, navigation: sketchNavigation, canvasMenu: canvasContextMenu, closeCanvas: closeCanvasContextMenu,

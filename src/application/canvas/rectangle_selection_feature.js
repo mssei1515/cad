@@ -27,7 +27,7 @@
       activeSketchId, hatchAppearanceForDisplay, referenceImageBounds, isVisibleValue, dimensionSelectionBounds: dimensionBounds.read,
     });
     const { select: selectByRect } = window.CanvasSelectionInteraction.createRectangleSelection({
-      canvasSelection, selectionSketchId: (...args) => selectionScope.selectionSketchId(...args), activeSketchId, query,
+      canvasSelection, selectionSketchId: (...args) => selectionScope.selectionSketchId(...args), activeSketchId, isOverview: sketches.isOverview, query,
     });
     const { add: addInstanceSourcesByRect } = window.InstanceCommandInput.createRectangleSources({
       getMode: readMode, instanceSourceCommand, geometryInstanceCommand, geometryReads, query,

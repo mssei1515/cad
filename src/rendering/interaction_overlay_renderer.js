@@ -8,7 +8,7 @@
       drawSketchIdentityLabel: () => { renderer.drawSketchIdentityLabel({ hoveredIdentity: hover.current.sketchIdentity, selection, pointer: pointer.lastWorld }); },
     });
   }
-  function create({ ctx, viewport, withCanvasState, elementSketchId, sketchRelationToActive, applicationText, isVisibleSketchId, activeSketchId, sketchName }) {
+  function create({ ctx, viewport, withCanvasState, elementSketchId, sketchRelationToActive, applicationText, isVisibleSketchId, activeSketchId, sketchName, isOverview = () => false }) {
     function drawSnapMarker(snap) {
       if (!snap) return;
       ctx.save();
@@ -43,6 +43,7 @@
 
     function selectedSketchIdentityElement(canvasSelection) {
       const inspection = canvasSelection.inspection;
+      if (inspection?.targets.length > 1 && !inspection.sketchId) return null;
       if (inspection?.targets.length) {
         const item = inspection.targets.at(-1).item;
         return { id: item.id || item.name, sketchId: inspection.sketchId, item };
@@ -77,9 +78,12 @@
     function drawSketchIdentityLabel({ hoveredIdentity, selection, pointer }) {
       const identity = hoveredIdentity || selectedSketchIdentityElement(selection);
       if (!identity || !pointer || !isVisibleSketchId(identity.sketchId) || identity.sketchId === activeSketchId()) return;
-      const inspectHint = hoveredIdentity ? applicationText(" / Alt＋クリックで閲覧", " / Alt+click to inspect") : "";
+      const overview = isOverview();
+      const inspectHint = !hoveredIdentity ? "" : overview
+        ? applicationText(" / クリックで閲覧、ダブルクリックでスケッチを編集", " / Click to inspect, double-click to edit sketch")
+        : applicationText(" / Alt＋クリックで閲覧", " / Alt+click to inspect");
       const baseLabel = `${identity.label || identity.id} / ${sketchName(identity.sketchId)}${inspectHint}`;
-      const relationLabel = `${applicationText("別スケッチ", "Other sketch")} / ${sketchIdentityRelationLabel(identity.sketchId)}`;
+      const relationLabel = overview ? "" : `${applicationText("別スケッチ", "Other sketch")} / ${sketchIdentityRelationLabel(identity.sketchId)}`;
       const separator = relationLabel ? " / " : "";
       ctx.save();
       ctx.font = `${11 / viewport.scale}px system-ui`;

@@ -234,8 +234,12 @@
     }
     return Object.freeze({ selectIdentity, selectInactive, prepareSelection });
   }
-  function createRectangleSelection({ canvasSelection, selectionSketchId, activeSketchId, query }) {
+  function createRectangleSelection({ canvasSelection, selectionSketchId, activeSketchId, isOverview, query }) {
     function select(rect, crossing, additive = false) {
+      if (isOverview?.()) {
+        canvasSelection.inspectRectangle(query.read(rect, crossing, { overview: true }), additive);
+        return;
+      }
       if (additive && selectionSketchId() && selectionSketchId() !== activeSketchId()) return;
       canvasSelection.set("instanceGeometry", null);
       canvasSelection.applyRectangle(query.read(rect, crossing), additive);

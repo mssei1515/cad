@@ -141,13 +141,13 @@
             splineEditing, dimensionValues, offset, annotationInput, updateGeometrySelectionUI });
           preparedBlankGesture = blankGesture;
           function createBinding({ canvasNavigation, recordHistory, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
-            hatch, spline, blockPlacement, dimensions, expressions, discardMoves, enterBlock, closeContextMenu,
+            hatch, spline, blockPlacement, dimensions, expressions, discardMoves, enterBlock, activateSketch, closeContextMenu,
             hitBlockRotationHandle, hitAnnotationTarget, createCanvasInputBinding, readPngExportCommand, scheduler }) {
             const { press: query, hover: pointerHover, isBlankCommandPanelPoint } = sceneQueries.createInteraction({
               canvasHover: hover, sameArcEndpoint, hitBlockRotationHandle, hitAnnotationTarget,
               blankCanvasGesture: blankGesture, instanceSourceCommand, hatchCommand: hatch });
             bindPointer({ canvasNavigation, recordHistory, pointerHover, updatePendingDistanceRetargetHover, hitDimension, hitSketchIdentityElement,
-              hatch, spline, splineEditing, blockPlacement, annotationInput, dimensionValues, dimensions, expressions, discardMoves, enterBlock,
+              hatch, spline, splineEditing, blockPlacement, annotationInput, dimensionValues, dimensions, expressions, discardMoves, enterBlock, activateSketch,
               query, closeContextMenu, blankGesture });
             const binding = createCanvasInputBinding({ readPngExportCommand, blankCanvasGesture: blankGesture, isBlankCommandPanelPoint, scheduler });
             completedInputBinding = { value: binding };

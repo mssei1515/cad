@@ -83,12 +83,13 @@
     }
 
     function drawOverlays() {
-      const item = canvasSelection.inspection?.targets.find(target => target.kind === "referenceImage")?.item || (canvasSelection.referenceImages.length === 1 ? canvasSelection.referenceImages[0] : readHover().referenceImage);
-      renderer.drawOverlays(
+      const images = (canvasSelection.inspection?.targets || []).filter(target => target.kind === "referenceImage").map(target => target.item);
+      if (!images.length) images.push(canvasSelection.referenceImages.length === 1 ? canvasSelection.referenceImages[0] : readHover().referenceImage);
+      images.forEach((item, index) => renderer.drawOverlays(
         item && isVisibleValue(item.visible) && isVisibleSketchId(item.sketchId) && (item.sketchId === activeSketchId() || canvasSelection.inspectionContains(item)) ? item : null,
         canvasSelection.referenceImages.includes(item) || canvasSelection.inspectionContains(item),
-        readCalibrationPoints(),
-      );
+        index === images.length - 1 ? readCalibrationPoints() : null,
+      ));
     }
     return Object.freeze({ drawImages, drawOverlays });
   }

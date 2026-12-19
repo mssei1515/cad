@@ -42,15 +42,16 @@
         return;
       }
 
-      if (e.altKey && getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand()) {
+      const selecting = getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand();
+      if (e.altKey && selecting) {
         e.preventDefault();
         const inspected = press.query.inspectInactive(p);
         if (inspected) press.selectInactive(e, inspected);
         return;
       }
 
-      if (getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand()
-        && press.beginOverviewDrag?.(e, p, sketchIdentity)) return;
+      const overview = selecting && press.isOverview?.();
+      if (overview && press.beginOverviewSelection(e, p, sketchIdentity)) return;
 
       if (press.inputs.instance.click(e, p, { hitP, hitL, hitC, hitA, hitS, hatchHit })) return;
 
@@ -72,7 +73,7 @@
       }
 
       if (getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand()) {
-        if (press.prepareSelection?.(e, hits)) return;
+        if (!overview && press.prepareSelection?.(e, hits)) return;
       }
       if (press.inputs.annotation.select(e, p, { blankAnnotationHit, directGeometryHit, hitD })) return;
 
@@ -105,6 +106,10 @@
       }
       const selecting = getMode() === "select" && !getPendingCommand() && !getPendingConstraintCommand();
       const selectionHits = selecting && !e.altKey ? press.query.read?.(p) : null;
+      if (selectionHits && press.isOverview?.() && activation.editOverviewTarget(p, selectionHits.sketchIdentity)) {
+        e.preventDefault();
+        return;
+      }
       if (selecting && (e.altKey || selectionHits?.inactiveHit)) {
         e.preventDefault();
         return;

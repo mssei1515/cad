@@ -641,6 +641,19 @@ test("supports parallel, cross, and solid fill appearances", async ({ page }) =>
   expect(await page.evaluate((data) => window.__jot2dTest.loadDocumentFixtureForDragTest(data, "invalid-opacity-v17.jot2d"), invalidOpacity)).toEqual(expect.objectContaining({ success: false }));
 });
 
+test("overview double-click selects the fill in its sketch before a separate boundary edit", async ({ page }) => {
+  const { fillClient } = await page.evaluate(() => window.__jot2dTest.resetForSolidHatchHoleTest());
+  await page.click("#finishSketchBtn");
+  const edit = page.locator('[data-property-action="hatch-repair"]');
+  await page.mouse.click(fillClient.x, fillClient.y);
+  await expect(edit).toBeDisabled();
+  await page.mouse.dblclick(fillClient.x, fillClient.y);
+  await expect(edit).toBeEnabled();
+  expect(await page.evaluate(() => window.__jot2dTest.hatchStateForTest().mode)).toBe("select");
+  await page.mouse.dblclick(fillClient.x, fillClient.y);
+  expect(await page.evaluate(() => window.__jot2dTest.hatchStateForTest().mode)).toBe("hatch-repair");
+});
+
 test("solid fill keeps inner boundary loops transparent", async ({ page }) => {
   const fixture = await page.evaluate(() => window.__jot2dTest.resetForSolidHatchHoleTest());
   const fill = await canvasInkAround(page, fixture.fillClient, 2);

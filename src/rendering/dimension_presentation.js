@@ -4,8 +4,8 @@
   function createSelectionBounds({ isActiveSketchConstraint, isVisibleSketchId, constraintSketchId,
     targetFromConstraint, defaultDimensionForTarget, effectiveDimensionAppearance, isVisibleValue, dimensionLayout,
     dimensionTextDrawingMetrics, dimensionLabelForConstraint, dimensionTextWidth, dimensionUsesExpression }) {
-    function read(constraint) {
-      if (!isActiveSketchConstraint(constraint) || !isVisibleSketchId(constraintSketchId(constraint))) return null;
+    function read(constraint, { includeInactive = false } = {}) {
+      if ((!includeInactive && !isActiveSketchConstraint(constraint)) || !isVisibleSketchId(constraintSketchId(constraint))) return null;
       const target = targetFromConstraint(constraint);
       if (!target) return null;
       const dimension = constraint.dimension || defaultDimensionForTarget(target);
