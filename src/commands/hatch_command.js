@@ -125,8 +125,8 @@
         setMode("select");
         updateUI({ refreshAnalysis: false });
         draw();
-        recordHistory("塗りつぶし境界再指定");
-        setHint(applicationText(`${hatch.id} の境界を再指定しました`, `Reassigned the boundary of ${hatch.id}`));
+        recordHistory("塗りつぶし境界編集");
+        setHint(applicationText(`${hatch.id} の境界を編集しました`, `Edited the boundary of ${hatch.id}`));
         return true;
       }
       const hatch = {

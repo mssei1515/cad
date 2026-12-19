@@ -8,7 +8,7 @@
       const regions = command.regions;
       const area = regions.reduce((sum, region) => sum + (region.area || 0), 0);
       return {
-        id: mode, title: mode === "hatch" ? t("塗りつぶし", "Fill") : t("境界を再指定", "Reselect boundary"),
+        id: mode, title: mode === "hatch" ? t("塗りつぶし", "Fill") : t("境界を編集", "Edit boundary"),
         step: t("閉領域をクリックして追加・解除します", "Click closed regions to add/remove them."),
         completeOnEnter: true,
         blankDoubleClickAction: regions.length ? "finish" : "cancel",
