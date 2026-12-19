@@ -473,7 +473,7 @@
   canvasViewControls.bindWindow();
 
   const workspaceControls = toolbarPresentation.prepareWorkspace({
-    window, canvasViewControls, layout: canvasWorkspaceLayout,
+    window, canvasViewControls, layout: canvasWorkspaceLayout, withDrawingSketch: sketchEditing.withDrawingSketch,
     parameters: parameterEditor, appearance: appearanceUI, blocks: blockView,
     editing: { toggleVisibility: propertiesPreparation.toggleSelectedVisibility, deleteSelection: deleteCurrentSelection, annotation: annotationCommand },
     drawing: { centerline: centerlineCommand, circleCenterCross: circleCenterCrossCommand,

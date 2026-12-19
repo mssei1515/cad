@@ -403,9 +403,10 @@ test('finish sketch restores full opacity without changing the dim preference or
   await expect(page.locator('#propertiesPanel')).toContainText('全体表示');
   await page.keyboard.press('Delete');
   await page.click('#toolPoint');
-  const free = await position(page, 0, 35);
-  await page.mouse.click(free.x, free.y);
+  await expect(page.locator('#drawingSketchStatus')).toHaveText('作図先なし');
+  await expect(page.locator('#choiceDialog')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('#choiceDialog')).toBeHidden();
   expect(await state(page)).toEqual(before);
   const row = page.locator('.sketch-item[data-id="S2"]');
   await row.locator('.sketchActivateBtn').click();
@@ -414,6 +415,25 @@ test('finish sketch restores full opacity without changing the dim preference or
   await page.mouse.move(1000, 600);
   await expect(row).toHaveClass(/active/);
   await expect.poll(linePixel).toEqual(dimmed);
+});
+
+test('overview starts the requested drawing tool in the chosen unlocked sketch', async ({ page }) => {
+  const data = fixture('ROOT', true);
+  data.sketches[2].parentSketchId = 'S1';
+  await setup(page, data);
+  await page.click('#toolPoint');
+  const list = page.locator('#choiceDialog [data-choice-list]');
+  await expect(list.locator('button')).toHaveCount(2);
+  await expect(list.locator('[data-choice-value="S1"]')).toBeDisabled();
+  await list.locator('[data-choice-value="S2"]').click();
+  await expect(page.locator('#drawingSketchStatus')).toContainText('Destination');
+  await expect(page.locator('#toolPoint')).toHaveAttribute('aria-pressed', 'true');
+  const free = await position(page, 0, 35);
+  await page.mouse.click(free.x, free.y);
+  const result = await state(page);
+  expect(result.activeSketchId).toBe('S2');
+  expect(result.points).toHaveLength(data.points.length + 1);
+  expect(result.points.at(-1).sketchId).toBe('S2');
 });
 
 test('overview drags a shared crank joint from its source and persists the solved position with one undo', async ({ page }) => {

@@ -127,25 +127,25 @@
         }
         return Object.freeze({ constraintButtons, constraintMenuButtons, fixPointBtn, cursor, createControls: createPreparedControls, createForSelection });
       }
-      function createEditingBinding(options) {
+      function createEditingBinding(options, withDrawingSketch) {
         const { undo, redo, toggleVisibility, deleteSelection, annotation } = options;
-        return window.ToolbarView.createEditingBinding({ document,
+        return window.ToolbarView.createEditingBinding({ document, withDrawingSketch,
           undo: historyFeature && !("undo" in Object(options)) ? historyFeature.controller.undo : undo,
           redo: historyFeature && !("redo" in Object(options)) ? historyFeature.controller.redo : redo, toggleVisibility,
           isGeometryMode, deleteSelection, updateUI, draw, annotation });
       }
-      function createDrawingBinding({ startCenterlineCommand, startCircleCenterCrossCommand, startSketchProjectionCommand,
+      function createDrawingBinding({ withDrawingSketch, startCenterlineCommand, startCircleCenterCrossCommand, startSketchProjectionCommand,
         startGeometryInstanceCommand, filletCommand, startBlockCreation, offsetCommand, beginSplineCreation, startHatchCreation }) {
-        return window.ToolbarView.createBinding({ document, drawOperationLifecycle: lifecycle, constructionCommand,
+        return window.ToolbarView.createBinding({ document, withDrawingSketch, drawOperationLifecycle: lifecycle, constructionCommand,
           startCenterlineCommand, startCircleCenterCrossCommand, startSketchProjectionCommand, startGeometryInstanceCommand,
           filletCommand, startBlockCreation, offsetCommand, beginSplineCreation, startHatchCreation });
       }
-      function prepareWorkspace({ window: browserWindow, editing, drawing, canvasViewControls, layout, parameters, appearance, blocks }) {
-        const editingTools = createEditingBinding(editing);
+      function prepareWorkspace({ window: browserWindow, editing, drawing, canvasViewControls, layout, parameters, appearance, blocks, withDrawingSketch }) {
+        const editingTools = createEditingBinding(editing, withDrawingSketch);
         const controls = prepareWorkspaceControls({ window: browserWindow, editingTools, canvasViewControls, layout, parameters, appearance, blocks });
         function createWorkspaceDrawingBinding() {
           const { centerline, circleCenterCross, projection, instances, fillet, blockCreation, offset, spline, hatch } = drawing;
-          return createDrawingBinding({ startCenterlineCommand: centerline.start, startCircleCenterCrossCommand: circleCenterCross.start,
+          return createDrawingBinding({ withDrawingSketch, startCenterlineCommand: centerline.start, startCircleCenterCrossCommand: circleCenterCross.start,
             startSketchProjectionCommand: projection.start, startGeometryInstanceCommand: instances.start, filletCommand: fillet,
             startBlockCreation: blockCreation.startCreation, offsetCommand: offset, beginSplineCreation: spline.start, startHatchCreation: hatch.startHatchCreation });
         }
