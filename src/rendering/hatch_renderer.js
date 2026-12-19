@@ -169,8 +169,9 @@
         drawResolvedHatch(resolvedHatchBoundary(hatch), appearance, hatchPatternOrigin(hatch), { hatch, selected: !isExporting() && selected, hovered: !isExporting() && hovered, alpha: sketchAlpha(hatch) });
       }
       if (!isExporting() && includePreview && ["hatch", "hatch-repair"].includes(readMode())) {
-        const { regions, preview, repairTarget } = readCommand();
-        const appearance = repairTarget ? hatchAppearanceForDisplay(repairTarget) : DEFAULT_HATCH_APPEARANCE;
+        const { regions, preview, repairTarget, color } = readCommand();
+        const base = repairTarget ? hatchAppearanceForDisplay(repairTarget) : DEFAULT_HATCH_APPEARANCE;
+        const appearance = color && color !== base.color ? { ...base, color } : base;
         const origin = repairTarget ? hatchPatternOrigin(repairTarget) : { x: 0, y: 0 };
         for (const region of regions) {
           drawResolvedHatch(region.resolved, appearance, origin, { selected: true, focused: region.selected });

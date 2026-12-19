@@ -89,6 +89,17 @@
       if (dialog) localizeApplicationUI(dialog);
     }
 
+    function showPalette(selected, session) {
+      colorPaletteSession = session;
+      renderColorPaletteDialog(selected);
+      const dialog = document.getElementById("colorPaletteDialog");
+      if (dialog && !dialog.open) dialog.showModal();
+    }
+
+    function pickColor(selected, onPick) {
+      showPalette(selected, { onPick });
+    }
+
     function openAppearanceColorPalette(button, context = "properties") {
       let target = null;
       let owner = null;
@@ -133,7 +144,7 @@
         }
       }
       if (!owner) return;
-      colorPaletteSession = {
+      const session = {
         owner,
         target,
         historyLabel,
@@ -141,20 +152,18 @@
         sourceButton: button,
         sourceInput: button.closest(".property-color-control")?.querySelector('[data-appearance-key="color"], [data-dimension-display="color"], [data-hatch-property="color"], [data-annotation-style="color"], [data-leader-style="color"], [data-bulk-property="color"]') || null,
       };
-      const selected = colorPaletteSession.sourceInput?.value.trim() || button.dataset.currentColor || owner.color;
-      renderColorPaletteDialog(selected);
-      const dialog = document.getElementById("colorPaletteDialog");
-      if (dialog && !dialog.open) dialog.showModal();
+      showPalette(session.sourceInput?.value.trim() || button.dataset.currentColor || owner.color, session);
     }
 
     function commitColorPaletteValue(value) {
       if (!colorPaletteSession) return;
       const color = colorPickerValue(value);
-      const { owner, target, historyLabel, context, sourceButton, sourceInput } = colorPaletteSession;
-      if (target?.kind === "multiple") {
+      const { owner, target, historyLabel, context, sourceButton, sourceInput, onPick } = colorPaletteSession;
+      if (onPick || target?.kind === "multiple") {
         document.getElementById("colorPaletteDialog")?.close();
         colorPaletteSession = null;
-        applyMultipleProperty(target, "color", color);
+        if (onPick) onPick(color);
+        else applyMultipleProperty(target, "color", color);
         return;
       }
       if (target?.kind === "constraint" || context === "sketch-dimension" || context === "document-dimension") applyDimensionAppearanceValue(owner, "color", color, { allowInheritance: context !== "document-dimension" });
@@ -189,7 +198,7 @@
         colorPaletteSession = null;
       });
     }
-    return Object.freeze({ open: openAppearanceColorPalette, commit: commitColorPaletteValue, bind });
+    return Object.freeze({ open: openAppearanceColorPalette, pickColor, commit: commitColorPaletteValue, bind });
   }
   window.AppearancePalette = Object.freeze({ create });
 })();

@@ -9,6 +9,7 @@
     const { hatchFaceAt } = hatchGeometryQuery;
     let hatchPreview = null;
     let hatchRepairTarget = null;
+    let draftColor = null;
     let regions = [];
     let sequence = 0;
     let selectedRegion = null;
@@ -38,6 +39,7 @@
       setMode("hatch");
       includeConstruction = false;
       hatchRepairTarget = null;
+      draftColor = null;
       regions = []; selectedRegion = null; sequence = 0;
       setPointerPreview(lastPointer());
       hatchPreview = null;
@@ -59,6 +61,7 @@
       setMode("hatch-repair");
       includeConstruction = false;
       hatchRepairTarget = hatch;
+      draftColor = null;
       regions = []; selectedRegion = null; sequence = 0;
       if (hatch.boundaryLoops?.length) {
         for (const { seed, result } of hatchGeometryQuery.savedHatchRegions(hatch)) {
@@ -115,12 +118,11 @@
         const hatch = hatchRepairTarget;
         hatch.seed = { x: pointer.x, y: pointer.y };
         hatch.boundaryLoops = boundaryLoops;
+        if (draftColor !== null) hatch.appearance = { ...hatch.appearance, color: draftColor };
         hatchGeometryQuery.forget(hatch);
         clearSelection();
         canvasSelection.set("hatches", [hatch]);
-        hatchRepairTarget = null;
-        hatchPreview = null;
-        regions = []; selectedRegion = null;
+        reset();
         setPointerPreview(null);
         setMode("select");
         updateUI({ refreshAnalysis: false });
@@ -134,7 +136,7 @@
         sketchId: activeSketchId(),
         seed: { x: pointer.x, y: pointer.y },
         boundaryLoops,
-        appearance: { ...DEFAULT_HATCH_APPEARANCE },
+        appearance: { ...DEFAULT_HATCH_APPEARANCE, color: draftColor ?? DEFAULT_HATCH_APPEARANCE.color },
       };
       currentScope().hatches.push(hatch);
       currentScope().nextHatchIndex = hatchSequence();
@@ -149,7 +151,7 @@
     }
 
 
-    function reset() { hatchPreview = null; hatchRepairTarget = null; regions = []; selectedRegion = null; }
+    function reset() { hatchPreview = null; hatchRepairTarget = null; draftColor = null; regions = []; selectedRegion = null; }
     function select(index) { selectedRegion = regions[index]?.id ?? null; refresh(); }
     function remove(index) {
       if (!regions[index]) return;
@@ -159,7 +161,17 @@
       refresh();
     }
     function changeSetting(key, value) {
-      if (key !== "includeConstruction" || !["hatch", "hatch-repair"].includes(getMode())) return false;
+      if (!["hatch", "hatch-repair"].includes(getMode())) return false;
+      if (key === "color") {
+        const color = String(value).trim().toLowerCase();
+        if (!/^#[0-9a-f]{6}$/.test(color)) return false;
+        if (color !== draftColor) {
+          draftColor = color;
+          refresh();
+        }
+        return true;
+      }
+      if (key !== "includeConstruction") return false;
       includeConstruction = Boolean(value);
       // Rebuild selected faces under the new boundary rule, merging duplicate faces.
       const next = new Map();
@@ -177,6 +189,7 @@
     }
     return Object.freeze({ updateHatchPreview, startHatchCreation, startHatchBoundaryRepair, commitHatchAt, finish, reset, select, remove, changeSetting,
       get includeConstruction() { return includeConstruction; },
+      get color() { return draftColor ?? hatchRepairTarget?.appearance?.color ?? DEFAULT_HATCH_APPEARANCE.color; },
       get repairTarget() { return hatchRepairTarget; },
       get regions() { return regions.map(region => ({ id: region.id, selected: selectedRegion === region.id, area: region.result.resolved?.area, resolved: region.result.resolved })); },
       get preview() { return hatchPreview ? { pointer: { ...hatchPreview.pointer }, result: hatchPreview.result } : null; },

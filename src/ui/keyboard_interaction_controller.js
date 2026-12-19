@@ -23,6 +23,8 @@
   }
   function create({ menus, sketchMove, constraintStatusView, shortcuts, dimensionInput, operations, isTextEditingTarget }) {
     function keydown(e) {
+      // パレットでの確定や取消を、背後の作図コマンドへ渡さない。
+      if (e.target?.closest?.("#colorPaletteDialog")) return;
       if (e.key === "Escape" && menus.closeSketch()) { e.preventDefault(); return; }
       if (sketchMove.active) {
         if (e.key === "Escape") sketchMove.cancel();
