@@ -11,7 +11,7 @@ function fixture() {
   let mode = 'select', sketch = 'S1', seq = 1, pointerPreview = null, allowed = true;
   let result = { ok: true, boundaryLoops: [{ role: 'outer', spans: [] }], resolved: {} };
   const command = sandbox.window.HatchCommand.create({ currentScope: () => scope,
-    hatchGeometryQuery: { hatchFaceAt: pointer => typeof result === 'function' ? result(pointer) : result, forget: h => calls.push(['forget', h]) },
+    hatchGeometryQuery: { savedHatchRegions: () => [], hatchFaceAt: pointer => typeof result === 'function' ? result(pointer) : result, forget: h => calls.push(['forget', h]) },
     getMode: () => mode, setMode: value => { mode = value; }, lastPointer: () => ({ x: 2, y: 3 }),
     getPointerPreview: () => pointerPreview, setPointerPreview: value => { pointerPreview = value; },
     activeSketchId: () => sketch, setActiveSketch: value => { sketch = value; }, canCreateInActiveSketch: () => allowed,
