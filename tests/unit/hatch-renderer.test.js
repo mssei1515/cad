@@ -31,9 +31,9 @@ test("selection and hover only outline the fill and holes, leaving color, opacit
     assert.deepEqual(h.calls.find(call => call[0] === "clip"), ["clip", "evenodd"]);
     assert.deepEqual(paints, [
       patternType === "solid" ? ["evenodd", "theme:#953422", 0.2] : ["stroke", "theme:#953422", 0.5, 0.5],
-      ["stroke", selected ? "theme:#1565e8" : "theme:#0ea5e9", 0.5, selected ? 0.875 : 2],
+      ["stroke", selected ? "theme:#1565e8" : "theme:#0ea5e9", 0.5, selected ? 0.625 : 2],
     ]);
-    assert.equal(h.ctx.shadowBlur, selected ? 4 : undefined);
+    assert.equal(h.ctx.shadowBlur, selected ? 3 : undefined);
     assert.equal(h.calls.filter(call => call[0] === "closePath").length, patternType === "solid" ? 6 : 4);
     assert.equal(h.calls.at(-1)[0], "restore");
   }
@@ -46,16 +46,16 @@ test("solid selection outlines stay inset at different zooms and windings, with 
     if (reverse) for (const contour of region.loops) contour.points.reverse();
     const before = structuredClone(region);
     h.draw(region, h.appearance, undefined, { selected: true, focused: true });
-    const inset = 4 / scale;
+    const inset = 3 / scale;
     const moves = patternSegments(h).filter(call => call[0] === "moveTo");
     assert.deepEqual(moves, [
       ["moveTo", inset, reverse ? 20 - inset : inset],
       ["moveTo", 5 - inset, reverse ? 10 + inset : 5 - inset],
     ]);
     assert.equal(h.calls.some(call => call[0] === "setLineDash" && call[1].length), false);
-    assert.equal(h.ctx.lineWidth, 2.5 / scale);
-    assert.equal(h.ctx.shadowBlur, 8);
-    assert.equal(h.ctx.shadowColor, "rgba(21, 101, 232, 0.5)");
+    assert.equal(h.ctx.lineWidth, 1.75 / scale);
+    assert.equal(h.ctx.shadowBlur, 6);
+    assert.equal(h.ctx.shadowColor, "rgba(21, 101, 232, 0.25)");
     assert.deepEqual(region, before);
   }
 });
@@ -64,7 +64,7 @@ test("a thin ring limits its inset independently of a disconnected face", () => 
   const region = { ok: true, loops: [loop(0, 0, 30, 30), { ...loop(6, 6, 24, 24), role: "hole" }, loop(40, 0, 80, 40)] };
   h.draw(region, h.appearance, undefined, { selected: true });
   const moves = patternSegments(h).filter(call => call[0] === "moveTo");
-  assert.deepEqual(moves, [["moveTo", 2, 2], ["moveTo", 4, 4], ["moveTo", 44, 4]]);
+  assert.deepEqual(moves, [["moveTo", 2, 2], ["moveTo", 4, 4], ["moveTo", 43, 3]]);
 });
 test("a candidate outlines the region without adding ink to its interior", () => {
   const h = harness();

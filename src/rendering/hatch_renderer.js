@@ -49,7 +49,7 @@
 
       // For a thin strip or ring, twice the area / perimeter approximates its width.
       const width = perimeter ? 2 * Math.max(0, area) / perimeter : 0;
-      const inset = Math.min(4 / scale, width / 3);
+      const inset = Math.min(3 / scale, width / 3);
       for (const { edges, direction } of contours) {
         let prev = edges.at(-1);
         for (const edge of edges) {
@@ -97,12 +97,12 @@
         // The even-odd clip keeps the inner rim out of holes and adjacent faces.
         targetContext.globalAlpha = alpha;
         targetContext.strokeStyle = canvasThemeColor(selected ? "#1565e8" : "#0ea5e9");
-        targetContext.lineWidth = (selected ? (focused ? 2.5 : 1.75) : 4) / viewport.scale;
+        targetContext.lineWidth = (selected ? (focused ? 1.75 : 1.25) : 4) / viewport.scale;
         targetContext.lineJoin = "round";
         if (selected) {
           // Canvas shadow blur uses bitmap pixels, independent of the world transform.
-          targetContext.shadowColor = "rgba(21, 101, 232, 0.5)";
-          targetContext.shadowBlur = 4 * readPixelRatio();
+          targetContext.shadowColor = "rgba(21, 101, 232, 0.25)";
+          targetContext.shadowBlur = 3 * readPixelRatio();
           traceSelectionPath(resolved, targetContext, viewport.scale);
         } else {
           traceResolvedHatchPath(resolved, targetContext);
