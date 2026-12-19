@@ -46,7 +46,7 @@ test("solid selection outlines stay inset at different zooms and windings, with 
     if (reverse) for (const contour of region.loops) contour.points.reverse();
     const before = structuredClone(region);
     h.draw(region, h.appearance, undefined, { selected: true, focused: true });
-    const inset = 3 / scale;
+    const inset = 3.5 / scale;
     const moves = patternSegments(h).filter(call => call[0] === "moveTo");
     assert.deepEqual(moves, [
       ["moveTo", inset, reverse ? 20 - inset : inset],
@@ -64,7 +64,7 @@ test("a thin ring limits its inset independently of a disconnected face", () => 
   const region = { ok: true, loops: [loop(0, 0, 30, 30), { ...loop(6, 6, 24, 24), role: "hole" }, loop(40, 0, 80, 40)] };
   h.draw(region, h.appearance, undefined, { selected: true });
   const moves = patternSegments(h).filter(call => call[0] === "moveTo");
-  assert.deepEqual(moves, [["moveTo", 2, 2], ["moveTo", 4, 4], ["moveTo", 43, 3]]);
+  assert.deepEqual(moves, [["moveTo", 2, 2], ["moveTo", 4, 4], ["moveTo", 43.5, 3.5]]);
 });
 test("a candidate outlines the region without adding ink to its interior", () => {
   const h = harness();

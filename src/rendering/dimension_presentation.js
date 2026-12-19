@@ -44,9 +44,10 @@
         const highlighted = canvasSelection.inspectionContains(c) || c === readHoverDimension() || canvasSelection.constraintSelectedInCanvas(c) || c === readDraggedDimension();
         const label = dimensionLabelForConstraint(c, target, dimension, appearance);
         const editing = readPending()?.type === "distance-value" && readPending().constraint === c;
-        const colorOverride = !readExportFrame() && readConstraintStatus() && !active(c) ? inactiveColor : null;
+        const alpha = sketchAlpha(c);
+        const colorOverride = !readExportFrame() && (readConstraintStatus() || alpha < 1) && !active(c) ? inactiveColor : null;
         ctx.save();
-        ctx.globalAlpha = sketchAlpha(c);
+        ctx.globalAlpha = alpha;
         drawDimension(target, dimension, label, false, !readExportFrame() && (highlighted || editing), !readExportFrame() && editing ? { hidden: true } : null, colorOverride, sketchId, !readExportFrame() && dimensionUsesExpression(c), appearance);
         ctx.restore();
       }

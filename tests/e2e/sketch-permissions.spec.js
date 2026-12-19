@@ -241,22 +241,24 @@ test('finish sketch restores full opacity without changing the dim preference or
   const data = fixture();
   data.lines[0].appearance = { color: '#ff0000', lineWidth: 4 };
   await setup(page, data);
-  const alpha = () => page.evaluate(() => {
+  const linePixel = async () => page.evaluate(point => {
     const canvas = document.querySelector('#canvas');
-    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-    let max = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
-      if (pixels[i] > 245 && pixels[i + 1] < 10 && pixels[i + 2] < 10) max = Math.max(max, pixels[i + 3]);
-    }
-    return max;
-  });
-  await expect.poll(alpha).toBe(64);
+    const rect = canvas.getBoundingClientRect();
+    const x = (point.x - rect.left) * canvas.width / rect.width;
+    const y = (point.y - rect.top) * canvas.height / rect.height;
+    return [...canvas.getContext('2d').getImageData(x, y, 1, 1).data];
+  }, await position(page, 23, 0));
+  const dimmed = await linePixel();
+  expect(dimmed[3]).toBe(64);
+  await page.click('#constraintStatusViewBtn');
+  await expect.poll(linePixel).toEqual(dimmed);
+  await page.click('#constraintStatusViewBtn');
   await page.click('#finishSketchBtn');
   await expect(page.locator('#activeSketchLabel')).toHaveText('全体表示');
   await expect(page.locator('.sketch-item.active')).toHaveCount(0);
   await expect(page.locator('#propertiesPanel .property-row').filter({ hasText: 'アクティブ' })).toContainText('いいえ');
   await expect(page.locator('#viewDimInactiveSketchesInput')).toBeChecked();
-  await expect.poll(alpha).toBe(255);
+  await expect.poll(linePixel).toEqual([255, 0, 0, 255]);
   const before = await state(page);
   const p = await selectLine(page);
   await page.keyboard.press('Delete');
@@ -275,7 +277,7 @@ test('finish sketch restores full opacity without changing the dim preference or
   await row.locator('.sketchEditBtn').click();
   await page.mouse.move(1000, 600);
   await expect(row).toHaveClass(/active/);
-  await expect.poll(alpha).toBe(64);
+  await expect.poll(linePixel).toEqual(dimmed);
 });
 
 test('overview drags a shared crank joint from its source and persists the solved position with one undo', async ({ page }) => {

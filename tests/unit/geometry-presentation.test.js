@@ -240,11 +240,18 @@ test('Sketch width and alpha read current relation and retain each supported/unk
   }
 });
 test('Sketch dimming keeps the active sketch at full opacity and fades other visible sketches to 25%', () => {
-  const { api } = sketchStyleFixture(() => true);
+  const { api } = sketchStyleFixture(() => f.view.dimInactiveSketches);
+  const f = fixture(undefined, undefined, { sketchStyle: api });
+  f.view.dimInactiveSketches = true;
   assert.equal(api.sketchAlpha({ relation: 'active' }), 1);
+  assert.equal(f.presentation.geometryPaintState({ relation: 'active', construction: true }, 'lines').color, 'theme:normal');
   for (const relation of ['reference', 'descendant', 'inactive']) {
     assert.equal(api.sketchAlpha({ relation }), 0.25);
+    assert.equal(f.presentation.geometryPaintState({ relation }, 'lines').color, 'theme:#cbd5e1');
+    assert.equal(f.presentation.pointPaintState({ relation, kind: 'explicit' }).color, 'theme:#cbd5e1');
   }
+  f.view.dimInactiveSketches = false;
+  assert.equal(f.presentation.geometryPaintState({ relation: 'inactive' }, 'lines').color, 'theme:normal');
 });
 test('Sketch draw ordering filters visibility, retains item identity/stable order and never reorders the supplied array', () => {
   const h = sketchStyleFixture(), active1 = { visible: true, active: true }, active2 = { visible: true, active: true }, inactive1 = { visible: true, active: false }, inactive2 = { visible: true, active: false }, hidden = { visible: false, active: false };

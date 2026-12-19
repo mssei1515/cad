@@ -21,10 +21,11 @@
     const { sameArcEndpoint, arcEndpointPoint, findArcEndpointFixedConstraint, isDraggingArcEndpoint, editedSpline, currentScope } = handleQueries;
     const { isSplineOnlyFitPoint, isEditableSplineFitPoint, isExplicitPoint, isPointUsedByPrimitive, isReferencePoint, isAnyLineEndpoint, isEndpointPoint } = pointUsage;
     const { isDraggingPoint, isDraggingCenter, sidebarHoveredItem, pointLockedByLineFixed } = pointQueries;
-    function geometryDisplayColor(item, appearance, selected = false, hovered = false) {
+    function geometryDisplayColor(item, appearance, selected = false, hovered = false, alpha = sketchAlpha(item)) {
       if (selected) return canvasThemeColor("#1d4ed8");
       if (hovered) return canvasThemeColor("#3b82f6");
-      return canvasThemeColor(viewState.constraintStatus ? constraintStatusColor(item) : appearance.color);
+      if (viewState.constraintStatus) return canvasThemeColor(constraintStatusColor(item));
+      return canvasThemeColor(viewState.dimInactiveSketches && alpha < 1 ? INACTIVE_CONSTRAINT_STATUS_COLOR : appearance.color);
     }
 
     function geometryStrokeWidth(item, { auxiliaryHighlighted = false, selected = false, hovered = false, appearance = null, construction = false } = {}) {
@@ -71,10 +72,11 @@
       const relatedHighlighted = isSelectedConstraintRelatedElement(item);
       const construction = kind === "splines" ? item.construction : kind === "lines" ? Boolean(item.construction) : Boolean(item.construction) && !selected && !hovered;
       const dimmed = kind === "splines" ? construction && !selected && !hovered : construction && !selected && !hovered && !relatedHighlighted;
+      const alpha = sketchAlpha(item);
       return {
         appearance, construction, sel: selected, selected, hovered, auxiliaryHighlighted: relatedHighlighted, relatedHighlighted,
-        alpha: sketchAlpha(item) * (dimmed ? constructionAlpha : 1),
-        color: relatedHighlighted ? "#0ea5e9" : geometryDisplayColor(item, appearance, selected, hovered),
+        alpha: alpha * (dimmed ? constructionAlpha : 1),
+        color: relatedHighlighted ? "#0ea5e9" : geometryDisplayColor(item, appearance, selected, hovered, alpha),
         strokeWidth: geometryStrokeWidth(item, { auxiliaryHighlighted: relatedHighlighted, selected, hovered, appearance, construction }),
         showId: viewState.geometryIds || (kind === "splines" ? ownSelected || hovered : geometrySelected || sidebarHovered || canvasHovered || relatedHighlighted),
       };
@@ -121,7 +123,7 @@
       return {
         alpha, radius: sel || auxiliaryHighlighted ? 7 : 5,
         fillColor: fixedHighlighted ? "#fee2e2" : sel ? "#1d4ed8" : auxiliaryHighlighted ? "#e0f2fe" : hovered || primitiveCenter || reference ? "#eff6ff" : "#fff",
-        color: auxiliaryHighlighted ? "#0ea5e9" : fixedHighlighted ? "#dc2626" : geometryDisplayColor(p, appearance, sel, hovered || primitiveCenter || reference),
+        color: auxiliaryHighlighted ? "#0ea5e9" : fixedHighlighted ? "#dc2626" : geometryDisplayColor(p, appearance, sel, hovered || primitiveCenter || reference, alpha),
         strokeWidth: sel || auxiliaryHighlighted ? 3 : Math.max(1.2, sketchStrokeWidth(p)),
         emphasized: sel || auxiliaryHighlighted,
         showId: viewState.geometryIds || sel || sidebarHovered || canvasHovered || dragging || relatedHighlighted,

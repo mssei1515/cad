@@ -1211,6 +1211,7 @@ function dimensionTraversalFixture(composed, failure, probe) {
       constraintSketchId: sketches.constraintSketchId, isVisibleValue: appearance.isVisibleValue, canvasSelection: f.interaction.selection,
       readHoverDimension: () => f.interaction.hover.current.dimension, readPending: () => f.pending.current,
       readExportFrame: () => f.workspace.exportRenderer.frame, readConstraintStatus: () => f.controls.state.constraintStatus,
+      sketchAlpha: f.scene.sketchStyle.sketchAlpha,
       inactiveColor: w.GeometryPresentation.INACTIVE_CONSTRAINT_STATUS_COLOR, dimensionLabelForConstraint: f.workspace.dimensions.labels.label });
     assert.deepEqual(probe.events, ['bounds', 'layer']);
     assert.equal(traversal.selectionBounds, probe.bounds); assert.equal(traversal.layer, probe.layer);
@@ -1234,6 +1235,8 @@ test('Canvas dimension traversal shares existing bounds and layer while preservi
   const run = composed => {
     const f = dimensionTraversalFixture(composed); assert.ok(Object.isFrozen(f.traversal)); f.traversal.layer.draw();
     assert.deepEqual(f.probe.draws.map(args => args[2]), ['inactive', 'active']);
+    assert.equal(f.probe.draws[0][6], sceneWindow.GeometryPresentation.INACTIVE_CONSTRAINT_STATUS_COLOR);
+    assert.equal(f.probe.draws[1][6], null);
     f.controls.constraintStatus.setLatched(true); f.interaction.hover.current = { dimension: f.active }; f.state.dragged = f.inactive;
     f.pending.replace({ type: 'distance-value', constraint: f.active }); f.state.expression = true; f.traversal.layer.draw();
     const editing = f.probe.draws.at(-1); assert.equal(editing[4], true); assert.equal(editing[5].hidden, true); assert.equal(editing[8], true);
