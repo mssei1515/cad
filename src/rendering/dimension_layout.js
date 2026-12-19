@@ -64,6 +64,10 @@
       };
     }
 
+    function visibleExtensionGap(gap, length) {
+      return Math.min(gap, Math.max(0, length - 2 / viewport.scale));
+    }
+
     function dimensionLayout(target, dimension, appearance = DEFAULT_DIMENSION_APPEARANCE) {
       if (target.kind === "angle") return angleDimensionLayout(target, dimension);
       appearance = normalizeDimensionAppearance(appearance, { partial: false });
@@ -85,7 +89,7 @@
         const ux = el > 1e-12 ? ex / el : d.x;
         const uy = el > 1e-12 ? ey / el : d.y;
         const extensionDirection = { x: ux, y: uy };
-        const visibleGap = Math.min(gap, Math.max(0, el - 2 / viewport.scale));
+        const visibleGap = visibleExtensionGap(gap, el);
         return {
           source,
           projection: t,
@@ -157,7 +161,7 @@
       const pathLength = Math.abs(nearest.delta) * radius;
       const gap = dimensionMillimetersToWorld(resolved.extensionLineOriginGap, resolved);
       const overshoot = dimensionMillimetersToWorld(resolved.extensionLineOvershoot, resolved);
-      const visibleGap = Math.min(gap, Math.max(0, pathLength - 2 / viewport.scale));
+      const visibleGap = visibleExtensionGap(gap, pathLength);
       const direction = nearest.delta < 0 ? -1 : 1;
       return {
         center: arc.center,
@@ -230,6 +234,16 @@
       return v.x * outward.x + v.y * outward.y > 0.1;
     }
 
+    function signedAngleExtensionLength(line, tip, angle) {
+      // 線分端から円弧端へ向かう距離は、半径方向の外向きが正、内向きが負。
+      const ux = Math.cos(angle), uy = Math.sin(angle);
+      const fromEndpoint = (p) => (tip.x - p.x) * ux + (tip.y - p.y) * uy;
+      const a = fromEndpoint(line.p1), b = fromEndpoint(line.p2);
+      if (a > 0 && b > 0) return Math.min(a, b);
+      if (a < 0 && b < 0) return Math.max(a, b);
+      return 0;
+    }
+
     function angleDimensionLayout(target, dimension) {
       migrateAngleDimensionLabelPlacement(target, dimension);
       const vertex = (target.intervalCenter || lineIntersection(target.line1, target.line2));
@@ -243,6 +257,8 @@
       const labelOffsets = angleDimensionLabelOffsets(target, dimension);
       const labelOffsetR = labelOffsets ? labelOffsets.radial : 14 / viewport.scale;
       const labelOffsetT = labelOffsets ? labelOffsets.tangent : 0;
+      const hitA = { x: vertex.x + Math.cos(start) * radius, y: vertex.y + Math.sin(start) * radius };
+      const hitB = { x: vertex.x + Math.cos(end) * radius, y: vertex.y + Math.sin(end) * radius };
       return {
         vertex,
         radius,
@@ -254,8 +270,12 @@
           x: arcPoint.x + radial.x * labelOffsetR + tangent.x * labelOffsetT,
           y: arcPoint.y + radial.y * labelOffsetR + tangent.y * labelOffsetT,
         },
-        hitA: { x: vertex.x + Math.cos(start) * radius, y: vertex.y + Math.sin(start) * radius },
-        hitB: { x: vertex.x + Math.cos(end) * radius, y: vertex.y + Math.sin(end) * radius },
+        hitA,
+        hitB,
+        signedExtensionLengths: target.interval ? null : [
+          signedAngleExtensionLength(target.line1, hitA, start),
+          signedAngleExtensionLength(target.line2, hitB, end),
+        ],
       };
     }
 
@@ -263,17 +283,21 @@
       const resolved = normalizeDimensionAppearance(appearance, { partial: false });
       const extension = dimensionMillimetersToWorld(resolved.extensionLineOvershoot, resolved);
       const gap = dimensionMillimetersToWorld(resolved.extensionLineOriginGap, resolved);
-      const visibleGap = Math.min(gap, Math.max(0, layout.radius - 2 / viewport.scale));
-      return [layout.start, layout.end].map((angle) => ({
-        start: {
-          x: layout.vertex.x + Math.cos(angle) * visibleGap,
-          y: layout.vertex.y + Math.sin(angle) * visibleGap,
-        },
-        end: {
-          x: layout.vertex.x + Math.cos(angle) * (layout.radius + extension),
-          y: layout.vertex.y + Math.sin(angle) * (layout.radius + extension),
-        },
-      }));
+      const segments = [];
+      for (const [index, angle] of [layout.start, layout.end].entries()) {
+        // 円形パターンの角度間隔には実線分がないため、従来どおり中心から引き出す。
+        const length = layout.signedExtensionLengths?.[index] ?? layout.radius;
+        if (Math.abs(length) <= 1e-12) continue;
+        const direction = Math.sign(length);
+        const visibleGap = visibleExtensionGap(gap, Math.abs(length));
+        const ux = Math.cos(angle), uy = Math.sin(angle);
+        const pointAt = (r) => ({ x: layout.vertex.x + ux * r, y: layout.vertex.y + uy * r });
+        segments.push({
+          start: pointAt(layout.radius - length + direction * visibleGap),
+          end: pointAt(layout.radius + direction * extension),
+        });
+      }
+      return segments;
     }
 
     return Object.freeze({ linearDimensionRenderPlan, jisDimensionTextAngle, dimensionTextOffset, dimensionLayout, arcRadiusDimensionExtensionSegment, angleDimensionLayout, angleDimensionExtensionSegments });
