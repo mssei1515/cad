@@ -21,6 +21,7 @@
       summary: sketchConstraintSummaryMarkup } = objects;
     const sketchTreeSketchOpenState = new Map();
     const sketchTreeGroupOpenState = new Map();
+    let previousWarnings = new Map();
     let sketchTreeWidth = 320;
     let sketchTreeResizeSession = null;
     const SKETCH_TREE_MIN_WIDTH = 220, SKETCH_TREE_MAX_WIDTH = 560, SKETCH_TREE_KEYBOARD_RESIZE_STEP = 16;
@@ -186,6 +187,26 @@
       const sketchList = document.getElementById("sketchList");
       if (!sketchList) return;
       const objectIndex = sketchTreeObjectIndex();
+      const warnings = objects.conflictMarkers?.() || new Map();
+      const warningCounts = new Map();
+      const warningItem = (category, entry) => category === "block" ? entry
+        : category === "dimension" || category === "constraint" ? entry.constraint || entry.point : null;
+      for (const [id, groups] of objectIndex) {
+        for (const category of ["constraint", "dimension", "block"]) {
+          const key = sketchTreeGroupKey(id, category);
+          for (const entry of groups[category] || []) {
+            const item = warningItem(category, entry);
+            if (!warnings.has(item)) continue;
+            warningCounts.set(key, (warningCounts.get(key) || 0) + 1);
+            // Reveal new warnings once. Respect manual folding on subsequent repaints.
+            if (previousWarnings.get(item) !== warnings.get(item)) {
+              sketchTreeSketchOpenState.set(sketchTreeSketchKey(id), true);
+              sketchTreeGroupOpenState.set(key, true);
+            }
+          }
+        }
+      }
+      previousWarnings = warnings;
       const focused = moving && sketchList.contains(document.activeElement) ? document.activeElement : null;
       const focusedSketchId = focused?.classList.contains("sketchActivateBtn") ? focused.dataset.id : null;
       const focusedMoveAction = focused?.dataset.sketchMoveAction;
@@ -222,7 +243,7 @@
           }
         }
         const visibilityEnabled = sketch.visible !== false;
-        const solveError = sketchHasSolveError(sketch.id);
+        const solveError = sketchHasSolveError(sketch.id) || nonEmptyCategories.some(([category]) => warningCounts.has(sketchTreeGroupKey(sketch.id, category)));
         const referenceErrorCount = referenceConstraintErrorCountForSketch(sketch.id);
         const duplicateCount = constraintDuplicateCountForSketch(sketch.id);
         const count = Object.values(groups).reduce((sum, items) => sum + items.length, 0);
@@ -249,7 +270,8 @@
           // Paper edges show sketch ancestry. Branches start at the object categories.
           const childSegments = [...Array(depth + 1).fill("blank"), entryLast ? "elbow" : "tee"];
           const hasState = items.some((item) => sketchTreeObjectSelected(entry.category, item) || sketchTreeObjectHovered(entry.category, item));
-          html.push(`<div class="sketch-group-row ${open ? "open" : ""} ${hasState ? "has-active-descendant" : ""}" data-category="${entry.category}" data-sketch-id="${escapeHtml(sketch.id)}" aria-expanded="${open}">${sketchTreeGutter(childSegments)}<span class="sketch-group-chevron" aria-hidden="true">${open ? "▼" : "▶"}</span><span class="sketch-group-label">${escapeHtml(entry.label)}</span><span class="sketch-group-count">${items.length}</span></div>`);
+          const warningBadge = warningCounts.has(key) ? `<span class="constraint-warning">⚠︎ ${warningCounts.get(key)}</span>` : "";
+          html.push(`<div class="sketch-group-row ${open ? "open" : ""} ${hasState ? "has-active-descendant" : ""}" data-category="${entry.category}" data-sketch-id="${escapeHtml(sketch.id)}" aria-expanded="${open}">${sketchTreeGutter(childSegments)}<span class="sketch-group-chevron" aria-hidden="true">${open ? "▼" : "▶"}</span><span class="sketch-group-label">${escapeHtml(entry.label)}</span>${warningBadge}<span class="sketch-group-count">${items.length}</span></div>`);
           if (!open) return;
           if (entry.category === "constraint") {
             const summarySegments = [...childSegments.slice(0, -1), entryLast ? "blank" : "pipe", "tee"];
@@ -257,7 +279,7 @@
           }
           items.forEach((item, itemIndex) => {
             const objectSegments = [...childSegments.slice(0, -1), entryLast ? "blank" : "pipe", itemIndex === items.length - 1 ? "elbow" : "tee"];
-            html.push(sketchTreeObjectRow(entry.category, item, objectSegments, sketch.id));
+            html.push(sketchTreeObjectRow(entry.category, item, objectSegments, sketch.id, warnings.get(warningItem(entry.category, item))));
           });
         });
         if (!isRoot) html.push("</div>");

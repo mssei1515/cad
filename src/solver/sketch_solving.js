@@ -11,13 +11,18 @@
     const acceptError = 1e-4;
     return Object.freeze({ acceptError, resultIsAccepted: window.SketchSolving.createResultAcceptance(acceptError) });
   }
-  function createState() {
+  function createState(currentScope) {
     const sketchSolveStates = new Map();
     function clearSketchSolveState(sketchId) {
       sketchSolveStates.delete(sketchId);
     }
 
     function setSketchSolveOk(sketchId, result, sourceSketchId = sketchId) {
+      const scope = currentScope?.();
+      if (scope) {
+        for (const c of scope.constraints) if (c.pendingConflictSketchId && c.sketchId === sketchId) delete c.pendingConflictSketchId;
+        for (const p of scope.points) if (p.pendingConflictSketchId && p.sketchId === sketchId) delete p.pendingConflictSketchId;
+      }
       sketchSolveStates.set(sketchId, { status: "ok", sourceSketchId, result });
     }
 
@@ -36,12 +41,17 @@
     }
 
     function hasError(sketchId) { return sketchSolveState(sketchId)?.status === "error"; }
-    return Object.freeze({ clearSketchSolveState, setSketchSolveOk, setSketchSolveError, sketchSolveState, hasError, clearAll: () => sketchSolveStates.clear() });
+    function restore(snapshot) {
+      sketchSolveStates.clear();
+      for (const [id, entry] of snapshot) sketchSolveStates.set(id, entry);
+    }
+    return Object.freeze({ clearSketchSolveState, setSketchSolveOk, setSketchSolveError, sketchSolveState, hasError,
+      capture: () => new Map(sketchSolveStates), restore, clearAll: () => sketchSolveStates.clear() });
   }
   function create({ currentScope, solver, scopeQuery, activeSketchId, elementSketchId, constraintSketchId,
     constraintGraphNodes, constraintIsOperational, geometryInstanceBundles, orderedSketches,
     synchronizeSketchProjectionMetadata, refreshReferenceConstraintValidity, normalizeArcSweeps,
-    resultIsAccepted, restoreModelState, profileDependencies, acceptError, state = createState() }) {
+    resultIsAccepted, snapshotModelState, restoreModelState, profileDependencies, acceptError, state = createState() }) {
     const { clearSketchSolveState, setSketchSolveOk, setSketchSolveError, sketchSolveState, clearAll } = state;
     const { sketchSolveVariables, sketchSolveConstraints, sketchSolveLines, localSolveContextFromSeeds } = scopeQuery;
     function solveActiveSketch(extra = []) {
@@ -57,12 +67,14 @@
 
     function solveSketchById(sketchId, extra = [], variableAllowed = null) {
       synchronizeSketchProjectionMetadata(sketchId);
-      return solver.solveSubset({
-        variables: variableAllowed ? sketchSolveVariables(sketchId).filter(variableAllowed) : sketchSolveVariables(sketchId),
-        constraints: sketchSolveConstraints(sketchId),
-        lines: sketchSolveLines(sketchId),
-        extra,
-      });
+      const variables = variableAllowed ? sketchSolveVariables(sketchId).filter(variableAllowed) : sketchSolveVariables(sketchId);
+      const context = { variables, constraints: sketchSolveConstraints(sketchId), lines: sketchSolveLines(sketchId), extra };
+      if (extra.length) return solver.solveSubset(context);
+      // A failed repair or dependent update must not leave intermediate coordinates.
+      const previous = solver.clone(variables);
+      const result = solver.solveSubset(context);
+      if (!resultIsAccepted(result)) solver.restore(previous);
+      return result;
     }
 
     function solveReferenceDependentSketches(rootSketchId) {
@@ -147,15 +159,70 @@
       return { success: !failed, sketchId: failed?.sketchId || null, result: failed?.result || null, results };
     }
 
-    function solveSketchAndDependents(sketchId = activeSketchId(), rollbackState = null, variableAllowed = null) {
+    // An independent unresolved group should not block repairing this one.
+    // Use the actual edit's operands, including those of a just-deleted constraint.
+    function solveRepair(sketchId, edits) {
+      const scope = currentScope();
+      const pending = scope.constraints.filter(c => c.pendingConflictSketchId && c.sketchId === sketchId);
+      const fixed = scope.points.filter(p => p.pendingConflictSketchId && p.fixed && p.sketchId === sketchId);
+      if (!pending.length && !fixed.length) return null;
+      const seeds = edits.filter(c => c.sketchId === sketchId).flatMap(c =>
+        c instanceof window.GeometrySolver.Point ? [c] : constraintGraphNodes(c));
+      if (!seeds.length) return null;
+      const local = localSolveContextFromSeeds(seeds, sketchId);
+      const members = new Set(local.constraints);
+      // Fixed-only constraints are excluded from the usual drag scope. They
+      // still need to be checked if one of them is the dimension being edited.
+      for (const c of scope.constraints) {
+        if (c.sketchId !== sketchId || !constraintIsOperational(c) || members.has(c)) continue;
+        const nodes = constraintGraphNodes(c);
+        if (edits.includes(c) || (nodes.length && nodes.every(node => local.component.has(node)))) members.add(c);
+      }
+      if (!pending.some(c => !members.has(c)) && !fixed.some(p => !local.component.has(p))) return null;
+      const previous = solver.clone(local.variables);
+      const result = solver.solveSubset({ ...local, constraints: [...members] });
+      if (!resultIsAccepted(result)) {
+        solver.restore(previous);
+        return null;
+      }
+      for (const c of members) if (c.pendingConflictSketchId) delete c.pendingConflictSketchId;
+      for (const p of fixed) if (local.component.has(p)) delete p.pendingConflictSketchId;
+      return result;
+    }
+
+    function retrySourceEdits(repairedId) {
+      const scope = currentScope();
+      const sources = new Set();
+      for (const items of [scope.constraints, scope.points]) {
+        for (const item of items) {
+          if (item.pendingConflictSketchId === repairedId && item.sketchId !== repairedId) sources.add(item.sketchId);
+        }
+      }
+      for (const id of sources) {
+        // Keep the user's repair even if the original parent edit still fails.
+        const snapshot = snapshotModelState();
+        const retry = solveSketchAndDependents(id);
+        if (!retry.success || !retry.dependent.success) restoreModelState(snapshot);
+      }
+    }
+
+    function solveSketchAndDependents(sketchId = activeSketchId(), rollbackState = null, variableAllowed = null, edits = null) {
       refreshReferenceConstraintValidity();
       clearSketchSolveState(sketchId);
       const result = solveSketchById(sketchId, [], variableAllowed);
       normalizeArcSweeps();
       if (!resultIsAccepted(result)) {
+        if (edits?.length && !rollbackState && !variableAllowed) {
+          const repaired = solveRepair(sketchId, edits);
+          if (repaired) {
+            normalizeArcSweeps();
+            setSketchSolveError(sketchId, result);
+            return { success: true, sketchId, result: repaired, dependent: solveReferenceDependentSketches(sketchId) };
+          }
+        }
         if (rollbackState) {
           restoreModelState(rollbackState);
-          clearSketchSolveState(sketchId);
+          if (!rollbackState.solveStates) clearSketchSolveState(sketchId);
         } else {
           setSketchSolveError(sketchId, result, sketchId);
         }
@@ -163,6 +230,7 @@
       }
       setSketchSolveOk(sketchId, result, sketchId);
       const dependent = solveReferenceDependentSketches(sketchId);
+      if (edits?.length && dependent.success) retrySourceEdits(sketchId);
       return { success: true, sketchId, result, dependent };
     }
 
@@ -186,7 +254,7 @@
       if (!resultIsAccepted(result)) {
         if (rollbackState) {
           restoreModelState(rollbackState);
-          clearSketchSolveState(sketchId);
+          if (!rollbackState.solveStates) clearSketchSolveState(sketchId);
         } else {
           setSketchSolveError(sketchId, result, sketchId);
         }

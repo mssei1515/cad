@@ -2,10 +2,13 @@
 (function () {
   "use strict";
   const { PointOnSplineConstraint } = window.GeometrySolver;
-  function create({ currentScope, ids, invalidateProjection, invalidateAnalysis }) {
+  function create({ currentScope, ids, invalidateProjection, invalidateAnalysis, solveState }) {
     function snapshotModelState() {
       return {
-        points: currentScope().points.map((p) => ({ point: p, x: p.x, y: p.y, fixed: p.fixed })),
+        solveStates: solveState?.capture(),
+        parameterValues: currentScope().parameterValues,
+        parameterDependencies: currentScope().parameterDependencies,
+        points: currentScope().points.map((p) => ({ point: p, x: p.x, y: p.y, fixed: p.fixed, pendingConflictSketchId: p.pendingConflictSketchId })),
         circles: currentScope().circles.map((c) => ({ circle: c, radiusValue: c.radiusValue })),
         arcs: currentScope().arcs.map((a) => ({ arc: a, radiusValue: a.radiusValue, startAngle: a.startAngle, endAngle: a.endAngle })),
         blockInstances: currentScope().blockInstances.map((instance) => ({
@@ -22,6 +25,7 @@
         constraintLength: currentScope().constraints.length,
         constraints: currentScope().constraints.map((constraint) => ({
           constraint,
+          pendingConflictSketchId: constraint.pendingConflictSketchId,
           target: constraint.target,
           parameterName: constraint.parameterName,
           expression: constraint.expression,
@@ -71,6 +75,9 @@
     }
 
     function restoreModelState(snapshot) {
+      if (snapshot.solveStates) solveState.restore(snapshot.solveStates);
+      currentScope().parameterValues = snapshot.parameterValues;
+      currentScope().parameterDependencies = snapshot.parameterDependencies;
       for (const { instance, state, placementObject } of snapshot.freeInstances || []) {
         for (const key of Object.keys(instance)) delete instance[key];
         Object.assign(instance, structuredClone(state));
@@ -83,6 +90,8 @@
         p.point.x = p.x;
         p.point.y = p.y;
         p.point.fixed = p.fixed;
+        if (p.pendingConflictSketchId) p.point.pendingConflictSketchId = p.pendingConflictSketchId;
+        else delete p.point.pendingConflictSketchId;
       }
       for (const c of snapshot.circles || []) c.circle.radiusValue = c.radiusValue;
       for (const a of snapshot.arcs || []) {
@@ -102,6 +111,8 @@
       currentScope().constraints = (snapshot.constraints || []).map((entry) => entry.constraint);
       for (const entry of snapshot.constraints || []) {
         entry.constraint.target = entry.target;
+        if (entry.pendingConflictSketchId) entry.constraint.pendingConflictSketchId = entry.pendingConflictSketchId;
+        else delete entry.constraint.pendingConflictSketchId;
         entry.constraint.parameterName = entry.parameterName;
         if (entry.expression == null) delete entry.constraint.expression;
         else entry.constraint.expression = entry.expression;

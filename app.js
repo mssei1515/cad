@@ -217,7 +217,7 @@
   });
   const { command: offsetCommand, previewLayer: offsetPreviewLayer, chainDraft: offsetChainDraft } = offsetFeature;
   const { submit: submitOffsetValue } = offsetCommand;
-  const editingCheckpoint = createEditingCheckpoint();
+  const editingCheckpoint = createEditingCheckpoint(sketchSolveResultState);
   const persistenceComponents = createPersistenceForWorkspace({
     placement: dimensionPlacement, pointUsage, readBlockEditor: () => blockEditor.current,
     constraintReferencesPoint: constraintReferences.constraintReferencesPoint, separateSharedSketchProjectionTargetPoints, normalizeArcSweeps: geometryCreation.normalizeArcSweeps,
@@ -233,7 +233,10 @@
   const blockConfigurationCommand = blockEditingFeature.createConfiguration({
     references: constraintReferences, guardDimensionSymbolDeletion, updateBlockUI, recordHistory,
   });
-  const reportConstraintFailure = window.ConstraintEditing.createFailureReporter({ scopeQuery: solveScopeQuery, sketches: sketchContext, presentation });
+  const reportConstraintFailure = window.ConstraintEditing.createFailureReporter({
+    documentWorkspace, solvingWorkspace, presentation, insertion: constraintInsertion, recordHistory,
+    sessions: operationSessions, clearSelection,
+  });
   const { editing: synchronizedInstanceEditing, changeProperty: changeFreeInstanceProperty, transform: instanceTransformCommand } = createInstanceEditing(solvingWorkspace, {
     reportConstraintFailure,
     serializeModel, addPointSnapConstraints, rebinding: constraintRebinding, blockLayout, updateBlockUI, refreshConstraintAnalysis,

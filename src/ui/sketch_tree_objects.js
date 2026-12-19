@@ -21,7 +21,7 @@
     isDimensionConstraint = () => false, localizedConstraintName = constraintFeedback?.localizedConstraintName, constraintGeometryId, isReadOnlyDimension,
     constraintIsRedundant, referenceConstraintErrorInfo, sketchTreeObjectSelected, readCanvasHover, readSidebarHover,
     constraintDirectlyReferencesCanvasSelection, selectedConstraintReferenceElements, activeSketchId = sketchContext?.activeSketchId,
-    isHidden, objectVisible = isHidden === undefined ? () => true : visibilityQuery(isHidden) }) {
+    conflictMarkers, isHidden, objectVisible = isHidden === undefined ? () => true : visibilityQuery(isHidden) }) {
     const { ParallelLinesCenterlineConstraint, PointPairCenterlineConstraint, SketchProjectionConstraint } = types;
     function sketchTreeObjectHovered(category, entry) {
       if (category === "hatch") return readCanvasHover().hatch === entry;
@@ -82,7 +82,7 @@
       return `<div class="sketch-tree-summary" title="${escapeHtml(sketchConstraintSummaryText(sketchId, groups))}">${sketchTreeGutter(segments)}<span class="sketch-tree-summary-content">${content}</span></div>`;
     }
 
-    function sketchTreeObjectRow(category, entry, segments, sketchId) {
+    function sketchTreeObjectRow(category, entry, segments, sketchId, conflict) {
       if (category === "dimension") category = "constraint";
       const model = currentScope();
       const deleteSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>';
@@ -176,7 +176,23 @@
       const related = category === "constraint" && entry.kind !== "fixed-point"
         ? constraintDirectlyReferencesCanvasSelection(entry.constraint, selectedConstraintReferenceElements())
         : false;
-      const title = `${primary}${secondary ? ` — ${secondary}` : ""}`;
+      let warning = "";
+      if (conflict) {
+        warning = conflict === "pending" ? applicationText("未解決の変更", "Unresolved edit")
+          : applicationText("関連する拘束の候補", "Possibly related constraint");
+        badges = `<span class="constraint-warning ${conflict}" aria-label="${warning}">${conflict === "pending" ? "!" : "⚠︎"}</span>` + badges;
+        const c = entry.constraint;
+        if (c && isDimensionConstraint(c)) {
+          const target = window.DimensionQueries.targetFromConstraint(c);
+          const actual = window.DimensionQueries.measuredDimensionValue(target, c.dimension);
+          const angle = target?.kind === "angle";
+          const unit = angle ? "°" : " mm";
+          const requested = angle ? c.target * 180 / Math.PI : c.target;
+          secondary = applicationText("設定 ", "Target ") + formatDisplayNumber(requested) + unit;
+          if (Number.isFinite(actual)) secondary += applicationText(" / 実測 ", " / Actual ") + formatDisplayNumber(actual) + unit;
+        }
+      }
+      const title = `${warning ? warning + " — " : ""}${primary}${secondary ? ` — ${secondary}` : ""}`;
       return `<div class="sketch-object-row ${selected ? "selected sidebar-selected" : ""} ${hovered || related ? "sidebar-related" : ""}" ${data} data-sketch-id="${escapeHtml(sketchId)}" title="${escapeHtml(title)}">${sketchTreeGutter(segments)}${icon}<span class="sketch-object-content"><span class="sketch-object-primary">${escapeHtml(primary)}</span><span class="sketch-object-secondary">${escapeHtml(secondary)}</span>${badges}</span><span class="sketch-object-actions">${action}</span></div>`;
     }
 
@@ -206,7 +222,7 @@
       }
       return entry;
     }
-    return Object.freeze({ resolveSelectionEntry, selectedReferenceElements: selectedConstraintReferenceElements, related: constraintDirectlyReferencesCanvasSelection, index: sketchTreeObjectIndex, row: sketchTreeObjectRow,
+    return Object.freeze({ conflictMarkers, resolveSelectionEntry, selectedReferenceElements: selectedConstraintReferenceElements, related: constraintDirectlyReferencesCanvasSelection, index: sketchTreeObjectIndex, row: sketchTreeObjectRow,
       summary: sketchConstraintSummaryMarkup, summaryCounts: sketchConstraintSummaryCounts,
       selected: (category, entry) => sketchTreeObjectSelected(category === "dimension" ? "constraint" : category, entry),
       hovered: (category, entry) => sketchTreeObjectHovered(category === "dimension" ? "constraint" : category, entry) });
@@ -216,7 +232,7 @@
     return create({
       types: window.GeometrySolver,
       isExplicitPoint: pointUsage?.isExplicitPoint, isPointUsedByLine: pointUsage?.isPointUsedByLine,
-      ensureAnalysis: analysis?.ensure, constraintStatusOf: analysis?.statusOf,
+      ensureAnalysis: analysis?.ensure, constraintStatusOf: analysis?.statusOf, conflictMarkers: analysis?.conflictMarkers,
       isSketchProjectedGeometry: projectionQueries?.isSketchProjectedGeometry,
       resolvedHatchBoundary: options.readServices?.hatches?.resolvedHatchBoundary,
       formatDisplayNumber: window.NumberDisplay?.formatDisplayNumber,

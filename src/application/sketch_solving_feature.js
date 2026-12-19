@@ -37,7 +37,7 @@
     return Object.freeze({ referenceState, ...prepared });
   }
   function prepareForWorkspace({ documentWorkspace, readServices, references, referenceState, solver, pointUsage, presentation }) {
-    const solveState = window.SketchSolving.createState();
+    const solveState = window.SketchSolving.createState(documentWorkspace.workspace.current);
     let feature = null;
     function solveAndRefresh(...args) {
       if (!feature) throw new ReferenceError("Cannot access 'solveRefreshCommand' before initialization");
@@ -110,12 +110,12 @@
     synchronizeSketchProjectionMetadata, refreshReferenceConstraintValidity, normalizeArcSweeps,
     resultIsAccepted, snapshotModelState, restoreModelState, acceptError, solveState, namespace, currentParameterNamespace,
     maxPasses, relativeTolerance, applicationText, profiler, readEditingScope, activateEditingScope, nextHatchIndex,
-    drawableSketchIds, refreshConstraintAnalysis, setSolveResultHint, updateUI, draw, historyController, recordHistory }) {
+    drawableSketchIds, refreshConstraintAnalysis, setSolveResultHint, updateUI, draw, historyController, recordHistory, setHint }) {
     const { work: profileWork } = profiler;
     const solving = window.SketchSolving.create({ currentScope, solver, scopeQuery, activeSketchId, elementSketchId,
       constraintSketchId, constraintGraphNodes, constraintIsOperational, geometryInstanceBundles, orderedSketches,
       synchronizeSketchProjectionMetadata, refreshReferenceConstraintValidity, normalizeArcSweeps,
-      resultIsAccepted, restoreModelState, acceptError, state: solveState,
+      resultIsAccepted, snapshotModelState, restoreModelState, acceptError, state: solveState,
       profileDependencies: work => profiler.active ? profileWork("dependencies", work) : work() });
     const parameters = window.ParameterStabilization.create({ namespace, currentParameterNamespace, activeSketchId,
       solveSketchAndDependents: solving.solveSketchAndDependents, captureValues: snapshotModelState, restoreValues: restoreModelState,
@@ -123,12 +123,31 @@
       profile: work => profiler.active ? profileWork("parameters", work) : work() });
     const storedDefinitions = window.ParameterStabilization.createStoredDefinition({ currentScope: readEditingScope,
       activateScope: activateEditingScope, nextHatchIndex, drawableSketchIds, stabilizeNamespace: parameters.stabilize });
-    function stabilizeForRefresh(id) {
-      if (id !== window.SketchHierarchy.ROOT_SKETCH_ID) return parameters.stabilize(id);
+    function stabilizeForRefresh(id, releasedPoint) {
+      if (id !== window.SketchHierarchy.ROOT_SKETCH_ID) return parameters.stabilize(id, { repairTarget: releasedPoint });
       const allSketches = orderedSketches().filter(sketch => !window.SketchHierarchy.isRootSketch(sketch)).map(sketch => sketch.id);
       return parameters.stabilize(id, { allSketches });
     }
-    const refresh = window.SolveRefreshCommand.create({ activeSketchId, stabilizeActiveParameterNamespace: stabilizeForRefresh,
+    function restorePending() {
+      const scope = currentScope();
+      solveState.clearAll();
+      const pending = new Set(scope.constraints.filter(c => c.pendingConflictSketchId).map(c => c.sketchId));
+      for (const p of scope.points) if (p.fixed && p.pendingConflictSketchId) pending.add(p.sketchId);
+      if (!pending.size) return false;
+      // Loading and history replay must reproduce the stored geometry exactly.
+      // Detect additional failures (e.g. a block placement) without moving it.
+      refreshReferenceConstraintValidity();
+      for (const sketch of scope.sketches) {
+        const constraints = scopeQuery.sketchSolveConstraints(sketch.id);
+        const errorNorm = window.GeometrySolver.vectorNorm(solver.computeErrorVectorForConstraints(constraints));
+        if (pending.has(sketch.id) || !resultIsAccepted({ errorNorm })) {
+          solveState.setSketchSolveError(sketch.id, { success: false, errorNorm });
+        }
+      }
+      setHint(applicationText("未解決の拘束があります。ツリーの警告を確認してください", "Review unresolved constraints in the tree."), "error");
+      return true;
+    }
+    const refresh = window.SolveRefreshCommand.create({ activeSketchId, stabilizeActiveParameterNamespace: stabilizeForRefresh, restorePending,
       refreshConstraintAnalysis, setSolveResultHint, updateUI, draw, historyController, recordHistory });
     return Object.freeze({ solving, parameters, storedDefinitions, refresh });
   }
@@ -148,7 +167,8 @@
       resultIsAccepted, snapshotModelState, restoreModelState, acceptError, solveState,
       namespace, currentParameterNamespace: workspace.current, maxPasses, relativeTolerance, applicationText, profiler,
       readEditingScope: () => editingScope.current, activateEditingScope: (...args) => editingScope.activate(...args), nextHatchIndex: () => documentIds.peek("hatch"),
-      drawableSketchIds, refreshConstraintAnalysis: (options = {}) => analysis.refresh(options), setSolveResultHint, updateUI, draw, historyController, recordHistory });
+      drawableSketchIds, refreshConstraintAnalysis: (options = {}) => analysis.refresh(options), setSolveResultHint, updateUI, draw, historyController, recordHistory,
+      setHint: presentation.setHint });
   }
   window.SketchSolvingFeature = Object.freeze({ prepareWithReferencesForWorkspace, prepareForWorkspace, create, createForWorkspace, createContextForWorkspace, prepare });
 })();

@@ -26,12 +26,12 @@
       return profile(() => stabilizeActiveParameterNamespaceUnprofiled(sketchId, options));
     }
 
-    function solveParameterTargetTransition(sketchId, requestedSketchIds, variableAllowed, previousTargets) {
+    function solveParameterTargetTransition(sketchId, requestedSketchIds, variableAllowed, previousTargets, repairTarget) {
       const solvePass = () => {
         let solved = null;
         const dependentResults = [];
         for (const requestedSketchId of [...new Set(requestedSketchIds)]) {
-          const item = solveSketchAndDependents(requestedSketchId, null, variableAllowed);
+          const item = solveSketchAndDependents(requestedSketchId, null, variableAllowed, edits);
           solved ||= item;
           dependentResults.push(...(item.dependent?.results || []));
           if (!item.success || item.dependent?.success === false) return item;
@@ -43,7 +43,14 @@
       const changes = [...previousTargets]
         .filter(([constraint, value]) => constraint.enabled !== false && Number.isFinite(value) && value > 0 && constraint.target !== value)
         .map(([constraint, value]) => ({ constraint, start: value, end: constraint.target }));
+      const edits = repairTarget ? [...new Set([repairTarget, ...changes.map(change => change.constraint)])] : null;
       if (!changes.length) return solvePass();
+      // A retained target is not a valid starting value for interpolation.
+      // For example, a fixed 100 mm line held at a requested 200 mm must
+      // accept a correction to 100 mm without trying 160 mm first.
+      const scope = currentParameterNamespace();
+      if (scope.constraints?.some(c => c.pendingConflictSketchId && requestedSketchIds.includes(c.sketchId)) ||
+          scope.points?.some(p => p.fixed && p.pendingConflictSketchId && requestedSketchIds.includes(p.sketchId))) return solvePass();
 
       // Follow the existing solution branch before attempting a large target
       // change. All dependent targets share the same interpolation progress;
@@ -74,7 +81,7 @@
           if (!accepted) return solved;
         }
         if (progress === 1) return solved;
-        return { success: false, sketchId, result: parameterFailureResult(nonConvergenceReason()), dependent: { success: true, results: [] } };
+        return { success: false, sketchId, result: parameterFailureResult(nonConvergenceReason()), dependent: { success: true, results: [] }, parameterNonConvergent: true };
       } finally {
         for (const change of changes) change.constraint.target = change.end;
       }
@@ -101,7 +108,7 @@
           return { success: false, sketchId, result, dependent: { success: true, results: [] }, parameterError: error };
         }
         const requestedSketchIds = Array.isArray(options.allSketches) && options.allSketches.length > 0 ? options.allSketches : [sketchId];
-        const solved = solveParameterTargetTransition(sketchId, requestedSketchIds, options.variableAllowed, previousTargets);
+        const solved = solveParameterTargetTransition(sketchId, requestedSketchIds, options.variableAllowed, previousTargets, options.repairTarget);
         if (!solved.success || solved.dependent?.success === false) return solved;
         let next;
         try {

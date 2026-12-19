@@ -62,6 +62,7 @@
       points: scope.points.map((point) => {
         const values = metadata(point);
         return { id: point.id, x: point.x, y: point.y, fixed: point.fixed,
+          ...(point.fixed && point.pendingConflictSketchId ? { pendingConflictSketchId: point.pendingConflictSketchId } : {}),
           kind: point.kind || values.kind, sketchId: values.sketchId, appearance: normalizeAppearance(point.appearance) };
       }),
       lines: scope.lines.map((line) => ({ id: line.id, p1: line.p1.id, p2: line.p2.id, ...common(line) })),

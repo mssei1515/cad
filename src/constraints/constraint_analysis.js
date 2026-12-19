@@ -239,8 +239,12 @@
     function ensure() {
       if (!constraintAnalysisState) refreshConstraintAnalysis();
     }
+    function conflictMarkers() {
+      ensure();
+      return constraintAnalysisState.markers ??= scopeQuery.conflictMarkers(sketchHasSolveError, acceptError);
+    }
     return Object.freeze({
-      refresh: refreshConstraintAnalysis, statusOf: constraintStatusOf, ensure,
+      refresh: refreshConstraintAnalysis, statusOf: constraintStatusOf, ensure, conflictMarkers,
       invalidate: () => { constraintAnalysisState = null; },
       summary: () => { ensure(); return { ...constraintAnalysisState.summary }; },
       get stable() { return constraintAnalysisState?.analysis?.stable; },

@@ -110,7 +110,7 @@
         const sketchId = constraint.sketchId || constraintSketchId(constraint);
         if (!owners.has(sketchId)) continue;
         const nodes = constraintGraphNodes(constraint);
-        const shared = nodes.filter(node => component.has(node) && !(node instanceof Point && node.fixed));
+        const shared = nodes.filter(node => component.has(node) && (!(node instanceof Point && node.fixed) || fixedTargets.includes(node)));
         if (!shared.length) continue;
         const group = shared.some(node => seeds.has(node)) ? direct : indirect;
         group.push({ constraint, sketchId });
@@ -124,6 +124,48 @@
         }
       }
       return { direct, indirect };
+    }
+
+    // Retained edits are explicit. A dependent sketch or block placement can also
+    // fail without a local edit. In that case use unsatisfied rows only as leads.
+    function conflictMarkers(hasError, tolerance) {
+      const scope = currentScope();
+      const markers = new Map();
+      const affected = new Set(scope.sketches.filter(s => hasError(s.id)).map(s => s.id));
+      for (const c of scope.constraints) if (c.pendingConflictSketchId) affected.add(c.sketchId);
+      for (const point of scope.points) if (point.fixed && point.pendingConflictSketchId) affected.add(point.sketchId);
+      for (const sketchId of affected) {
+        const constraints = scope.constraints.filter(c => c.sketchId === sketchId && !c.readOnlyDimension && constraintIsOperational(c));
+        const attempts = constraints.filter(c => c.pendingConflictSketchId);
+        const fixed = scope.points.filter(p => p.sketchId === sketchId && p.fixed && p.pendingConflictSketchId);
+        const retained = attempts.length || fixed.length;
+        if (!retained) {
+          for (const c of constraints) {
+            const error = c.error();
+            const norm = Math.hypot(...(Array.isArray(error) ? error : [error]));
+            if (!Number.isFinite(norm) || norm > tolerance) attempts.push(c);
+          }
+        }
+        if (!attempts.length && !fixed.length) continue;
+        // A parent dimension can be rolled back because a child failed. Its
+        // original coordinates alone no longer reveal which branch to inspect.
+        const groups = new Map();
+        for (const item of [...attempts, ...fixed]) {
+          markers.set(item, retained ? "pending" : "related");
+          const id = item.pendingConflictSketchId || sketchId;
+          if (!groups.has(id)) groups.set(id, { constraints: [], points: [] });
+          const group = groups.get(id);
+          (item instanceof Point ? group.points : group.constraints).push(item);
+        }
+        for (const [id, group] of groups) {
+          const { direct, indirect } = relatedConstraints(group.constraints, id, group.points);
+          for (const row of [...direct, ...indirect]) {
+            const item = row.constraint || row.fixed;
+            if (!markers.has(item)) markers.set(item, "related");
+          }
+        }
+      }
+      return markers;
     }
 
     function localSolveVariables(component, sketchId = activeSketchId()) {
@@ -221,7 +263,7 @@
       };
     }
 
-    return Object.freeze({ connectedComponentFromSeeds, relatedConstraints, localSolveVariables, localSolveConstraints, localSolveLines, sketchSolveVariables, sketchSolveConstraints, sketchSolveLines, localSolveContextFromSeeds });
+    return Object.freeze({ connectedComponentFromSeeds, relatedConstraints, conflictMarkers, localSolveVariables, localSolveConstraints, localSolveLines, sketchSolveVariables, sketchSolveConstraints, sketchSolveLines, localSolveContextFromSeeds });
   }
   window.SolveScopeQuery = Object.freeze({ create });
 })();

@@ -26,6 +26,7 @@
     function decorate(data, constraint) {
       if (!data || !constraint) return data;
       if (constraint.readOnlyDimension) data.readOnlyDimension = true;
+      if (constraint.pendingConflictSketchId && constraint.enabled !== false && !constraint.readOnlyDimension) data.pendingConflictSketchId = constraint.pendingConflictSketchId;
       if (isDimensionConstraint(constraint)) {
         data.parameterName = constraint.parameterName || null;
         if (!constraint.readOnlyDimension) data.expression = constraint.expression || numericDimensionExpression(constraint);
@@ -436,6 +437,7 @@
         constraint.enabled = data.enabled !== false;
         constraint.readOnlyDimension = Boolean(data.readOnlyDimension);
         if (constraint.readOnlyDimension) constraint.enabled = false;
+        if (typeof data.pendingConflictSketchId === "string" && data.pendingConflictSketchId && constraint.enabled) constraint.pendingConflictSketchId = data.pendingConflictSketchId;
         if (isDimensionConstraint(constraint)) {
           constraint.parameterName = typeof data.parameterName === "string" ? data.parameterName : null;
           if (!constraint.readOnlyDimension && typeof data.expression === "string") constraint.expression = expressionLoader(data.expression);

@@ -40,7 +40,7 @@
       canvasSelection.discardDeletedConstraints(constraintSet);
       if (constraintSet.has(canvasHover.current.dimension)) canvasHover.update({ dimension: null });
 
-      const results = ownerIds.map(id => solveSketchAndDependents(id));
+      const results = ownerIds.map(id => solveSketchAndDependents(id, null, null, constraints));
       const result = { success: results.every(entry => entry.success), errorNorm: Math.max(0, ...results.map(entry => entry.result?.errorNorm || 0)) };
       normalizeArcSweeps();
       refreshView();

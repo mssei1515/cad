@@ -71,7 +71,7 @@
       serializeModel, markDocumentFileCheckpoint: markCheckpoint, updateDocumentNameUI: refreshStatus, setHint, log,
       applyLoadedDocument: (data, fileName) => {
         loadModelData(data, { documentNameOverride: fileNameStem(fileName), openInOverview: true });
-        solveAndRefresh("ファイル読み込み");
+        solveAndRefresh("ファイル読み込み", undefined, { restoring: true });
         resetHistory("ファイル読み込み");
         markCheckpoint("saved");
         refreshStatus();
