@@ -36,15 +36,19 @@
       return sketchStrokeWidth(item);
     }
 
+    function selectedForDisplay(item, kind) {
+      return canvasSelection[kind].includes(item) || Boolean(canvasSelection.inspectionContains?.(item));
+    }
+
     function ownerInstanceSelected(item) {
-      if (canvasSelection.inspectionContains?.(item?.blockInstance) || canvasSelection.inspectionContains?.(item?.derivedInstance)) return true;
+      if (canvasSelection.inspectionContains?.(item?.derivedInstance)) return true;
       if (item?.derivedInstance && canvasSelection.geometryInstances.includes(item.derivedInstance)) {
         return canvasSelection.instanceGeometry?.instanceId === item.derivedInstance.id
           ? canvasSelection.instanceGeometry.id === item.id
           : !(item instanceof Point) || Boolean(item.sourceRef);
       }
-      if (item instanceof Point) return false;
-      return Boolean((item?.blockInstance && canvasSelection.blockInstances.includes(item.blockInstance)) || (item?.derivedInstance && canvasSelection.geometryInstances.includes(item.derivedInstance)));
+      if (item instanceof Point || !item?.blockInstance) return false;
+      return selectedForDisplay(item.blockInstance, "blockInstances");
     }
 
     function ownerInstanceHovered(item) {
@@ -61,7 +65,7 @@
           alpha: sketchAlpha(item) * (construction ? constructionAlpha : 1), color: canvasThemeColor(appearance.color), strokeWidth: appearance.lineWidth, showId: false };
       }
       const active = isEditableSketchElement(item);
-      const ownSelected = canvasSelection[kind].includes(item) || canvasSelection.inspectionContains?.(item);
+      const ownSelected = selectedForDisplay(item, kind);
       const geometrySelected = ownSelected || isConstraintOperandSelected(item) || (kind !== "splines" && isPendingReferenceTarget(item));
       const selected = ownerInstanceSelected(item) || geometrySelected;
       const treeHovered = isSidebarHighlightedElement(item);
@@ -106,7 +110,7 @@
       const sidebarHovered = isSidebarHoveredElement(p);
       const relatedHighlighted = isSelectedConstraintRelatedElement(p);
       const auxiliaryHighlighted = relatedHighlighted;
-      const sel = canvasSelection.points.includes(p) || canvasSelection.inspectionContains?.(p) || refSelected || ownerInstanceSelected(p);
+      const sel = selectedForDisplay(p, "points") || refSelected || ownerInstanceSelected(p);
       if (p.instanceControl && !sel && !ownerInstanceHovered(p) && canvasHover.current.point !== p) return null;
       const endpoint = isEndpointPoint(p);
       const canvasHovered = (canvasHover.current.point === p || canvasHover.current.endpointPoint === p) && (active || isOverview() || isReferenceHoverElement(p));

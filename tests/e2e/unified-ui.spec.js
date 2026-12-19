@@ -3277,6 +3277,22 @@ test("Sketch tree block hover matches canvas block hover without Block Projectio
   expect(await page.evaluate(() => window.__jot2dTest.drawnPointMarkerCountForTest())).toBe(0);
 });
 
+test("overview block selection matches active sketch selection without projected point markers", async ({ page }) => {
+  await openTestDocument(page);
+  const { blockLineMid, instanceId } = await page.evaluate(() => window.__jot2dTest.resetForSketchTreeBlockHoverTest());
+  const selectBlock = () => page.mouse.click(blockLineMid.x, blockLineMid.y);
+  const markers = () => page.evaluate(() => window.__jot2dTest.drawnPointMarkerCountForTest());
+  await selectBlock();
+  expect((await page.evaluate(() => window.__jot2dTest.selectedGeometryIdsForTest())).blockInstances).toEqual([instanceId]);
+  expect(await markers()).toBe(0);
+
+  await page.click("#finishSketchBtn");
+  await selectBlock();
+  await expect(page.locator("#propertiesPanel .properties-read-only")).toHaveCount(1);
+  await expect(page.locator("#propertiesPanel")).toContainText(instanceId);
+  expect(await markers()).toBe(0);
+});
+
 test("fixed explicit points show red emphasis and the fixed label only while hovered or selected", async ({ page }) => {
   await openTestDocument(page);
   const fixture = await page.evaluate(() => window.__jot2dTest.resetForFixedPointDisplayTest());
