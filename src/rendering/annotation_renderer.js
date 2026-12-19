@@ -271,8 +271,9 @@
     return Object.freeze({ annotationDisplayColor });
   }
   function createLayer({ allAnnotations, isVisibleValue, isVisibleSketchId, drawAnnotationLeader, drawAnnotationText, readPreview = () => null }) {
-    function draw() {
+    function draw(includes) {
       for (const element of allAnnotations()) {
+        if (includes && !includes(element)) continue;
         if (!isVisibleValue(element.visible) || !isVisibleSketchId(element.sketchId)) continue;
         if (element.type === "leader") drawAnnotationLeader(element);
         else if (element.type === "text") drawAnnotationText(element);

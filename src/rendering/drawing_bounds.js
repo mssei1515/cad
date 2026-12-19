@@ -3,7 +3,7 @@
   "use strict";
   const { mergeBounds, lineBBox, primitiveBBox, splineBBox } = window.GeometryBounds;
   const { referenceImageBounds } = window.ReferenceImageGeometry;
-  function create({ currentScope, geometryReads, activeSketchId, elementSketchId, isVisibleSketchElement,
+  function create({ currentScope, geometryReads, activeSketchId, elementSketchId, isVisibleSketchElement, isExplicitPoint, lineDisplaySegment,
     isVisibleSketchId, annotationBounds, resolvedLoopBounds, resolvedHatchBoundary, hatchAppearanceForDisplay, isVisibleValue = visible => visible !== false }) {
     const { allGeometryLines, allGeometryCircles, allGeometryArcs, allGeometrySplines, allGeometryPoints, allAnnotations, allHatches } = geometryReads;
     function sketchGeometryBounds(sketchId = activeSketchId()) {
@@ -42,26 +42,28 @@
       return bounds;
     }
 
-    function visibleGeometryBounds() {
+    function visibleGeometryBounds(includes = null) {
       let bounds = null;
+      const visible = item => (!includes || includes(item)) && isVisibleSketchElement(item);
       for (const line of allGeometryLines()) {
-        if (isVisibleSketchElement(line)) bounds = mergeBounds(bounds, lineBBox(line));
+        if (visible(line)) bounds = mergeBounds(bounds, lineBBox(includes ? lineDisplaySegment(line) : line));
       }
       for (const circle of allGeometryCircles()) {
-        if (isVisibleSketchElement(circle)) bounds = mergeBounds(bounds, primitiveBBox(circle));
+        if (visible(circle)) bounds = mergeBounds(bounds, primitiveBBox(circle));
       }
       for (const arc of allGeometryArcs()) {
-        if (isVisibleSketchElement(arc)) bounds = mergeBounds(bounds, primitiveBBox(arc));
+        if (visible(arc)) bounds = mergeBounds(bounds, includes
+          ? window.GeometryBounds.arcBounds(arc.center, arc.radius(), arc.startAngle, arc.endAngle) : primitiveBBox(arc));
       }
       for (const spline of allGeometrySplines()) {
-        if (isVisibleSketchElement(spline)) bounds = mergeBounds(bounds, splineBBox(spline));
+        if (visible(spline)) bounds = mergeBounds(bounds, splineBBox(spline));
       }
       for (const point of allGeometryPoints()) {
-        if (isVisibleSketchElement(point)) bounds = mergeBounds(bounds, { x1: point.x, y1: point.y, x2: point.x, y2: point.y });
+        if (visible(point) && (!includes || isExplicitPoint(point))) bounds = mergeBounds(bounds, { x1: point.x, y1: point.y, x2: point.x, y2: point.y });
       }
-      for (const annotation of allAnnotations()) if (isVisibleValue(annotation.visible) && isVisibleSketchId(annotation.sketchId)) bounds = mergeBounds(bounds, annotationBounds(annotation));
-      for (const hatch of allHatches()) if (isVisibleValue(hatchAppearanceForDisplay(hatch).visible) && isVisibleSketchId(hatch.sketchId)) bounds = mergeBounds(bounds, resolvedLoopBounds(resolvedHatchBoundary(hatch)));
-      for (const image of currentScope().referenceImages) if (isVisibleValue(image.visible) && isVisibleSketchId(image.sketchId)) bounds = mergeBounds(bounds, referenceImageBounds(image));
+      for (const annotation of allAnnotations()) if ((!includes || includes(annotation)) && isVisibleValue(annotation.visible) && isVisibleSketchId(annotation.sketchId)) bounds = mergeBounds(bounds, annotationBounds(annotation));
+      for (const hatch of allHatches()) if ((!includes || includes(hatch)) && isVisibleValue(hatchAppearanceForDisplay(hatch).visible) && isVisibleSketchId(hatch.sketchId)) bounds = mergeBounds(bounds, resolvedLoopBounds(resolvedHatchBoundary(hatch)));
+      for (const image of currentScope().referenceImages) if ((!includes || includes(image)) && isVisibleValue(image.visible) && isVisibleSketchId(image.sketchId)) bounds = mergeBounds(bounds, referenceImageBounds(image));
       return bounds;
     }
 

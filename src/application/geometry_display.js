@@ -22,7 +22,10 @@
     });
     const layer = window.GeometryRenderer.createLayer({ renderer, isVisibleSketchElement, drawOrderBySketch: sketchStyle.drawOrderBySketch,
       allGeometryLines, allGeometryCircles, allGeometryArcs, allGeometrySplines });
-    function drawPoints() { renderer.drawPoints(sketchStyle.drawOrderBySketch(allGeometryPoints())); }
+    function drawPoints(includes) {
+      const points = allGeometryPoints();
+      renderer.drawPoints(sketchStyle.drawOrderBySketch(includes ? points.filter(includes) : points));
+    }
     function drawArcEndpointHandles() { renderer.drawArcEndpointHandles(allGeometryArcs().filter(isVisibleSketchElement)); }
     function drawSplineEditHandles() { renderer.drawSplineEditHandles(presentation.splineHandleState()); }
     function drawBlockInstanceHandles() { resetCanvasStrokeState(); }
@@ -30,7 +33,7 @@
       geometryDisplayColor: presentation.geometryDisplayColor, geometryStrokeWidth: presentation.geometryStrokeWidth,
       traceSplinePath: renderer.traceSplinePath, drawLines: layer.drawLines, drawCircles: layer.drawCircles,
       drawArcs: layer.drawArcs, drawSplines: layer.drawSplines, drawPoints, drawArcEndpointHandles, drawSplineEditHandles, drawBlockInstanceHandles,
-      constructionAlpha,
+      constructionAlpha, lineDisplaySegment: lineDisplay.lineDisplaySegment,
     });
   }
   window.GeometryDisplay = Object.freeze({ create });

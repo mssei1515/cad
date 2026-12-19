@@ -146,14 +146,16 @@
   // Compose Hatch content, boundary overlays and draft previews without editing model or interaction state.
   function createLayer({ ctx, drawResolvedHatchContent, hatchBoundaryGeometryItems, boundaryPainters, allHatches,
     isVisibleSketchId, isSidebarHighlightedElement, isOverview = () => false, hatchAppearanceForDisplay, isConstraintOperandSelected, canvasSelection, activeSketchId,
-    readHover, resolvedHatchBoundary, hatchPatternOrigin, isExporting, sketchAlpha, readMode, readCommand }) {
+    readHover, resolvedHatchBoundary, hatchPatternOrigin, isExporting, readExportFilter = () => null, sketchAlpha, readMode, readCommand }) {
     function drawResolvedHatch(resolved, appearance, origin = { x: 0, y: 0 }, { hatch = null, ...state } = {}) {
       drawResolvedHatchContent(ctx, resolved, appearance, origin, state);
       if (!state.preview && hatch) drawHatchBoundaryOverlay(hatch);
     }
 
     function drawHatchBoundaryOverlay(hatch) {
-      const items = hatchBoundaryGeometryItems(hatch);
+      const boundary = hatchBoundaryGeometryItems(hatch);
+      const includes = readExportFilter();
+      const items = includes ? boundary.filter(includes) : boundary;
       // Boundary strokes preserve fill visibility, but their glow belongs to the geometry pass.
       for (const { type, draw } of boundaryPainters) draw(items.filter(item => item instanceof type), { selectionGlow: false });
     }

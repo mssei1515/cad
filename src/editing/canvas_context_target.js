@@ -4,6 +4,7 @@
   function createSelection({ canvasSelection, sameArcEndpoint, clearSelection, arcEndpointPoint }) {
     function canvasContextTargetIsSelected(target) {
       if (!target?.item) return false;
+      if (canvasSelection.inspectionContains?.(target.item)) return true;
       if (target.kind === "point") return canvasSelection.points.includes(target.item);
       if (target.kind === "line") return canvasSelection.lines.includes(target.item);
       if (target.kind === "circle") return canvasSelection.circles.includes(target.item);

@@ -83,7 +83,7 @@ test('block menu preserves error short-circuit, live rotation labels and drawing
   assert.equal(action(items, 'fix-toggle').label, 'Unfix');
   assert.equal(action(items, 'drawing-front').disabled, true);
   assert.equal(action(items, 'drawing-back').disabled, false);
-  assert.deepEqual(actions(items).slice(-10), ['drawing-front', 'drawing-forward', 'drawing-backward', 'drawing-back', '|', 'cut', 'copy', 'delete', '|', 'show-properties']);
+  assert.deepEqual(actions(items).slice(-11), ['drawing-front', 'drawing-forward', 'drawing-backward', 'drawing-back', '|', 'cut', 'copy', 'copy-png', 'delete', '|', 'show-properties']);
   f.scopeError = null; block.rotationLocked = false; block.fixed = false;
   items = f.builder.items({ kind: 'block', item: block });
   assert.equal(f.calls.includes('editError'), true);

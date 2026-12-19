@@ -98,6 +98,7 @@
         const overlay = window.InteractionOverlayRenderer.create({ ctx, viewport, withCanvasState: surface.withCanvasState,
           elementSketchId, sketchRelationToActive, applicationText, isVisibleSketchId, activeSketchId, sketchName, isOverview: sketches.isOverview });
         const bounds = window.DrawingBounds.create({ currentScope, geometryReads, activeSketchId, elementSketchId, isVisibleSketchElement,
+          isExplicitPoint: pointUsage.isExplicitPoint, lineDisplaySegment: geometry.lineDisplaySegment,
           isVisibleSketchId, annotationBounds, resolvedLoopBounds, resolvedHatchBoundary, hatchAppearanceForDisplay, isVisibleValue });
         const fit = createDrawingFit({ bounds, activeSketchId });
         return Object.freeze({ geometry, overlay, bounds, fit });
@@ -144,6 +145,7 @@
           const { drawResolvedHatchContent } = window.HatchRenderer.create({ viewport, readPixelRatio,
             visibleWorldBounds: () => exportRenderer.frame?.worldBounds || visibleWorldBounds(), canvasThemeColor, isVisibleValue });
           const layer = window.HatchRenderer.createLayer({ ctx, drawResolvedHatchContent, hatchBoundaryGeometryItems,
+            readExportFilter: () => exportRenderer.frame?.includes,
             boundaryPainters: [{ type: Line, draw: drawLines }, { type: Circle, draw: drawCircles }, { type: Arc, draw: drawArcs }, { type: Spline, draw: drawSplines }],
             allHatches: readServices.reads.allHatches, isVisibleSketchId, isSidebarHighlightedElement, isOverview: sketches.isOverview, hatchAppearanceForDisplay,
             isConstraintOperandSelected: commandTargets.isConstraintOperandSelected, canvasSelection: interaction.selection, activeSketchId: sketches.activeSketchId,
@@ -191,9 +193,9 @@
           coordinateStatus: () => document.getElementById("statusCoordinates") });
       }
       function createPngExport({ documentName, prepareImages, drawOperationLifecycle, pendingCommandSession,
-        fileSession, constraintTargetSession, findSnap, flushPointerMove, pngExport = window.PngExport }) {
+        fileSession, constraintTargetSession, findSnap, flushPointerMove, readSelection, pngExport = window.PngExport }) {
         return pngExport.create({ document, window: browserWindow, canvas, rendering: exportRenderer,
-          text: applicationText, documentName, prepareImages, readViewScale: () => viewport.scale,
+          text: applicationText, documentName, prepareImages, readSelection, readViewScale: () => viewport.scale,
           readMode: drawOperationLifecycle.readMode, setMode: drawOperationLifecycle.setMode,
           pendingCommandSession, fileSession, drawOperationLifecycle, constraintTargetSession,
           withGeometryReadCache, findSnap, flushPointerMove, setHint, draw });
@@ -228,8 +230,16 @@
     });
     return window.CanvasSurface.createFrameRenderer({
       canvas, ctx, viewport, surface, syncZoom: () => zoomControl.sync(), readExportFrame, recordDraw,
-      drawContent: () => { drawReferenceImages(); drawHatches([], { includePreview: true }); drawDrawingStack(); },
-      drawExport: () => { dimensions.draw(); annotations.draw(); geometry.drawPoints(); },
+      drawContent: () => {
+        const includes = readExportFrame()?.includes;
+        drawReferenceImages(includes);
+        drawHatches([], { includePreview: true });
+        drawDrawingStack(includes);
+      },
+      drawExport: () => {
+        const includes = readExportFrame().includes;
+        dimensions.draw(includes); annotations.draw(includes); geometry.drawPoints(includes);
+      },
       drawInteractive: interactive.draw,
     });
   }
@@ -325,21 +335,26 @@
           return displayWorkspace.createInputBinding({ ...options, pointer: sessions.pointer, readCommandPanel: presentation.readCommandPanel,
             profileCommit: work => profilePhase("commit", work) });
         }
+        let dimensionExportBounds;
         function createPngExport(options) {
-          return displayWorkspace.createPngExport({ ...options, drawOperationLifecycle: interaction.lifecycle, pendingCommandSession: pending, constraintTargetSession: targets });
+          return displayWorkspace.createPngExport({ ...options, drawOperationLifecycle: interaction.lifecycle, pendingCommandSession: pending, constraintTargetSession: targets,
+            readSelection: () => window.ExportRegion.forSelection(interaction.scope.selectionItems(), display.viewport.scale,
+              completedScene.bounds.visibleGeometryBounds, dimensionExportBounds) });
         }
         function createDimensionTraversal(options) {
           const { currentScope, readDraggedDimension, dimensionUsesExpression: suppliedUsesExpression } = options;
           const dimensionUsesExpression = "dimensionUsesExpression" in options ? suppliedUsesExpression : documentWorkspace.parameters.dimensionUsesExpression;
           const { isActiveSketchConstraint, constraintSketchId } = sketches;
           const { isVisibleSketchId, isVisibleValue } = readServices.geometryAppearance;
-          return displayWorkspace.dimensions.display.createTraversal({ currentScope, isActiveSketchConstraint, isVisibleSketchId,
+          const traversal = displayWorkspace.dimensions.display.createTraversal({ currentScope, isActiveSketchConstraint, isVisibleSketchId,
             constraintSketchId, isVisibleValue, canvasSelection: interaction.selection,
             readHoverDimension: () => interaction.hover.current.dimension, readDraggedDimension,
             readPending: () => pending.current, readExportFrame: () => displayWorkspace.exportRenderer.frame,
             sketchAlpha: item => completedScene.sketchStyle.sketchAlpha(item),
             readConstraintStatus: () => controls.state.constraintStatus, inactiveColor: window.GeometryPresentation.INACTIVE_CONSTRAINT_STATUS_COLOR,
             dimensionLabelForConstraint: displayWorkspace.dimensions.labels.label, dimensionUsesExpression });
+          dimensionExportBounds = traversal.exportBounds;
+          return traversal;
         }
         let dimensionPreview = null;
         function drawDimensionPreview() {

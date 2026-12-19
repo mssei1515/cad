@@ -76,6 +76,9 @@
     return canvasContextCandidatePresentation;
   }
   function createItems({ readMode, sketchProjectionCommand, applicationText, document, canCreateInActiveSketch, visibleGeometryBounds, pendingCommandSession, constraintTargetSession, splineEditing, isReadOnlyDimension, selectedDimensionLineGroup, blockDefinitionScopeError, blockDefinitionEditError, canvasContextFixState, selectedConstructionTogglePrimitives, canvasSelection, selectedGeometryItems, drawingOrderCommandState, hasCopyableCanvasSelection, hasSelection }) {
+    function copyPngItem() {
+      return { action: "copy-png", label: applicationText("PNGとしてコピー", "Copy as PNG"), disabled: !hasSelection() };
+    }
     function items(target, commandActive = false) {
       const groups = [];
       if (commandActive) {
@@ -146,6 +149,7 @@
           groups.push([
             { action: "cut", label: applicationText("切り取り", "Cut"), shortcut: "Ctrl+X", disabled: !copyable },
             { action: "copy", label: applicationText("コピー", "Copy"), shortcut: "Ctrl+C", disabled: !copyable },
+            copyPngItem(),
             { action: "delete", label: applicationText("削除", "Delete"), shortcut: "Del", disabled: !hasSelection(), danger: true },
           ]);
         }
@@ -156,7 +160,7 @@
         ...group,
       ]);
     }
-    return Object.freeze({ items });
+    return Object.freeze({ items, copyPngItem });
   }
 
   window.CanvasContextPresentation = Object.freeze({ create, createItems });

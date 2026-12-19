@@ -21,8 +21,8 @@
     const input = window.ReferenceImageInput.create({ document, window: browserWindow, applicationText,
       canvas, viewport, screenToWorld, currentScope, activeSketchId, nextId, canCreateInActiveSketch, clearSelection, canvasSelection,
       updateUI, draw, recordHistory, setHint, pasteGeometry, copyGeometry, isGeometryMode, isTextEditingTarget });
-    function prepareImages() {
-      return renderer.ready(readImages().filter(item => isVisibleValue(item.visible) && isVisibleSketchId(item.sketchId)));
+    function prepareImages(includes) {
+      return renderer.ready(readImages().filter(item => (!includes || includes(item)) && isVisibleValue(item.visible) && isVisibleSketchId(item.sketchId)));
     }
     return Object.freeze({ renderer, layer, interaction, input, prepareImages });
   }
