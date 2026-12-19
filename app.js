@@ -439,7 +439,7 @@
     clipboard: clipboardFeature, history: historyController,
     handleConstraintOperandClick,
     closeAppMenus: () => closeAppMenus(),
-    copySelectionToClipboard, imageClipboard,
+    copySelectionToClipboard, imageClipboard, copySelectionAsPng: () => pngExportLifecycle.readCommand().copySelection(),
     fixPointBtn, enterBlockDefinitionEdit,
     setBlockInstanceRotationLocked, startDimensionEditInput, recordHistory, sketchMoveCommand,
     startHatchBoundaryRepair,

@@ -13,5 +13,14 @@
     const height = Math.max(1, Math.round(region.height * pixelsPerMm));
     return { width, height, supported: width <= 16384 && height <= 16384 && width * height <= 33554432 };
   }
-  window.ExportRegion = Object.freeze({ fromPoints, pixelSize });
+  function forSelection(items, viewScale, geometryBounds, dimensionBounds) {
+    const selected = new Set(items);
+    const includes = item => selected.has(item) || selected.has(window.DrawingOrder.drawingOrderOwner(item));
+    const bounds = window.GeometryBounds.mergeBounds(geometryBounds(includes), dimensionBounds(includes));
+    if (!bounds) return null;
+    const margin = 8 / viewScale;
+    const region = fromPoints({ x: bounds.x1 - margin, y: bounds.y1 - margin }, { x: bounds.x2 + margin, y: bounds.y2 + margin });
+    return { region, includes };
+  }
+  window.ExportRegion = Object.freeze({ fromPoints, pixelSize, forSelection });
 })();

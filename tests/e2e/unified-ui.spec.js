@@ -1854,6 +1854,7 @@ test("Canvas context menu exposes common and object-specific operations", async 
     { action: "create-block", label: "選択からブロック作成", disabled: false },
     { action: "cut", label: "切り取り", disabled: false },
     { action: "copy", label: "コピー", disabled: false },
+    { action: "copy-png", label: "PNGとしてコピー", disabled: false },
     { action: "delete", label: "削除", disabled: false },
     { action: "show-properties", label: "プロパティを表示", disabled: false },
   ]));

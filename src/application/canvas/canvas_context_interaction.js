@@ -9,17 +9,17 @@
     hasSelection, handleConstraintOperandClick, updateUI, draw, canvasContextMenu, isGeometryMode, closeAppMenus, canvasPoint, setLastPointer,
     hasCancellableCanvasCommand, canvasContextCandidatesAt, canvasContextController, guardSelectionEdit, guardSketchEdit, elementSketchId,
     selectionSketchId, activeSketchId, commitSketchProjectionCommand, cancelCanvasCommandFromContextMenu, undoHistory, redoHistory,
-    copySelectionToClipboard, imageClipboard, showSelectedObjectProperties, fixPointBtn, enterBlockDefinitionEdit, setBlockInstanceRotationLocked,
+    copySelectionToClipboard, copySelectionAsPng, imageClipboard, showSelectedObjectProperties, fixPointBtn, enterBlockDefinitionEdit, setBlockInstanceRotationLocked,
     startDimensionEditInput, dimensionLineGroup, updateGeometrySelectionUI, recordHistory, setHint, sketchMoveCommand, startHatchBoundaryRepair,
     reorderSelectedDrawingObjects, addSplineFitPointFromContext, deleteSplineFitPointFromContext, fitVisibleGeometryToViewport, canvasHover,
   }) {
-    const { select: selectCanvasContextTarget, constraintHits: constraintHitsFromCanvasContextTarget } = window.CanvasContextTarget.createSelection({
+    const { select: selectCanvasContextTarget, isSelected, constraintHits: constraintHitsFromCanvasContextTarget } = window.CanvasContextTarget.createSelection({
       canvasSelection, sameArcEndpoint, clearSelection, arcEndpointPoint,
     });
     const { state: canvasContextFixState } = window.CanvasContextTarget.createFixObservation({
       selectedFixedBatchTargets, fixedBatchIsFullyFixed, canvasSelection, findLineFixedConstraint, findArcEndpointFixedConstraint, selectedGeometryItems,
     });
-    const { items: canvasContextMenuItems } = window.CanvasContextPresentation.createItems({
+    const { items: canvasContextMenuItems, copyPngItem } = window.CanvasContextPresentation.createItems({
       readMode, sketchProjectionCommand, applicationText, document, canCreateInActiveSketch, visibleGeometryBounds,
       pendingCommandSession, constraintTargetSession, splineEditing, isReadOnlyDimension, selectedDimensionLineGroup,
       blockDefinitionScopeError, blockDefinitionEditError, canvasContextFixState, selectedConstructionTogglePrimitives,
@@ -31,11 +31,12 @@
     const canvasContextEntry = window.CanvasContextMenu.createEntry({
       canvasContextMenu, isGeometryMode, closeAppMenus, canvasPoint, setLastPointer,
       hasCancellableCanvasCommand, constraintTargetSession, canvasContextCandidatesAt, selectCanvasContextTarget,
+      candidateActions: candidates => candidates.some(isSelected) ? [copyPngItem()] : [],
       updateUI, draw, canvasContextController, canvasContextMenuItems,
     });
     const canvasContextActions = window.CanvasContextActions.create({
       guardSelectionEdit, guardSketchEdit, elementSketchId, selectionSketchId, activeSketchId,
-      commitSketchProjectionCommand, cancelCanvasCommandFromContextMenu, undoHistory, redoHistory, copySelectionToClipboard,
+      commitSketchProjectionCommand, cancelCanvasCommandFromContextMenu, undoHistory, redoHistory, copySelectionToClipboard, copySelectionAsPng,
       imageClipboard, document, showSelectedObjectProperties, fixPointBtn, enterBlockDefinitionEdit, setBlockInstanceRotationLocked,
       startDimensionEditInput, selectedDimensionLineGroup, dimensionLineGroup, updateGeometrySelectionUI, draw, recordHistory, applicationText, setHint,
       sketchMoveCommand, startHatchBoundaryRepair, reorderSelectedDrawingObjects, addSplineFitPointFromContext, deleteSplineFitPointFromContext,

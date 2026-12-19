@@ -41,6 +41,18 @@
     };
   }
 
+  function arcBounds(center, radius, start, end) {
+    const point = angle => ({ x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) });
+    let bounds = rectFromPoints(point(start), point(end));
+    for (const angle of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) {
+      if (window.GeometryKernel.angleOnSignedSweep(angle, start, end)) {
+        const p = point(angle);
+        bounds = mergeBounds(bounds, rectFromPoints(p, p));
+      }
+    }
+    return bounds;
+  }
+
   function mergeBounds(bounds, box) {
     if (!box) return bounds;
     const x1 = box.x1 ?? box.left;
@@ -96,5 +108,5 @@
     return c1 * c2 < 0 && c3 * c4 < 0;
   }
 
-  window.GeometryBounds = Object.freeze({ lineIntersectsRect, pointInExpandedBox, rectFromPoints, pointInRect, bboxInRect, bboxIntersectsRect, lineBBox, primitiveBBox, mergeBounds, splineBBox });
+  window.GeometryBounds = Object.freeze({ lineIntersectsRect, pointInExpandedBox, rectFromPoints, pointInRect, bboxInRect, bboxIntersectsRect, lineBBox, primitiveBBox, arcBounds, mergeBounds, splineBBox });
 })();

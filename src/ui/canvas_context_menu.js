@@ -23,15 +23,13 @@
       return true;
     }
 
-    function renderCanvasContextMenu(items) {
-      if (!canvasContextMenu) return;
-      canvasContextMenu.classList.remove("candidate-menu");
-      canvasContextMenu.innerHTML = items.map((item) => item.separator
+    function actionMarkup(items) {
+      return items.map((item) => item.separator
         ? '<div class="canvas-context-menu-separator" role="separator"></div>'
         : `<button type="button" role="menuitem" data-context-action="${item.action}" class="${item.danger ? "danger" : ""}" ${item.disabled ? "disabled" : ""}><span>${escapeHtml(item.label)}</span>${item.shortcut ? `<kbd>${escapeHtml(item.shortcut)}</kbd>` : ""}</button>`).join("");
     }
 
-    function renderCanvasContextCandidates(candidates) {
+    function renderCanvasContextCandidates(candidates, items) {
       if (!canvasContextMenu) return;
       canvasContextMenu.classList.add("candidate-menu");
       const heading = applicationText("選択候補", "Selection Candidates");
@@ -39,7 +37,7 @@
         const presentation = presentCandidate(target);
         const title = `${presentation.type} ${presentation.id}${presentation.secondary ? ` — ${presentation.secondary}` : ""}`;
         return `<button type="button" role="menuitem" class="canvas-context-candidate" data-context-candidate-index="${index}" title="${escapeHtml(title)}">${presentation.icon}<span class="canvas-context-candidate-content"><span class="canvas-context-candidate-primary"><span>${escapeHtml(presentation.type)}</span><strong>${escapeHtml(presentation.id)}</strong></span><span class="canvas-context-candidate-secondary">${escapeHtml(presentation.secondary)}</span></span></button>`;
-      }).join("")}`;
+      }).join("")}` + (items.length ? actionMarkup([{ separator: true }, ...items]) : "");
     }
 
     function focusedCanvasContextCandidate() {
@@ -52,13 +50,16 @@
       previewCanvasContextCandidate(focusedCanvasContextCandidate());
     }
 
-    function open({ event, pointer, target, candidates, showCandidates, items }) {
+    function open({ event, pointer, target, candidates, showCandidates, items = [] }) {
       canvasContextTarget = target;
       canvasContextPointer = pointer;
       canvasContextCandidates = showCandidates ? candidates : [];
       canvasContextBaseHoverState = showCandidates ? hover.capture() : null;
-      if (showCandidates) renderCanvasContextCandidates(candidates);
-      else renderCanvasContextMenu(items);
+      if (showCandidates) renderCanvasContextCandidates(candidates, items);
+      else {
+        canvasContextMenu.classList.remove("candidate-menu");
+        canvasContextMenu.innerHTML = actionMarkup(items);
+      }
       canvasContextMenu.setAttribute("aria-label", ariaLabel());
       canvasContextMenu.hidden = false;
       canvasContextMenu.style.left = "0px";
@@ -174,7 +175,7 @@
     return Object.freeze({ open, close: closeCanvasContextMenu, start, dispose, candidates: () => canvasContextCandidates.slice() });
 
   }
-  function createEntry({ canvasContextMenu, isGeometryMode, closeAppMenus, canvasPoint, setLastPointer, hasCancellableCanvasCommand, constraintTargetSession, canvasContextCandidatesAt, selectCanvasContextTarget, updateUI, draw, canvasContextController, canvasContextMenuItems }) {
+  function createEntry({ canvasContextMenu, isGeometryMode, closeAppMenus, canvasPoint, setLastPointer, hasCancellableCanvasCommand, constraintTargetSession, canvasContextCandidatesAt, selectCanvasContextTarget, updateUI, draw, canvasContextController, canvasContextMenuItems, candidateActions = () => [] }) {
     function open(event) {
       if (!canvasContextMenu || !isGeometryMode()) return;
       event.preventDefault();
@@ -192,7 +193,8 @@
         updateUI({ refreshAnalysis: false });
         draw();
       }
-      canvasContextController.open({ event, pointer, target, candidates, showCandidates, items: showCandidates ? [] : canvasContextMenuItems(target, commandActive) });
+      const items = showCandidates ? (constraintCommandActive || commandActive ? [] : candidateActions(candidates)) : canvasContextMenuItems(target, commandActive);
+      canvasContextController.open({ event, pointer, target, candidates, showCandidates, items });
     }
     return Object.freeze({ open });
   }

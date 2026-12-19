@@ -1,10 +1,11 @@
 /* World-space PNG crop draft. Never modifies drawing geometry or history. */
 (() => {
   "use strict";
-  function create({ text, resolvePoint, save, viewScale, refresh, begin, end, setHint }) {
-    let active = false, busy = false, first = null, pointer = null, region = null, dpi = 300, error = "";
+  const DEFAULT_DPI = 300;
+  function create({ text, resolvePoint, save, copy, readSelection, viewScale, refresh, begin, end, setHint }) {
+    let active = false, busy = false, first = null, pointer = null, region = null, dpi = DEFAULT_DPI, error = "";
     function clear() { first = pointer = region = null; error = ""; }
-    function open() { clear(); dpi = 300; active = true; begin(); refresh(); }
+    function open() { if (busy) return; clear(); dpi = DEFAULT_DPI; active = true; begin(); refresh(); }
     function cancel() { if (busy) return; active = false; clear(); end(); refresh(); }
     function move(point) { if (!active || busy) return; pointer = resolvePoint(point); refresh(); }
     function pick(point) {
@@ -27,21 +28,45 @@
         message: error || (busy ? text("PNGを生成しています…", "Preparing PNG…") : size ? `${size.width} × ${size.height} px — ${text("背景透過", "Transparent background")}` + (size.supported ? "" : text(" — 範囲またはDPIを小さくしてください", " — Reduce the region or DPI")) : text("96dpiを画面等倍として出力します", "96 DPI corresponds to the current on-screen size")),
         actions: [{ id: "clear", label: text("範囲をクリア", "Clear region"), disabled: busy },
           { id: "cancel", label: text("キャンセル", "Cancel"), disabled: busy },
+          { id: "copy", label: text("PNGをコピー", "Copy PNG"), disabled: busy || !size?.supported },
           { id: "finish", label: text("PNGを保存", "Save PNG"), disabled: busy || !size?.supported }] };
     }
     function onSetting(key, value) { if (busy || key !== "dpi") return; dpi = Number(value); refresh(); }
-    async function onAction(action) {
-      if (busy) return;
+    function onAction(action) {
+      if (!active || busy) return;
       if (action === "cancel") return cancel();
       if (action === "clear") { clear(); refresh(); return; }
-      if (action !== "finish" || !window.ExportRegion.pixelSize(region, dpi / 96 * viewScale())?.supported) return;
+      if (!["finish", "copy"].includes(action) || !window.ExportRegion.pixelSize(region, dpi / 96 * viewScale())?.supported) return;
+      return output(action);
+    }
+    function copySelection() {
+      if (!busy && !active) return output("selection");
+    }
+    async function output(action) {
+      const selectionOnly = action === "selection";
       busy = true; error = ""; refresh();
       try {
-        const result = await save(region, dpi);
-        busy = false; cancel();
-        setHint(result === "saved" ? text("PNGを保存しました", "PNG saved") : text("PNGのダウンロードを開始しました", "PNG download started"));
+        let message;
+        if (action === "finish") {
+          const result = await save(region, dpi);
+          message = result === "saved" ? text("PNGを保存しました", "PNG saved") : text("PNGのダウンロードを開始しました", "PNG download started");
+        } else {
+          const target = selectionOnly ? readSelection() : { region };
+          if (!target?.region) throw new Error(text("選択範囲に出力できる図形がありません", "The selection contains no visible drawing objects"));
+          const resolution = selectionOnly ? DEFAULT_DPI : dpi;
+          if (selectionOnly && !window.ExportRegion.pixelSize(target.region, resolution / 96 * viewScale())?.supported) {
+            throw new Error(text("出力サイズが大きすぎます。ズームアウトしてから再試行してください", "Output is too large. Zoom out and try again"));
+          }
+          await copy(target.region, resolution, target.includes);
+          message = text("PNGをクリップボードにコピーしました", "PNG copied to clipboard");
+        }
+        if (!selectionOnly) { busy = false; cancel(); }
+        setHint(message);
       } catch (failure) {
-        if (failure?.name !== "AbortError") error = text("PNG出力に失敗しました: ", "PNG export failed: ") + failure.message;
+        if (action === "finish" && failure?.name === "AbortError") return;
+        const prefix = action === "finish" ? text("PNG出力に失敗しました: ", "PNG export failed: ") : text("PNGをコピーできませんでした。", "Could not copy PNG. ");
+        if (selectionOnly) setHint(prefix + failure.message, "error");
+        else error = prefix + failure.message;
       } finally { busy = false; refresh(); }
     }
     function drawOverlay(ctx, scale) {
@@ -57,7 +82,7 @@
       }
       ctx.restore();
     }
-    return Object.freeze({ open, cancel, move, pick, readState, onSetting, onAction, drawOverlay,
+    return Object.freeze({ open, cancel, move, pick, readState, onSetting, onAction, copySelection, drawOverlay,
       get active() { return active; }, get busy() { return busy; } });
   }
   function createModeSession({ readMode, setMode, pendingCommandSession }) {

@@ -1,7 +1,7 @@
 /* Guard and dispatch canvas context actions through existing editing and command owners. */
 (() => {
   "use strict";
-  function create({ guardSelectionEdit, guardSketchEdit, elementSketchId, selectionSketchId, activeSketchId, commitSketchProjectionCommand, cancelCanvasCommandFromContextMenu, undoHistory, redoHistory, copySelectionToClipboard, imageClipboard, document, showSelectedObjectProperties, fixPointBtn, enterBlockDefinitionEdit, setBlockInstanceRotationLocked, startDimensionEditInput, selectedDimensionLineGroup, dimensionLineGroup, updateGeometrySelectionUI, draw, recordHistory, applicationText, setHint, sketchMoveCommand, startHatchBoundaryRepair, reorderSelectedDrawingObjects, addSplineFitPointFromContext, deleteSplineFitPointFromContext, splineEditing, fitVisibleGeometryToViewport }) {
+  function create({ guardSelectionEdit, guardSketchEdit, elementSketchId, selectionSketchId, activeSketchId, commitSketchProjectionCommand, cancelCanvasCommandFromContextMenu, undoHistory, redoHistory, copySelectionToClipboard, copySelectionAsPng, imageClipboard, document, showSelectedObjectProperties, fixPointBtn, enterBlockDefinitionEdit, setBlockInstanceRotationLocked, startDimensionEditInput, selectedDimensionLineGroup, dimensionLineGroup, updateGeometrySelectionUI, draw, recordHistory, applicationText, setHint, sketchMoveCommand, startHatchBoundaryRepair, reorderSelectedDrawingObjects, addSplineFitPointFromContext, deleteSplineFitPointFromContext, splineEditing, fitVisibleGeometryToViewport }) {
     function execute(action, target, pointer) {
       const editsTarget = ["cut", "delete", "construction-toggle", "fix-toggle", "block-rotation-toggle", "dimension-edit", "dimension-align", "sketch-move", "hatch-repair", "drawing-front", "drawing-forward", "drawing-backward", "drawing-back", "spline-fit-point-add", "spline-fit-point-delete", "create-block"];
       if (editsTarget.includes(action) && (!guardSelectionEdit() || target?.item && !guardSketchEdit(elementSketchId(target.item)))) return;
@@ -13,6 +13,7 @@
       else if (action === "redo") redoHistory();
       else if (action === "cut") copySelectionToClipboard({ cut: true });
       else if (action === "copy") copySelectionToClipboard();
+      else if (action === "copy-png") void copySelectionAsPng();
       else if (action === "paste") void imageClipboard.pasteFromMenu();
       else if (action === "delete") document.getElementById("deleteSelectionBtn")?.click();
       else if (action === "show-properties") showSelectedObjectProperties();

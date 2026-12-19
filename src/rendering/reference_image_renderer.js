@@ -78,8 +78,8 @@
   }
   // Read-only presentation over the resource / paint renderer.
   function createLayer({ renderer, readImages, canvasSelection, readHover, isVisibleValue, isVisibleSketchId, activeSketchId, isOverview = () => false, readCalibrationPoints }) {
-    function drawImages() {
-      renderer.drawImages(readImages().filter(item => isVisibleValue(item.visible) && isVisibleSketchId(item.sketchId)));
+    function drawImages(includes) {
+      renderer.drawImages(readImages().filter(item => (!includes || includes(item)) && isVisibleValue(item.visible) && isVisibleSketchId(item.sketchId)));
     }
 
     function drawOverlays() {

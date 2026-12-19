@@ -49,10 +49,10 @@
       });
     }
 
-    function drawDrawingStack() {
+    function drawDrawingStack(includes) {
       const model = currentScope();
       ensureDrawingOrderState(model);
-      if (model.blockInstances.length === 0 && model.geometryInstances.length === 0) {
+      if (!includes && model.blockInstances.length === 0 && model.geometryInstances.length === 0) {
         const collectionOrdered = [
           ...model.hatches,
           ...model.lines,
@@ -71,7 +71,8 @@
           return;
         }
       }
-      const entries = drawingStackEntries();
+      const stack = drawingStackEntries();
+      const entries = includes ? stack.filter(entry => includes(entry.item)) : stack;
       for (let start = 0; start < entries.length;) {
         const kind = entries[start].kind;
         let end = start + 1;

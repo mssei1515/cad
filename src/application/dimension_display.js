@@ -30,13 +30,20 @@
         constraintSketchId, targetFromConstraint, defaultDimensionForTarget: placement.defaultDimensionForTarget,
         effectiveDimensionAppearance, isVisibleValue, dimensionLayout: layout,
         dimensionTextDrawingMetrics: metrics.dimensionTextDrawingMetrics, dimensionLabelForConstraint,
-        dimensionTextWidth: metrics.dimensionTextWidth, dimensionUsesExpression });
+        dimensionTextWidth: metrics.dimensionTextWidth, dimensionUsesExpression, layouts, metrics });
       const layer = window.DimensionPresentation.createLayer({ ctx, currentScope, isActiveSketchConstraint, isVisibleSketchId,
         constraintSketchId, targetFromConstraint, defaultDimensionForTarget: placement.defaultDimensionForTarget,
         effectiveDimensionAppearance, isVisibleValue, canvasSelection, readHoverDimension, readDraggedDimension,
         readPending, readExportFrame, sketchAlpha, readConstraintStatus, inactiveColor,
         dimensionLabelForConstraint, drawDimension: painter.drawDimension, dimensionUsesExpression });
-      return Object.freeze({ selectionBounds, layer });
+      function exportBounds(includes) {
+        let bounds = null;
+        for (const constraint of currentScope().constraints) {
+          if (includes(constraint)) bounds = window.GeometryBounds.mergeBounds(bounds, selectionBounds.read(constraint, { includeInactive: true, forExport: true }));
+        }
+        return bounds;
+      }
+      return Object.freeze({ selectionBounds, layer, exportBounds });
     }
     function createPreview({ readPending, drawFilletPreviewArc, evaluateDimensionExpressionDraft }) {
       const { formatDisplayNumber, formatDimensionLabel } = window.NumberDisplay;
