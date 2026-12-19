@@ -13,7 +13,7 @@
     PerpendicularConstraint, PointAxisDistanceConstraint, PointHorizontalConstraint, PointLineDistanceConstraint,
     PointOnCircleConstraint, PointOnLineConstraint, PointOnSplineConstraint, PointPairCenterlineConstraint,
     PointVerticalConstraint, RadiusConstraint, SketchProjectionConstraint, Spline,
-    SplineLineTangentConstraint, SplineSplineTangentConstraint, SymmetryConstraint, VerticalConstraint,
+    SplineLineTangentConstraint, SplineShapeLockConstraint, SplineSplineTangentConstraint, SymmetryConstraint, VerticalConstraint,
   } = window.GeometrySolver;
 
   function create({ resolveGeometryRef }) {
@@ -23,6 +23,7 @@
       if (c instanceof window.GeometrySolver.InstanceAngleIntervalConstraint) return c.point === point;
       if (c instanceof GeometryFixedConstraint) return c.geometry === point || c.geometry.center === point;
       if (c instanceof SketchProjectionConstraint) return constraintGraphNodes(c).includes(point);
+      if (c instanceof SplineShapeLockConstraint) return c.spline.fitPoints.includes(point);
       if (c instanceof PointOnSplineConstraint) return c.point === point || c.spline.fitPoints.includes(point);
       if (c instanceof SplineLineTangentConstraint) return c.spline.fitPoints.includes(point) || c.line.p1 === point || c.line.p2 === point;
       if (c instanceof SplineSplineTangentConstraint) return c.a.fitPoints.includes(point) || c.b.fitPoints.includes(point);
@@ -101,7 +102,7 @@
     function constraintReferencesPrimitive(c, primitive) {
       if (c instanceof GeometryFixedConstraint) return c.geometry === primitive;
       if (c instanceof SketchProjectionConstraint) return c.source === primitive || c.target === primitive;
-      if (c instanceof PointOnSplineConstraint) return c.spline === primitive;
+      if (c instanceof PointOnSplineConstraint || c instanceof SplineShapeLockConstraint) return c.spline === primitive;
       if (c instanceof SplineLineTangentConstraint) return c.spline === primitive;
       if (c instanceof SplineSplineTangentConstraint) return c.a === primitive || c.b === primitive;
       if (c instanceof ArcSymmetryConstraint) return c.arc1 === primitive || c.arc2 === primitive;
@@ -139,8 +140,8 @@
             for (const point of item.fitPoints) addNode(nodes, point);
           }
         }
-      } else if (c instanceof PointOnSplineConstraint) {
-        addNode(nodes, c.point);
+      } else if (c instanceof PointOnSplineConstraint || c instanceof SplineShapeLockConstraint) {
+        if (c instanceof PointOnSplineConstraint) addNode(nodes, c.point);
         addNode(nodes, c.spline);
         for (const point of c.spline.fitPoints) addNode(nodes, point);
       } else if (c instanceof SplineLineTangentConstraint) {

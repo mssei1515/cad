@@ -160,6 +160,7 @@
     const { normalizeAppearance, normalizeAnnotationStyle } = window.Appearance;
     const { targetFromConstraint, isReadOnlyDimension, measuredDimensionValue, angleDegrees } = window.DimensionQueries;
     const rows = window.PropertyRows.create({ Point, Line, Circle, Arc, Spline, applicationText, escapeHtml, formatDisplayNumber,
+      isSplineShapeLocked: spline => Boolean(window.GeometrySolver.SplineShapeLockConstraint.find(currentScope(), spline)),
       multiplePropertySameType: propertySelection.multiplePropertySameType, multiplePropertySupports: propertySelection.multiplePropertySupports,
       multiplePropertyValue: propertySelection.multiplePropertyValue, multiplePropertyAppearance: propertySelection.multiplePropertyAppearance,
       mixedValue: window.PropertySelection.mixedValue, colorPickerValue: appearanceControls.colorPickerValue,

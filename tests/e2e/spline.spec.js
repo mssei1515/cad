@@ -130,8 +130,61 @@ test("finishes spline creation without adding the double-click position and edit
   expect((await page.evaluate(() => window.__jot2dTest.splineStateForTest())).direct[0].fitPoints).toHaveLength(3);
 });
 
+test("shape lock preserves distances while dragging a fit point and survives history and reload", async ({ page }) => {
+  await createOpenSpline(page);
+  const lock = page.locator('[data-property="spline-shape-lock"]');
+  const closed = page.locator('[data-property="spline-closed"]');
+  const model = () => page.evaluate(() => window.__jot2dTest.splineStateForTest().serialized);
+  const select = () => page.evaluate(() => window.__jot2dTest.selectGeometryIdsForTest({ splines: ["SP1"] }));
+  await lock.check();
+  await expect(closed).toBeDisabled();
+  const before = await model();
+  expect(before.constraints).toContainEqual(expect.objectContaining({ type: "splineShapeLock", spline: "SP1" }));
+  await page.click("#undoBtn");
+  await select();
+  await expect(lock).not.toBeChecked();
+  await page.click("#redoBtn");
+  await select();
+  await expect(lock).toBeChecked();
+  await page.locator('[data-property-action="spline-edit"]').click();
+  const id = before.splines[0].fitPoints[1];
+  const point = await page.evaluate(id => window.__jot2dTest.geometryClientPositionForTest("point", id), id);
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x + 40, point.y - 24, { steps: 6 });
+  await page.mouse.up();
+  const after = await model();
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const moved = p => after.points.find(q => q.id === p.id);
+  const dragged = before.points.find(p => p.id === id);
+  expect(distance(dragged, moved(dragged))).toBeGreaterThan(5);
+  for (const a of before.points) for (const b of before.points) {
+    expect(distance(moved(a), moved(b))).toBeCloseTo(distance(a, b), 4);
+  }
+  const loaded = await page.evaluate(data => window.__jot2dTest.loadDocumentFixtureForDragTest(data, "locked.jot2d"), after);
+  expect(loaded.success).toBe(true);
+  await select();
+  await expect(lock).toBeChecked();
+  await lock.uncheck();
+  await expect(closed).toBeEnabled();
+  expect((await model()).constraints.some(c => c.type === "splineShapeLock")).toBe(false);
+});
+
+test("locked spline disallows fit point insertion and deletion", async ({ page }) => {
+  await createOpenSpline(page);
+  await page.locator('[data-property="spline-shape-lock"]').check();
+  await page.locator('[data-property-action="spline-edit"]').click();
+  for (const [kind, id, action] of [["spline", "SP1", "add"], ["point", "P2", "delete"]]) {
+    const client = await page.evaluate(([k, i]) => window.__jot2dTest.geometryClientPositionForTest(k, i), [kind, id]);
+    await page.mouse.click(client.x, client.y, { button: "right" });
+    await expect(page.locator(`[data-context-action="spline-fit-point-${action}"]`)).toBeDisabled();
+    await page.keyboard.press("Escape");
+  }
+});
+
 test("copies splines and projects them through blocks", async ({ page }) => {
   await createOpenSpline(page);
+  await page.locator('[data-property="spline-shape-lock"]').check();
   const transfer = await page.evaluate(() => window.__jot2dTest.exerciseSplineTransferForTest());
   expect(transfer).toEqual(expect.objectContaining({ copied: true, blockError: null }));
   expect(transfer.pasted).toEqual(expect.objectContaining({ id: "SP2" }));
@@ -142,6 +195,8 @@ test("copies splines and projects them through blocks", async ({ page }) => {
 
   const serialized = await page.evaluate(() => window.__jot2dTest.splineStateForTest().serialized);
   expect(serialized.splines).toHaveLength(2);
+  expect(serialized.constraints.filter(c => c.type === "splineShapeLock").map(c => c.spline).sort()).toEqual(["SP1", "SP2"]);
+  expect(serialized.blockDefinitions[0].constraints).toContainEqual(expect.objectContaining({ type: "splineShapeLock" }));
   expect(serialized.annotations).toHaveLength(2);
   expect(serialized.blockDefinitions[0].splines).toHaveLength(1);
   expect(await page.evaluate((data) => window.__jot2dTest.loadDocumentFixtureForDragTest(data, "splines.jot2d"), serialized)).toEqual(expect.objectContaining({ success: true }));

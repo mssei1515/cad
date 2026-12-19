@@ -8,7 +8,7 @@
     activeSketchId, isActiveSketchElement, selection: canvasSelection, selectedElementCount,
     cancelConstraintTargetCommand, cancelPendingCommand, canCreateInActiveSketch, rejectRootSketchCreation,
     setMode, clearPreview, clearSnap, clearSelection, invalidateAnalysis, updateUI, draw, setHint, recordHistory, applicationText }) {
-    function createCircleCenterCrosses(circles) {
+    function createCircleCenterCrosses(circles, { keepActive = false } = {}) {
       const targets = [...new Set(Array.isArray(circles) ? circles : [])];
       if (targets.length === 0 || !targets.every((circle) => circle instanceof Circle && isActiveSketchElement(circle))) {
         setHint(applicationText("アクティブスケッチ内の円を選択してください", "Select circles in the active sketch"), "error");
@@ -60,7 +60,7 @@
         return false;
       }
   
-      setMode("select");
+      if (!keepActive) setMode("select");
       clearPreview();
       clearSnap();
       clearSelection();
@@ -68,7 +68,9 @@
       invalidateAnalysis();
       updateUI();
       draw();
-      setHint(applicationText(`${targets.length}個の円に十字補助線を作成しました`, `Created centerlines for ${targets.length} circle(s)`));
+      setHint(keepActive
+        ? applicationText("十字補助線を作成しました。次の円をクリックしてください。Escで終了します", "Centerlines created. Click the next circle or press Esc to finish.")
+        : applicationText(`${targets.length}個の円に十字補助線を作成しました`, `Created centerlines for ${targets.length} circle(s)`));
       recordHistory("円中心十字線");
       return true;
     }
@@ -85,7 +87,7 @@
       clearSnap();
       updateUI({ refreshAnalysis: false });
       draw();
-      setHint(applicationText("十字補助線を入れる円をクリックしてください", "Click the circle to add centerlines"));
+      setHint(applicationText("十字補助線を入れる円を順にクリックしてください。Escで終了します", "Click circles to add centerlines. Press Esc to finish."));
     }
   
     function handleCircleCenterCrossClick(circle) {
@@ -93,7 +95,7 @@
         setHint(applicationText("円をクリックしてください", "Click a circle"), "error");
         return false;
       }
-      return createCircleCenterCrosses([circle]);
+      return createCircleCenterCrosses([circle], { keepActive: true });
     }
     return Object.freeze({ start: startCircleCenterCrossCommand, click: handleCircleCenterCrossClick, createCrosses: createCircleCenterCrosses });
   }

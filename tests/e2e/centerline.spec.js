@@ -185,7 +185,7 @@ test("circle center cross command creates two constrained construction lines as 
     authoring: window.__jot2dTest.authoringStateForTest(),
     model: window.__jot2dTest.serializedModelForTest(),
   }));
-  expect(state.authoring.mode).toBe("select");
+  expect(state.authoring.mode).toBe("circle-center-cross");
   expect(state.authoring.selected.lines).toHaveLength(2);
   const createdLineIds = state.authoring.selected.lines;
   const createdLines = state.model.lines.filter((line) => createdLineIds.includes(line.id));
@@ -220,6 +220,28 @@ test("circle center cross command creates two constrained construction lines as 
 
   expect(await page.evaluate((data) => window.__jot2dTest.loadDocumentFixtureForDragTest(data, "circle-center-cross-roundtrip.jot2d"), state.model)).toEqual(expect.objectContaining({ success: true }));
   expect((await page.evaluate(() => window.__jot2dTest.serializedModelForTest())).constraints).toHaveLength(8);
+});
+
+test("circle center crosses repeat until Escape and undo one circle at a time", async ({ page }) => {
+  await openFixture(page);
+  await page.click("#toolCircleCenterCross");
+  await clickWorld(page, { x: 180, y: 110 });
+  await clickWorld(page, { x: 170, y: 180 });
+  const authoring = () => page.evaluate(() => window.__jot2dTest.authoringStateForTest());
+  const model = () => page.evaluate(() => window.__jot2dTest.serializedModelForTest());
+  expect((await authoring()).mode).toBe("circle-center-cross");
+  await page.keyboard.press("Escape");
+  expect((await authoring()).mode).toBe("select");
+  const both = await model();
+  expect(both.lines.filter(line => line.construction)).toHaveLength(4);
+  expect(both.constraints).toHaveLength(16);
+  await page.click("#undoBtn");
+  const first = await model();
+  expect(first.lines.filter(line => line.construction)).toHaveLength(2);
+  expect(first.constraints).toHaveLength(8);
+  expect(first.constraints.filter(c => c.type === "pointOnCircle" && c.primitive === "C1")).toHaveLength(4);
+  await page.click("#undoBtn");
+  expect((await model()).constraints).toHaveLength(0);
 });
 
 test("circle center cross command accepts multiple preselected circles as one operation", async ({ page }) => {

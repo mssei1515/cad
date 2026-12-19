@@ -15,7 +15,7 @@
     PointAxisDistanceConstraint, PointHorizontalConstraint, PointLineDistanceConstraint,
     PointOnCircleConstraint, PointOnLineConstraint, PointOnSplineConstraint,
     PointPairCenterlineConstraint, PointVerticalConstraint, RadiusConstraint, SketchProjectionConstraint,
-    SplineLineTangentConstraint, SplineSplineTangentConstraint, SymmetryConstraint, VerticalConstraint,
+    SplineLineTangentConstraint, SplineShapeLockConstraint, SplineSplineTangentConstraint, SymmetryConstraint, VerticalConstraint,
   } = window.GeometrySolver;
   const { parseId: parseGeometryRefId, resolve: resolveGeometryRefValue } = window.GeometryRef;
   const { normalizeDimensionAppearance } = window.Appearance;
@@ -361,6 +361,12 @@
         constraintClass: CircleCircleTangentConstraint,
         serialize: (c) => ({ a: geometryId(c.a), b: geometryId(c.b), mode: c.mode, enabled: c.enabled }),
         deserialize: (data, refs) => new CircleCircleTangentConstraint(refs.primitive(data.a), refs.primitive(data.b), data.mode === "internal" ? "internal" : "external"),
+      },
+      {
+        type: "splineShapeLock",
+        constraintClass: SplineShapeLockConstraint,
+        serialize: c => ({ spline: geometryId(c.spline), enabled: c.enabled }),
+        deserialize: (data, refs) => new SplineShapeLockConstraint(refs.spline(data.spline)),
       },
       {
         type: "pointOnSpline",

@@ -1126,6 +1126,52 @@
     }
   }
 
+  // Express the fit points in the frame from the first point to its farthest
+  // peer. One length and two signed coordinates per remaining point leave
+  // exactly the two translations and rotation free, even for collinear points.
+  class SplineShapeLockConstraint extends Constraint {
+    static find(scope, spline) {
+      return scope.constraints.find(c => c instanceof SplineShapeLockConstraint && c.spline === spline && c.enabled);
+    }
+
+    constructor(spline) {
+      super(`スプライン形状ロック ${spline.id}`);
+      this.spline = spline;
+      const points = spline.fitPoints;
+      const origin = points[0];
+      this.length = 0;
+      for (let i = 1; i < points.length; i++) {
+        const length = Math.hypot(points[i].x - origin.x, points[i].y - origin.y);
+        if (length > this.length) {
+          this.length = length;
+          this.axisIndex = i;
+        }
+      }
+      if (points.length < 3 || !(this.length > 0)) throw new Error("Invalid spline shape lock");
+      const dx = points[this.axisIndex].x - origin.x;
+      const dy = points[this.axisIndex].y - origin.y;
+      this.local = points.map(point => {
+        const x = point.x - origin.x, y = point.y - origin.y;
+        return { u: (dx * x + dy * y) / this.length ** 2, v: (dx * y - dy * x) / this.length ** 2 };
+      });
+    }
+
+    rawError() {
+      const points = this.spline.fitPoints;
+      const origin = points[0];
+      const dx = points[this.axisIndex].x - origin.x;
+      const dy = points[this.axisIndex].y - origin.y;
+      const errors = [Math.hypot(dx, dy) - this.length];
+      for (let i = 1; i < points.length; i++) {
+        if (i === this.axisIndex) continue;
+        const { u, v } = this.local[i];
+        errors.push(points[i].x - origin.x - (dx * u - dy * v),
+          points[i].y - origin.y - (dy * u + dx * v));
+      }
+      return errors;
+    }
+  }
+
   class PointOnSplineConstraint extends Constraint {
     constructor(point, spline, parameter = 0) {
       super(`点-スプライン一致 ${point.id}-${spline.id}`, 1);
@@ -2501,6 +2547,7 @@
     DragConstraint,
     ParameterDragConstraint,
     ArcEndpointDragConstraint,
+    SplineShapeLockConstraint,
     PointOnSplineConstraint,
     SplineLineTangentConstraint,
     SplineSplineTangentConstraint,

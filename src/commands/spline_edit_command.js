@@ -1,7 +1,7 @@
 /* Own an existing spline edit session and reversible fit-point mutations. */
 (() => {
   "use strict";
-  function create({ currentScope, ids, clearSelection, canvasSelection, applicationText, setHint, updateUI, draw, restoreModelState, snapshotModelState, stabilizeActiveParameterNamespace, elementSketchId, invalidateAnalysis, recordHistory, guardSketchProjectionShapeEdit, canEditStructure = () => true, addPoint, isPointUsedByLine, isPointUsedByCircle, isPointUsedByArc, constraintReferencesPoint, guardDimensionSymbolDeletion, geometryElementKey, annotationReferencesRemovedGeometry }) {
+  function create({ currentScope, ids, clearSelection, canvasSelection, applicationText, setHint, updateUI, draw, restoreModelState, snapshotModelState, stabilizeActiveParameterNamespace, elementSketchId, invalidateAnalysis, recordHistory, guardSketchProjectionShapeEdit, canEditStructure = () => true, isShapeLocked = () => false, addPoint, isPointUsedByLine, isPointUsedByCircle, isPointUsedByArc, constraintReferencesPoint, guardDimensionSymbolDeletion, geometryElementKey, annotationReferencesRemovedGeometry }) {
     let session = null;
     function beginSplineEditFromDoubleClick(hitS) {
       if (!canEditStructure(hitS)) return false;
@@ -66,7 +66,7 @@
     }
 
     function addSplineFitPointFromContext(spline, pointer) {
-      if (!canEditStructure(spline)) return false;
+      if (!canEditStructure(spline) || isShapeLocked(spline)) return false;
       if (!session || session.spline !== spline || !currentScope().splines.includes(spline)) return false;
       if (!guardSketchProjectionShapeEdit([spline], { action: applicationText("スプライン通過点追加", "Add spline fit point") })) {
         draw();
@@ -93,7 +93,7 @@
     }
 
     function deleteSplineFitPointFromContext(spline, point) {
-      if (!canEditStructure(spline)) return false;
+      if (!canEditStructure(spline) || isShapeLocked(spline)) return false;
       if (!session || session.spline !== spline || !spline.fitPoints.includes(point)) return false;
       if (!guardSketchProjectionShapeEdit([spline, point], { action: applicationText("スプライン通過点削除", "Delete spline fit point") })) {
         draw();
@@ -138,7 +138,8 @@
     function forgetDeleted(splines) { if (session && splines.has(session.spline)) reset(); }
     return Object.freeze({ begin: beginSplineEditFromDoubleClick, finish: finishSplineEditSession,
       addPoint: addSplineFitPointFromContext, deletePoint: deleteSplineFitPointFromContext,
-      activate, reset, forgetDeleted, get current() { return session; } });
+      activate, reset, forgetDeleted, get current() { return session; },
+      get shapeLocked() { return Boolean(session && isShapeLocked(session.spline)); } });
   }
   window.SplineEditCommand = Object.freeze({ create });
 })();

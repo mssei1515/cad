@@ -90,6 +90,29 @@ test("line dependencies preserve point identity and recognize either distance en
   assert.deepEqual(Array.from(queries.constraintGraphNodes({})), []);
 });
 
+test("spline shape lock connects all fit points and leaves only rigid motion free", () => {
+  const { SplineShapeLockConstraint, ConstraintSolver } = sandbox.window.GeometrySolver;
+  const queries = create({ resolveGeometryRef: () => null });
+  for (const closed of [false, true]) {
+    const points = [[0, 0], [6, 2], [10, 0], [5, -4]].map(([x, y], i) => new Point("P" + i, x, y));
+    const spline = new Spline("SP1", points, closed);
+    const lock = new SplineShapeLockConstraint(spline);
+    assert.deepEqual(new Set(queries.constraintGraphNodes(lock)), new Set([spline, ...points]));
+    assert.ok(points.every(p => queries.constraintReferencesPoint(lock, p)));
+    assert.ok(queries.constraintReferencesPrimitive(lock, spline));
+    const solver = new ConstraintSolver({ points, lines: [], splines: [spline], constraints: [lock] });
+    assert.equal(solver.analyzeConstraintState().freeVariableCount, 3);
+    for (const p of points) [p.x, p.y] = [20 - p.y, 30 + p.x];
+    assert.ok(Math.hypot(...lock.rawError()) < 1e-9);
+    points[0].fixed = true;
+    assert.equal(solver.analyzeConstraintState().freeVariableCount, 1);
+    points[2].fixed = true;
+    points[1].x += 2;
+    assert.ok(solver.solve().success);
+    assert.ok(Math.abs(points[1].x - 18) < 1e-6);
+  }
+});
+
 test("arc endpoint and spline constraints enumerate their defining points without solving", () => {
   const queries = create({ resolveGeometryRef: () => null });
   const p = new Point("P1", 0, 0), q = new Point("P2", 10, 0), r = new Point("P3", 10, 10);

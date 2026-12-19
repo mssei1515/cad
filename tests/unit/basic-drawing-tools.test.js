@@ -678,6 +678,7 @@ function splineEditingOwnersFixture(composed, probe = {}) {
   const clearSelection=()=>{ready();calls.push(['clear']);selection.clear();},analysis={invalidate(){assert.equal(this,analysis);ready();calls.push(['analysis']);}};
   const parent=authoringFixture({currentScope:()=>{ready();return state.workspace;},ids,geometry,selection,pointUsage,sketchContext,clearSelection,
     recordHistory:note('history'),applicationText:(_ja,en)=>en,setHint:note('hint'),updateUI:note('ui'),draw:note('draw')});
+  parent.sandbox.window.GeometrySolver=g;
   parent.sandbox.window.GeometryObjects=w.GeometryObjects;parent.sandbox.window.AnnotationAnchorData=w.AnnotationAnchorData;
   parent.sandbox.window.SplineEditCommand={create(options){probe.options=options;parent.events.push('spline-edit');if(probe.error)throw probe.error;return probe.actual=w.SplineEditCommand.create(options);}};
   const constraintReferences={constraintReferencesPoint:(c,p)=>c.point===p},guardSketchProjectionShapeEdit=()=>{ready();calls.push(['projection']);return state.projectionAllowed;};

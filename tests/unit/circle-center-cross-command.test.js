@@ -25,6 +25,22 @@ test('duplicate circles create one pair of constrained construction lines in one
   assert.equal(f.state.selected[0], f.model.lines[0]); assert.equal(f.state.mode, 'select');
   assert.deepEqual(f.state.calls, ['solve', 'history']);
 });
+test('successive circle clicks stay active and record one history entry per circle', () => {
+  const f = fixture();
+  const other = new Circle('C2', new Point('P20', 30, 40), 8);
+  other.sketchId = 'S1';
+  f.model.points.push(other.center);
+  f.command.start();
+  assert.equal(f.command.click(f.circle), true);
+  assert.equal(f.state.mode, 'circle-center-cross');
+  assert.equal(f.command.click(null), false);
+  assert.equal(f.state.mode, 'circle-center-cross');
+  assert.equal(f.command.click(other), true);
+  assert.equal(f.state.mode, 'circle-center-cross');
+  assert.equal(f.model.lines.length, 4);
+  assert.equal(f.model.constraints.length, 16);
+  assert.deepEqual(f.state.calls, ['solve', 'history', 'solve', 'history']);
+});
 test('solver, dependent solver or acceptance failure restores before solving again without history', () => {
   for (const reason of ['solve', 'dependent', 'accept']) {
     const f = fixture(); if (reason === 'solve') f.state.result.success = false;
